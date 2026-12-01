@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4acd8b2bd4ae2ddb1ffbb071e22a975c",
+    "content-hash": "7e701df05f6c4619db2e3b9ed43a627d",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
@@ -1645,20 +1645,21 @@
         },
         {
             "name": "league/uri",
-            "version": "7.8.1",
+            "version": "7.10.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/thephpleague/uri.git",
-                "reference": "08cf38e3924d4f56238125547b5720496fac8fd4"
+                "reference": "c376d3a2e99e6dee74708116fa8424dbec77021b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thephpleague/uri/zipball/08cf38e3924d4f56238125547b5720496fac8fd4",
-                "reference": "08cf38e3924d4f56238125547b5720496fac8fd4",
+                "url": "https://api.github.com/repos/thephpleague/uri/zipball/c376d3a2e99e6dee74708116fa8424dbec77021b",
+                "reference": "c376d3a2e99e6dee74708116fa8424dbec77021b",
                 "shasum": ""
             },
             "require": {
-                "league/uri-interfaces": "^7.8.1",
+                "ext-mbstring": "*",
+                "league/uri-interfaces": "^7.10.1",
                 "php": "^8.1",
                 "psr/http-factory": "^1"
             },
@@ -1731,7 +1732,7 @@
                 "docs": "https://uri.thephpleague.com",
                 "forum": "https://thephpleague.slack.com",
                 "issues": "https://github.com/thephpleague/uri-src/issues",
-                "source": "https://github.com/thephpleague/uri/tree/7.8.1"
+                "source": "https://github.com/thephpleague/uri/tree/7.10.1"
             },
             "funding": [
                 {
@@ -1739,20 +1740,20 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-03-15T20:22:25+00:00"
+            "time": "2026-11-28T14:19:41+00:00"
         },
         {
             "name": "league/uri-interfaces",
-            "version": "7.8.1",
+            "version": "7.10.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/thephpleague/uri-interfaces.git",
-                "reference": "85d5c77c5d6d3af6c54db4a78246364908f3c928"
+                "reference": "fc6586f439980add067357477e4f6d7be4209ab0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thephpleague/uri-interfaces/zipball/85d5c77c5d6d3af6c54db4a78246364908f3c928",
-                "reference": "85d5c77c5d6d3af6c54db4a78246364908f3c928",
+                "url": "https://api.github.com/repos/thephpleague/uri-interfaces/zipball/fc6586f439980add067357477e4f6d7be4209ab0",
+                "reference": "fc6586f439980add067357477e4f6d7be4209ab0",
                 "shasum": ""
             },
             "require": {
@@ -1815,7 +1816,7 @@
                 "docs": "https://uri.thephpleague.com",
                 "forum": "https://thephpleague.slack.com",
                 "issues": "https://github.com/thephpleague/uri-src/issues",
-                "source": "https://github.com/thephpleague/uri-interfaces/tree/7.8.1"
+                "source": "https://github.com/thephpleague/uri-interfaces/tree/7.10.1"
             },
             "funding": [
                 {
@@ -1823,24 +1824,25 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-03-08T20:05:35+00:00"
+            "time": "2026-11-28T14:18:10+00:00"
         },
         {
             "name": "masterminds/html5",
-            "version": "2.11.0",
+            "version": "2.12.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Masterminds/html5-php.git",
-                "reference": "a1e7a2f88ee13635d86fc61cfbdf2306a76ddfc7"
+                "reference": "15e16663bd6f512352209d0e3a789c0a691c0d9b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Masterminds/html5-php/zipball/a1e7a2f88ee13635d86fc61cfbdf2306a76ddfc7",
-                "reference": "a1e7a2f88ee13635d86fc61cfbdf2306a76ddfc7",
+                "url": "https://api.github.com/repos/Masterminds/html5-php/zipball/15e16663bd6f512352209d0e3a789c0a691c0d9b",
+                "reference": "15e16663bd6f512352209d0e3a789c0a691c0d9b",
                 "shasum": ""
             },
             "require": {
                 "ext-dom": "*",
+                "ext-mbstring": "*",
                 "php": ">=7.4"
             },
             "require-dev": {
@@ -1888,9 +1890,9 @@
             ],
             "support": {
                 "issues": "https://github.com/Masterminds/html5-php/issues",
-                "source": "https://github.com/Masterminds/html5-php/tree/2.11.0"
+                "source": "https://github.com/Masterminds/html5-php/tree/2.12.0"
             },
-            "time": "2026-08-18T06:18:41+00:00"
+            "time": "2026-10-25T08:57:58+00:00"
         },
         {
             "name": "mtdowling/jmespath.php",
@@ -2243,17 +2245,17 @@
         },
         {
             "name": "peanut-admin/core",
-            "version": "5.1.3-rc.23",
+            "version": "v5.1.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/peanut-business/peanut-admin-core-php.git",
-                "reference": "cf56b4adc42f021444e42c1a8be3ec66b06a665d"
+                "reference": "f90f2df738ec6a9303e137d8f965d22a056ebbf7"
             },
             "dist": {
                 "type": "zip",
-                "url": "../packages/core-php/peanut-admin-core-5.1.3-rc.23.zip",
-                "reference": "cf56b4adc42f021444e42c1a8be3ec66b06a665d",
-                "shasum": "04af923788ce5e294e14a35221bea2cb09ca64bb"
+                "url": "https://api.github.com/repos/peanut-business/peanut-admin-core-php/zipball/f90f2df738ec6a9303e137d8f965d22a056ebbf7",
+                "reference": "f90f2df738ec6a9303e137d8f965d22a056ebbf7",
+                "shasum": ""
             },
             "require": {
                 "composer/semver": "^3.4.4",
@@ -2269,6 +2271,12 @@
                 "symfony/rate-limiter": "^7.0",
                 "topthink/think-orm": "^4.0.51"
             },
+            "require-dev": {
+                "endroid/qr-code": "^6",
+                "intervention/image": "^3",
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^12.5.31"
+            },
             "suggest": {
                 "aliyuncs/oss-sdk-php": "Required by hosts that construct AliyunStorageDriver.",
                 "endroid/qr-code": "Required by hosts that generate QR codes.",
@@ -2279,29 +2287,24 @@
             "type": "library",
             "autoload": {
                 "psr-4": {
-                    "PeanutAdmin\\DataPermission\\": "data-permission/src/",
-                    "PeanutAdmin\\FileMedia\\": "file-media/src/",
-                    "PeanutAdmin\\IntegrationSecurity\\": "integration-security/src/",
                     "PeanutAdmin\\Kernel\\": "kernel/src/",
                     "PeanutAdmin\\Settings\\": "settings/src/",
-                    "PeanutAdmin\\ImportExport\\": "import-export/src/"
+                    "PeanutAdmin\\FileMedia\\": "file-media/src/",
+                    "PeanutAdmin\\ImportExport\\": "import-export/src/",
+                    "PeanutAdmin\\DataPermission\\": "data-permission/src/",
+                    "PeanutAdmin\\IntegrationSecurity\\": "integration-security/src/"
                 }
             },
-            "scripts": {
-                "analyse": [
-                    "phpstan analyse --no-progress"
-                ],
-                "test": [
-                    "phpunit --no-configuration --bootstrap vendor/autoload.php --fail-on-empty-test-suite --fail-on-risky data-permission/tests file-media/tests integration-security/tests kernel/tests settings/tests testing/tests import-export/tests"
-                ]
-            },
+            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "Apache-2.0"
             ],
             "description": "Peanut Admin technical kernel and ThinkPHP integration",
             "support": {
+                "issues": "https://github.com/peanut-business/peanut-admin-core-php/issues",
                 "source": "https://github.com/peanut-business/peanut-admin-core-php"
-            }
+            },
+            "time": "2026-12-01T09:49:01+00:00"
         },
         {
             "name": "peanut-business/artifact-revision",
@@ -2374,12 +2377,54 @@
             }
         },
         {
+            "name": "peanut-business/peanut-ai",
+            "version": "1.0.1-rc.10",
+            "dist": {
+                "type": "path",
+                "url": "app/modules/peanut/ai",
+                "reference": "f1f27176b044e539a8338aab3b838591887d5b02"
+            },
+            "require": {
+                "ext-curl": "*",
+                "peanut-admin/core": "^5.0.2",
+                "peanut-admin/module-composition-host": "^1.0",
+                "peanut-business/peanut-identity": "^4.0.0-rc.32",
+                "peanut-business/peanut-settings": "^1.0",
+                "peanut-business/peanut-task": "^1.0",
+                "php": "^8.3"
+            },
+            "suggest": {
+                "ext-gd": "Render compact PNG previews in AI task history"
+            },
+            "type": "library",
+            "extra": {
+                "peanut": {
+                    "editions": [
+                        "multi-tenant"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "PeanutAdmin\\Modules\\Ai\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Tenant AI catalog and generation tasks",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
             "name": "peanut-business/peanut-article",
-            "version": "1.0.21-rc.22",
+            "version": "1.0.21-rc.23",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/article",
-                "reference": "429270a9d711ea2b6050466c9d4786f7e59ea9ef"
+                "reference": "6ea32955365b4b97ff18787dccbcdada3c557583"
             },
             "require": {
                 "peanut-admin/core": "^5.1.3-rc.4",
@@ -2442,11 +2487,11 @@
         },
         {
             "name": "peanut-business/peanut-chart-examples",
-            "version": "1.0.5-rc.6",
+            "version": "1.0.5-rc.7",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/chart_examples",
-                "reference": "bab91a92ff427aedc48b806146f1e0a9f257b090"
+                "reference": "414aa0decc60ca6b9a808afabb1e534eb2b89a80"
             },
             "type": "peanut-admin-module",
             "extra": {
@@ -2473,11 +2518,11 @@
         },
         {
             "name": "peanut-business/peanut-collaboration",
-            "version": "1.0.21-rc.4",
+            "version": "1.0.21-rc.5",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/collaboration",
-                "reference": "d6335b52a7e51bc1f9bff554375cfcdd11cc4268"
+                "reference": "ad3668f1fce1381a71243ef2f4ee16916f8e6121"
             },
             "require": {
                 "peanut-business/peanut-document": "^1.0.26"
@@ -2506,11 +2551,11 @@
         },
         {
             "name": "peanut-business/peanut-content-tools",
-            "version": "1.0.4-rc.4",
+            "version": "1.0.4-rc.5",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/content_tools",
-                "reference": "2209eb3a08420c9c1a18d45394ac174c11117d6f"
+                "reference": "a8743222031f4b167659b7e26dc1368357725f1d"
             },
             "type": "peanut-admin-module",
             "extra": {
@@ -2537,13 +2582,14 @@
         },
         {
             "name": "peanut-business/peanut-document",
-            "version": "1.0.28-rc.12",
+            "version": "1.0.28-rc.13",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/document",
-                "reference": "d5518978370e0409bdab3dc50d2b3082e6a1cd8a"
+                "reference": "25151ea81e15397e4e0bf49260f25790bd9b2506"
             },
             "require": {
+                "peanut-admin/module-composition-host": "^1.1",
                 "peanut-business/peanut-file": "^1.0.44",
                 "peanut-business/peanut-identity": "^4.0.1-rc.8",
                 "peanut-business/peanut-rich-text": "^1.0.17"
@@ -2572,16 +2618,17 @@
         },
         {
             "name": "peanut-business/peanut-file",
-            "version": "1.0.50-rc.25",
+            "version": "1.0.50-rc.26",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/file",
-                "reference": "bb47f4658bdaca05c120cc66da10429599a24a1b"
+                "reference": "00746643e44a79d0480d5669218d8c4dbc6b7b96"
             },
             "require": {
                 "aliyuncs/oss-sdk-php": "^2.4",
                 "aws/aws-sdk-php": "^3.0",
                 "peanut-admin/core": "^5.0.2",
+                "peanut-admin/module-composition-host": "^1.1",
                 "peanut-business/peanut-content-tools": "^1.0.1",
                 "peanut-business/peanut-identity": "^4.0.0-rc.32",
                 "php": "^8.3",
@@ -2613,18 +2660,19 @@
         },
         {
             "name": "peanut-business/peanut-identity",
-            "version": "4.0.1-rc.22",
+            "version": "4.0.1-rc.23",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/identity",
-                "reference": "262efff138e2c1b5ca26186cfcf4141b3419b5d0"
+                "reference": "d1eabad64afdf8c8f15415808da1375778f30487"
             },
             "require": {
                 "ext-bcmath": "*",
                 "ext-mbstring": "*",
                 "ext-sodium": "*",
                 "opis/json-schema": "^2.6",
-                "peanut-admin/core": "^5.0.3-alpha.6",
+                "peanut-admin/core": "^5.1.3",
+                "peanut-admin/module-composition-host": "^1.1",
                 "php": "^8.3"
             },
             "type": "library",
@@ -2652,11 +2700,11 @@
         },
         {
             "name": "peanut-business/peanut-import-export",
-            "version": "1.0.37-rc.11",
+            "version": "1.0.37-rc.12",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/import_export",
-                "reference": "b664877e2c3fe2baee302fd8c11fb5dd890ae1e5"
+                "reference": "f8a0726353b1574a4b4d9666ec7c6d11d7d38d6e"
             },
             "require": {
                 "peanut-admin/core": "^5.0.2",
@@ -2692,11 +2740,11 @@
         },
         {
             "name": "peanut-business/peanut-integration",
-            "version": "1.0.31-rc.6",
+            "version": "1.0.31-rc.7",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/integration",
-                "reference": "99617eb28ec4de46f79ce02ec333d1583340e639"
+                "reference": "08e67a32c8568f9a6b1a9d5889baf3a7537ca493"
             },
             "require": {
                 "peanut-admin/core": "^5.0.2",
@@ -2728,11 +2776,11 @@
         },
         {
             "name": "peanut-business/peanut-member",
-            "version": "1.0.28-rc.8",
+            "version": "1.0.28-rc.9",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/member",
-                "reference": "447b5e152d6d0cc7a0bcb5115670f318a60f79e1"
+                "reference": "a90e00f81745c1c1cac075ae70ece5ff272e7d09"
             },
             "require": {
                 "firebase/php-jwt": "^7.1",
@@ -2765,11 +2813,11 @@
         },
         {
             "name": "peanut-business/peanut-notification",
-            "version": "1.0.33-rc.4",
+            "version": "1.0.33-rc.5",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/notification",
-                "reference": "6604a948d93e52065ed90cf07c8d318091ebc496"
+                "reference": "2531dae63706a059336d465eb2ad4a24606642ac"
             },
             "require": {
                 "peanut-admin/core": "^5.0.2",
@@ -2803,11 +2851,11 @@
         },
         {
             "name": "peanut-business/peanut-oauth",
-            "version": "1.0.13-rc.5",
+            "version": "1.0.13-rc.6",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/oauth",
-                "reference": "e0b1ec10f8ef0bc3effecb20fba0995911a338b5"
+                "reference": "b594dde2890de5e96c628b35dda13d1dee4fcf3e"
             },
             "require": {
                 "peanut-admin/core": "^5.0.2",
@@ -2840,11 +2888,11 @@
         },
         {
             "name": "peanut-business/peanut-ops",
-            "version": "1.0.35-rc.7",
+            "version": "1.0.35-rc.8",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/ops",
-                "reference": "607b2748d0b949f1ef8c5abc28e556e5de204c33"
+                "reference": "1e91ca96a8b7efd7a80d93e52d436b263325af8d"
             },
             "require": {
                 "peanut-admin/core": "^5.0.2",
@@ -2877,11 +2925,11 @@
         },
         {
             "name": "peanut-business/peanut-payment",
-            "version": "1.0.30-rc.4",
+            "version": "1.0.30-rc.5",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/payment",
-                "reference": "cc6e041f8546cdf0628bc0082677abc8b26dfa95"
+                "reference": "8902d38894d7a9ab1cdf5b0da36cc60268149480"
             },
             "require": {
                 "hyperf/pimple": "^2.2",
@@ -2919,11 +2967,11 @@
         },
         {
             "name": "peanut-business/peanut-reference-codes",
-            "version": "1.0.29-rc.6",
+            "version": "1.0.29-rc.7",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/reference_codes",
-                "reference": "5ea7da3a941889233b417df4a9b27429211c2482"
+                "reference": "a9a3d122f2f83ea178de96e69d5626e166066d91"
             },
             "require": {
                 "peanut-admin/core": "^5.1.3-rc.4",
@@ -2955,11 +3003,11 @@
         },
         {
             "name": "peanut-business/peanut-rich-text",
-            "version": "1.0.19-rc.4",
+            "version": "1.0.19-rc.5",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/rich_text",
-                "reference": "09c2aea51aa05dd5d332bdd54993edc6c906c58f"
+                "reference": "ccc58f0987952f2f33e57a628a66b734066412b2"
             },
             "require": {
                 "peanut-business/peanut-identity": "^4.0.0-rc.32"
@@ -2988,11 +3036,11 @@
         },
         {
             "name": "peanut-business/peanut-settings",
-            "version": "1.0.30-rc.2",
+            "version": "1.0.30-rc.3",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/settings",
-                "reference": "6a48b35c375c68c7fef84fbd45bbd42d5081f54d"
+                "reference": "ce45b2539cdb7174f7b3854e6d56b4c9876ab7dc"
             },
             "require": {
                 "peanut-admin/core": "^5.0.2",
@@ -3025,11 +3073,11 @@
         },
         {
             "name": "peanut-business/peanut-task",
-            "version": "1.0.36-rc.9",
+            "version": "1.0.36-rc.10",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/task",
-                "reference": "037a63ad15cc5b244ada16365a4a27b6ba988f36"
+                "reference": "1c8118bc9f909ac13b7a32b3ae1bb4dc5c3871ec"
             },
             "require": {
                 "dragonmantank/cron-expression": "^3.3",
@@ -3062,11 +3110,11 @@
         },
         {
             "name": "peanut-business/workflow",
-            "version": "4.0.2-rc.11",
+            "version": "4.0.2-rc.12",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/workflow",
-                "reference": "f6e956309f260d7d71cec4319301655e92b7ca2b"
+                "reference": "5a5034dc2406ff8b8660009837538245a71b6863"
             },
             "require": {
                 "peanut-admin/core": "^5.0.2",
@@ -3989,16 +4037,16 @@
         },
         {
             "name": "symfony/html-sanitizer",
-            "version": "v7.4.23",
+            "version": "v7.4.25",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/html-sanitizer.git",
-                "reference": "4de7491580c8031d83252b60ddfff3f031b0cd27"
+                "reference": "5335f0740415cac9a0d4c2bd1ae81c83b18ee4a2"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/html-sanitizer/zipball/4de7491580c8031d83252b60ddfff3f031b0cd27",
-                "reference": "4de7491580c8031d83252b60ddfff3f031b0cd27",
+                "url": "https://api.github.com/repos/symfony/html-sanitizer/zipball/5335f0740415cac9a0d4c2bd1ae81c83b18ee4a2",
+                "reference": "5335f0740415cac9a0d4c2bd1ae81c83b18ee4a2",
                 "shasum": ""
             },
             "require": {
@@ -4039,7 +4087,7 @@
                 "sanitizer"
             ],
             "support": {
-                "source": "https://github.com/symfony/html-sanitizer/tree/v7.4.23"
+                "source": "https://github.com/symfony/html-sanitizer/tree/v7.4.25"
             },
             "funding": [
                 {
@@ -4059,20 +4107,20 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-04T08:27:22+00:00"
+            "time": "2026-11-27T13:25:45+00:00"
         },
         {
             "name": "symfony/lock",
-            "version": "v7.4.23",
+            "version": "v7.4.24",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/lock.git",
-                "reference": "1c89b44cf414dfb98e2f83a02b6a7487ccedeb17"
+                "reference": "74160e8ba65794fe0e894f854b0db592a36fbd7d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/lock/zipball/1c89b44cf414dfb98e2f83a02b6a7487ccedeb17",
-                "reference": "1c89b44cf414dfb98e2f83a02b6a7487ccedeb17",
+                "url": "https://api.github.com/repos/symfony/lock/zipball/74160e8ba65794fe0e894f854b0db592a36fbd7d",
+                "reference": "74160e8ba65794fe0e894f854b0db592a36fbd7d",
                 "shasum": ""
             },
             "require": {
@@ -4122,7 +4170,7 @@
                 "semaphore"
             ],
             "support": {
-                "source": "https://github.com/symfony/lock/tree/v7.4.23"
+                "source": "https://github.com/symfony/lock/tree/v7.4.24"
             },
             "funding": [
                 {
@@ -4142,7 +4190,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-01T22:26:51+00:00"
+            "time": "2026-11-23T09:58:07+00:00"
         },
         {
             "name": "symfony/options-resolver",
@@ -4469,16 +4517,16 @@
         },
         {
             "name": "symfony/rate-limiter",
-            "version": "v7.4.23",
+            "version": "v7.4.24",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/rate-limiter.git",
-                "reference": "a65b8280000598b80b4456004280a56fdad011b3"
+                "reference": "363f4fe1491bb2757405f4ad555457298e84c1dd"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/rate-limiter/zipball/a65b8280000598b80b4456004280a56fdad011b3",
-                "reference": "a65b8280000598b80b4456004280a56fdad011b3",
+                "url": "https://api.github.com/repos/symfony/rate-limiter/zipball/363f4fe1491bb2757405f4ad555457298e84c1dd",
+                "reference": "363f4fe1491bb2757405f4ad555457298e84c1dd",
                 "shasum": ""
             },
             "require": {
@@ -4519,7 +4567,7 @@
                 "rate-limiter"
             ],
             "support": {
-                "source": "https://github.com/symfony/rate-limiter/tree/v7.4.23"
+                "source": "https://github.com/symfony/rate-limiter/tree/v7.4.24"
             },
             "funding": [
                 {
@@ -4539,7 +4587,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-01T19:17:22+00:00"
+            "time": "2026-11-10T01:07:41+00:00"
         },
         {
             "name": "topthink/framework",
@@ -7052,9 +7100,9 @@
     "stability-flags": {
         "custom/custom-ai-access": 5,
         "custom/custom-ai-assistant": 5,
-        "peanut-admin/core": 5,
         "peanut-business/artifact-revision": 5,
         "peanut-business/entitlement-quota": 5,
+        "peanut-business/peanut-ai": 5,
         "peanut-business/peanut-article": 5,
         "peanut-business/peanut-chart": 5,
         "peanut-business/peanut-chart-examples": 5,

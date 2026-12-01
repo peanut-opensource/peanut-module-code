@@ -6,19 +6,111 @@ namespace PeanutAdmin\Modules\Identity\Menu;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
+use PeanutAdmin\Kernel\Context\PlatformContext;
+use PeanutAdmin\Modules\Identity\Audit\AuditService;
+use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
 use PeanutAdmin\Modules\Identity\Authorization\CorePermissionCatalog;
 use PeanutAdmin\Modules\Identity\Platform\InstanceControlPlanePolicy;
 use PeanutAdmin\Modules\Identity\Persistence\Model\MenuDefinition;
+use think\db\exception\PDOException;
 use think\facade\Db;
 
 /** Single-table menu administration backed by pa_system_menu. */
 final class MenuAdministrationService
 {
-    /** @return list<array<string,mixed>> */
-    public function records(string $scope = 'tenant', bool $lock = false): array
+    /** @return array<int,array{name: ?string, icon: ?string, sort_order: ?int, is_show: ?int}> */
+    public function tenantPresentation(int $tenantId): array
     {
-        $query = MenuDefinition::alias('menu')
+        try {
+            return array_column(Db::name('tenant_menu_presentation')->where('tenant_id', $tenantId)
+                ->field('menu_id,name,icon,sort_order,is_show')->select()->toArray(), null, 'menu_id');
+        } catch (PDOException $exception) {
+            if (!$this->presentationTableMissing($exception)) {
+                throw $exception;
+            }
+            return [];
+        }
+    }
+
+    /** @param list<array<string,mixed>> $menus @return list<array<string,mixed>> */
+    public function applyTenantPresentation(int $tenantId, array $menus): array
+    {
+        if ($menus === []) {
+            return [];
+        }
+        $presentation = $this->tenantPresentation($tenantId);
+        foreach ($menus as &$menu) {
+            $fields = $presentation[$menu['id']] ?? [];
+            $menu['name'] = $fields['name'] ?? $menu['name'];
+            $menu['icon'] = $fields['icon'] ?? $menu['icon'];
+            $menu['sort'] = isset($fields['sort_order']) ? -(int) $fields['sort_order'] : $menu['sort'];
+            $menu['is_show'] = (int) ($fields['is_show'] ?? $menu['is_show']);
+        }
+        unset($menu);
+        return $menus;
+    }
+
+    public function saveTenantPresentation(TenantContext $actor, int $id, array $presentation): void
+    {
+        try {
+            Db::transaction(function () use ($actor, $id, $presentation): void {
+                $menu = MenuDefinition::where('id', $id)->where('scope', 'tenant')
+                    ->where('status', 'active')->where('is_disable', 0)->lock(true)->find();
+                if ($menu === null || $menu->getAttr('source') === 'custom') {
+                    throw AdminAccessException::notFound();
+                }
+                $key = ['tenant_id' => $actor->tenantId, 'menu_id' => $id];
+                $changes = [
+                    'name' => $presentation['name'] === $menu->getAttr('name') ? null : $presentation['name'],
+                ];
+                foreach (['icon' => 'icon', 'sort' => 'sort_order', 'is_show' => 'is_show'] as $input => $field) {
+                    if (!array_key_exists($input, $presentation)) {
+                        continue;
+                    }
+                    $value = match ($input) {
+                        'sort' => -(int) $presentation[$input],
+                        'is_show' => (int) $presentation[$input],
+                        default => (string) $presentation[$input],
+                    };
+                    $default = $menu->getAttr($field);
+                    $changes[$field] = $value === ($input === 'icon' ? (string) $default : (int) $default) ? null : $value;
+                }
+                $query = Db::name('tenant_menu_presentation')->where($key);
+                $existing = $query->lock(true)->find();
+                $effective = $changes + ($existing === null ? [] : array_diff_key($existing, $key));
+                if (array_filter($effective, static fn(mixed $value): bool => $value !== null) === []) {
+                    if ($existing !== null) {
+                        Db::name('tenant_menu_presentation')->where($key)->delete();
+                    }
+                } elseif ($existing === null) {
+                    Db::name('tenant_menu_presentation')->insert($key + $changes);
+                } else {
+                    Db::name('tenant_menu_presentation')->where($key)->update($changes);
+                }
+            });
+        } catch (PDOException $exception) {
+            if (!$this->presentationTableMissing($exception)) {
+                throw $exception;
+            }
+            throw AdminAccessException::conflict('TENANT_MENU_PRESENTATION_NOT_READY', '菜单展示配置尚未完成迁移。');
+        }
+    }
+
+    private function presentationTableMissing(PDOException $exception): bool
+    {
+        $error = $exception->getData()['PDO Error Info'] ?? [];
+        $table = Db::name('tenant_menu_presentation')->getTable();
+        return str_contains((string) ($error['Driver Error Message'] ?? ''), $table)
+            && (($error['SQLSTATE'] ?? null) === '42S02'
+                || str_contains((string) ($error['Driver Error Message'] ?? ''), 'no such table: ' . $table));
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function records(string $scope = 'tenant', bool $lock = false, bool $raw = false): array
+    {
+        $query = ($raw ? Db::name('system_menu')->alias('menu') : MenuDefinition::alias('menu'))
             ->leftJoin('permission p', 'p.id=menu.required_permission_id')
             ->leftJoin('permission custom', 'custom.id=menu.instance_permission_id')
             ->where('menu.scope', $scope)
@@ -31,6 +123,220 @@ final class MenuAdministrationService
         return $query->select()->toArray();
     }
 
+    /** @return list<array<string,mixed>> */
+    public function platformRecords(): array
+    {
+        return Db::name('system_menu')->where('scope', 'platform')->where('status', 'active')
+            ->order('sort_order')->order('key')->select()->toArray();
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function tenantRecords(?int $tenantId = null): array
+    {
+        $rows = $this->records('tenant', raw: true);
+        $rows = array_values(array_filter($rows, static fn(array $row): bool =>
+            $row['status'] === 'active'
+            && !in_array($row['route_path'], InstanceControlPlanePolicy::tenantAdminPaths(), true)
+            && !in_array($row['instance_permission'] ?? $row['required_permission'], InstanceControlPlanePolicy::tenantAdminPermissions(), true)));
+        if ($tenantId === null) {
+            return $rows;
+        }
+
+        $modules = app(TenantEntitlementService::class)->deployedModuleKeys();
+        $owners = array_fill_keys(['core', 'peanut.admin', 'application', 'instance.tenant', ...$modules], true);
+        $overrides = $this->tenantPresentation($tenantId);
+        $result = [];
+        foreach ($rows as $row) {
+            if (!isset($owners[$row['module_key']]) || $row['source'] === 'custom' || (bool) $row['is_disable']) {
+                continue;
+            }
+            $fields = array_filter($overrides[$row['id']] ?? [], static fn(mixed $value): bool => $value !== null);
+            $result[$row['key']] = $fields + $row;
+        }
+        do {
+            $before = count($result);
+            $result = array_filter($result, static fn(array $row): bool =>
+                $row['parent_key'] === null || isset($result[$row['parent_key']]));
+        } while (count($result) !== $before);
+        uasort($result, static fn(array $left, array $right): int =>
+            [$left['sort_order'], $left['key']] <=> [$right['sort_order'], $right['key']]);
+        return array_values($result);
+    }
+
+    /** @param array<string,mixed> $row */
+    public function navigationConfiguration(array $row): array
+    {
+        $configuration = [
+            'menu_key' => $row['key'], 'parent_key' => $row['parent_key'], 'type' => $row['type'],
+            'name' => $row['name'], 'icon' => (string) ($row['icon'] ?? ''), 'source' => $row['source'], 'module_key' => $row['module_key'],
+            'navigation_mode' => $row['navigation_mode'] ?? 'route',
+            'route_path' => (string) $row['route_path'],
+            'sort_order' => (int) $row['sort_order'], 'is_show' => (bool) $row['is_show'],
+            'is_disable' => (bool) $row['is_disable'],
+        ];
+        return $configuration + [
+            'revision' => hash('sha256', json_encode([$configuration, $row['updated_at']], JSON_THROW_ON_ERROR)),
+        ];
+    }
+
+    /** @param array<string,mixed> $input */
+    public function saveNavigation(PlatformContext $actor, array $input, AuditService $audit, string $scope): array
+    {
+        $fields = ['menu_key', 'expected_revision', 'name', 'parent_key', 'type', 'navigation_mode',
+            'route_path', 'sort_order', 'is_show', 'is_disable', 'change_reason'];
+        if (array_diff($fields, array_keys($input)) !== [] || array_diff(array_keys($input), [...$fields, 'icon']) !== []) {
+            throw AdminAccessException::invalid('PLATFORM_MENU_INVALID', '请提交完整菜单配置。');
+        }
+
+        $key = $input['menu_key'];
+        $revision = $input['expected_revision'];
+        $name = $input['name'];
+        $parent = $input['parent_key'];
+        $type = $input['type'];
+        $mode = $input['navigation_mode'];
+        $path = $input['route_path'];
+        $sortOrder = $input['sort_order'];
+        $shown = $input['is_show'];
+        $disabled = $input['is_disable'];
+        $reason = $input['change_reason'];
+        $icon = $input['icon'] ?? null;
+        $platform = $scope === 'platform';
+        $validKey = static fn(mixed $value): bool => is_string($value) && strlen($value) <= 160
+            && preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_.:*-]*$/D', $value) === 1;
+        if (($key === null && ($revision !== null || !$platform))
+            || ($key !== null && (!$validKey($key) || !is_string($revision) || preg_match('/^[a-f0-9]{64}$/D', $revision) !== 1))
+            || ($parent !== null && !$validKey($parent))
+            || !in_array($type, ['group', 'page', 'action', 'operation', 'link'], true)
+            || !is_string($name) || trim($name) === '' || mb_strlen($name) > 160
+            || !is_string($mode) || !is_string($path) || mb_strlen($path) > 255
+            || !is_int($sortOrder) || $sortOrder < -2147483648 || $sortOrder > 2147483647
+            || !is_bool($shown) || !is_bool($disabled)
+            || ($icon !== null && (!is_string($icon) || strlen($icon) > 64 || preg_match('/^[a-zA-Z0-9_-]*$/D', $icon) !== 1))
+            || !is_string($reason) || trim($reason) === '' || mb_strlen($reason) > 500) {
+            throw AdminAccessException::invalid('PLATFORM_MENU_INVALID', '菜单配置或版本无效。');
+        }
+        $hasNavigationMode = in_array('navigation_mode', Db::name('system_menu')->getTableFields(), true);
+        if ($platform && !$hasNavigationMode && $mode !== 'route') {
+            throw new AdminAccessException('PLATFORM_MENU_LINKS_NOT_READY', 503, '完成菜单导航迁移后才可保存链接。');
+        }
+
+        return Db::transaction(function () use ($actor, $audit, $key, $revision, $parent, $type, $mode, $path,
+            $name, $sortOrder, $shown, $disabled, $reason, $icon, $scope, $platform, $hasNavigationMode): array {
+            $query = Db::name('system_menu')->where('scope', $scope)->where('status', 'active');
+            if ($platform) {
+                // Same-scope hierarchy edits share a consistent primary key lock order.
+                $ids = (clone $query)->column('id');
+                $rows = $ids === [] ? [] : array_column($query->whereIn('id', $ids)
+                    ->order('id')->lock(true)->select()->toArray(), null, 'key');
+                $record = $key === null ? null : ($rows[$key] ?? null);
+            } else {
+                $rows = [];
+                $record = $query->where('key', $key)->lock(true)->find();
+                if ($record !== null && (in_array($record['route_path'], InstanceControlPlanePolicy::tenantAdminPaths(), true)
+                    || Db::name('permission')->where('id', $record['instance_permission_id'] ?? $record['required_permission_id'])
+                        ->whereIn('key', InstanceControlPlanePolicy::tenantAdminPermissions())->value('id') !== null)) {
+                    throw AdminAccessException::notFound();
+                }
+            }
+            if ($key !== null && ($record === null || $record['key'] !== $key)) {
+                throw AdminAccessException::notFound();
+            }
+            $before = $record === null ? null : $this->navigationConfiguration($record);
+            if ($before !== null && !hash_equals($before['revision'], $revision)) {
+                throw AdminAccessException::revisionMismatch();
+            }
+
+            $custom = $platform && ($record === null || ($record['source'] === 'custom' && $record['module_key'] === 'platform'));
+            if ($record !== null && $type !== $record['type']) {
+                throw AdminAccessException::invalid('PLATFORM_MENU_TYPE_IMMUTABLE', '已有菜单的节点类型不能变更。');
+            }
+            if (!$custom && ($parent !== $before['parent_key'] || $disabled !== $before['is_disable']
+                || $mode !== $before['navigation_mode'] || $path !== $before['route_path'])) {
+                throw AdminAccessException::invalid('PLATFORM_MENU_MANAGED_FIELDS', '受管节点的父级、启停和路由由所属模块维护。');
+            }
+
+            $now = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s.v');
+            $changes = [
+                'name' => trim($name), 'sort_order' => $sortOrder, 'is_show' => (int) $shown, 'updated_at' => $now,
+                ...($icon === null ? [] : ['icon' => $icon]),
+            ];
+            if ($custom) {
+                if ($record === null || $parent !== $before['parent_key']) {
+                    $this->assertPlatformMenuParent($rows, $key, $type, $parent);
+                }
+                if (($type === 'link' && !MenuNavigation::validLinkTarget($mode, $path))
+                    || ($type !== 'link' && $mode !== 'route')
+                    || (!in_array($type, ['page', 'link'], true) && $path !== '')) {
+                    throw AdminAccessException::invalid('PLATFORM_MENU_TARGET_INVALID', '目标地址与菜单类型或打开方式不匹配。');
+                }
+                $changes += ['parent_key' => $parent, 'is_disable' => (int) $disabled, 'route_path' => $path ?: null];
+                if ($hasNavigationMode) {
+                    $changes['navigation_mode'] = $mode;
+                }
+                if ($type === 'page' && ($record === null || $path !== $before['route_path'])) {
+                    $target = null;
+                    foreach ($rows as $row) {
+                        if ($row['type'] === 'page' && $row['source'] !== 'custom' && $row['route_path'] === $path
+                            && !(bool) $row['is_disable'] && $row['component_key'] !== null
+                            && $row['required_permission_id'] !== null
+                            && in_array('platform-web', json_decode($row['client_keys_json'], true, 16, JSON_THROW_ON_ERROR), true)) {
+                            $target = $row;
+                            break;
+                        }
+                    }
+                    if ($target === null) {
+                        throw AdminAccessException::invalid('PLATFORM_MENU_TARGET_INVALID', '请选择已登记的平台页面。');
+                    }
+                    $changes += [
+                        'component_key' => $target['component_key'], 'required_permission_id' => $target['required_permission_id'],
+                    ];
+                }
+            }
+
+            if ($record === null) {
+                $key = 'platform.custom.' . $type . '.' . bin2hex(random_bytes(16));
+                $record = [
+                    'scope' => 'platform', 'module_key' => 'platform', 'source' => 'custom', 'type' => $type,
+                    'key' => $key, 'status' => 'active', 'client_keys_json' => '["platform-web"]',
+                    'route_name' => $type === 'page' ? $key : null,
+                    'manifest_digest' => str_repeat('0', 64), 'created_at' => $now,
+                ];
+                Db::name('system_menu')->insert($changes + $record);
+            } else {
+                Db::name('system_menu')->where('id', $record['id'])->update($changes);
+            }
+            $after = $this->navigationConfiguration($changes + $record);
+            $audit->platform($actor->operatorId, $actor->accountId, $actor->requestId,
+                'menu.navigation.saved', $platform ? 'platform.permission.menu.manage' : 'platform.tenant.menu.manage',
+                ['change_reason' => trim($reason), 'scope' => $scope],
+                targetType: 'menu', targetId: $key, before: $before, after: $after);
+            return $after;
+        });
+    }
+
+    /** @param array<string,array<string,mixed>> $rows */
+    private function assertPlatformMenuParent(array $rows, ?string $key, string $type, ?string $parent): void
+    {
+        $allowed = match ($type) {
+            'action' => ['page'],
+            'operation' => ['group', 'page', 'action'],
+            default => ['group'],
+        };
+        if (($parent === null && $type === 'action')
+            || ($parent !== null && (!isset($rows[$parent]) || !in_array($rows[$parent]['type'], $allowed, true)
+                || (bool) $rows[$parent]['is_disable']))) {
+            throw AdminAccessException::invalid('PLATFORM_MENU_PARENT_INVALID', '请选择此节点类型支持的启用父级。');
+        }
+        $visited = $key === null ? [] : [$key => true];
+        while ($parent !== null) {
+            if (isset($visited[$parent])) {
+                throw AdminAccessException::invalid('PLATFORM_MENU_PARENT_INVALID', '父级关系不能形成循环。');
+            }
+            $visited[$parent] = true;
+            $parent = $rows[$parent]['parent_key'] ?? null;
+        }
+    }
+
     /** @param array<string,mixed> $attributes */
     public function createCustom(array $attributes): void
     {
@@ -38,7 +344,12 @@ final class MenuAdministrationService
             $key = (string) ($attributes['key'] ?? ('custom.' . bin2hex(random_bytes(16))));
             $this->assertParent($key, $attributes['parent_key'] ?? null);
             $now = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s.000');
-            $type = $this->normalizeType((string) ($attributes['type'] ?? 'C'));
+            $navigationMode = $attributes['navigation_mode'] ?? 'route';
+            $type = $this->normalizeType((string) ($attributes['type'] ?? 'C'), $navigationMode);
+            if ($navigationMode !== 'route'
+                && !in_array('navigation_mode', Db::name('system_menu')->getTableFields(), true)) {
+                throw $this->navigationSchemaUnavailable();
+            }
             MenuDefinition::create([
                 'key' => $key,
                 'module_key' => 'application',
@@ -49,6 +360,7 @@ final class MenuAdministrationService
                 'name' => (string) ($attributes['name'] ?? ''),
                 'route_name' => $type === 'page' ? $key : null,
                 'route_path' => (string) ($attributes['paths'] ?? ''),
+                ...($navigationMode === 'route' ? [] : ['navigation_mode' => $navigationMode]),
                 'component_key' => $type === 'page' ? (string) ($attributes['component'] ?? '') : null,
                 'icon' => (string) ($attributes['icon'] ?? ''),
                 'sort_order' => -(int) ($attributes['sort'] ?? 0),
@@ -74,7 +386,9 @@ final class MenuAdministrationService
             if ($menu === null) {
                 throw new \DomainException('ADMIN_MENU_NOT_FOUND');
             }
-            $this->assertParent($key, $presentation['parent_key'] ?? null);
+            if (($presentation['parent_key'] ?? null) !== $menu->getAttr('parent_key')) {
+                $this->assertParent($key, $presentation['parent_key'] ?? null);
+            }
             $now = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s.000');
             $changes = [
                 'name' => $presentation['name'],
@@ -84,27 +398,41 @@ final class MenuAdministrationService
                 'is_show' => (int) ($presentation['is_show'] ?? 1),
                 'is_cache' => (int) ($presentation['is_cache'] ?? 0),
                 'is_disable' => (int) ($presentation['is_disable'] ?? 0),
-                'instance_permission_id' => $presentation['instance_permission_id'] ?? null,
+                ...(array_key_exists('instance_permission_id', $presentation) ? ['instance_permission_id' => $presentation['instance_permission_id']] : []),
                 'updated_at' => $now,
             ];
             if ($menu->getAttr('source') === 'custom') {
                 if (isset($presentation['type'])) {
-                    $changes['type'] = $this->normalizeType((string) $presentation['type']);
+                    $changes['type'] = $this->normalizeType((string) $presentation['type'], $presentation['navigation_mode'] ?? 'route');
+                    $changes['route_name'] = $changes['type'] === 'page' ? $key : null;
                 }
                 if (array_key_exists('paths', $presentation)) {
                     $changes['route_path'] = (string) ($presentation['paths'] ?? '');
                 }
+                if (array_key_exists('navigation_mode', $presentation)) {
+                    if (array_key_exists('navigation_mode', $menu->getData())) {
+                        $changes['navigation_mode'] = $presentation['navigation_mode'];
+                    } elseif ($presentation['navigation_mode'] !== 'route') {
+                        throw $this->navigationSchemaUnavailable();
+                    }
+                }
                 if (array_key_exists('component', $presentation)) {
-                    $changes['component_key'] = $presentation['component'] ?: null;
+                    $changes['component_key'] = ($changes['type'] ?? $menu->getAttr('type')) === 'page'
+                        ? $presentation['component'] : null;
                 }
             }
             $menu->save($changes);
         });
     }
 
-    public function deleteCustom(string $key): void
+    private function navigationSchemaUnavailable(): AdminAccessException
     {
-        Db::transaction(function () use ($key): void {
+        return AdminAccessException::conflict('ADMIN_MENU_NAVIGATION_SCHEMA_NOT_READY', '完成菜单导航迁移后才可保存此打开方式。');
+    }
+
+    public function deleteCustom(string $key, ?TenantContext $actor = null): void
+    {
+        Db::transaction(function () use ($key, $actor): void {
             $menu = MenuDefinition::where('key', $key)->where('scope', 'tenant')->lock(true)->find();
             if ($menu === null) {
                 throw new \DomainException('ADMIN_MENU_NOT_FOUND');
@@ -112,8 +440,31 @@ final class MenuAdministrationService
             if ($menu->getAttr('source') !== 'custom') {
                 throw new \DomainException('MANAGED_MENU_DELETE_FORBIDDEN');
             }
+            $this->clearEmptyTenantBinding((int) $menu->getAttr('id'), $actor?->tenantId);
             $menu->delete();
         });
+    }
+
+    /** Called with the canonical menu row locked, just as in binding and role writes. */
+    private function clearEmptyTenantBinding(int $menuId, ?int $tenantId): void
+    {
+        $references = MenuRemovalReferences::read([$menuId], lock: true);
+        $states = $references['menu_api_binding_state'] ?? [];
+        $canClear = $tenantId !== null && $tenantId > 0
+            && isset($references['menu_api_binding']) && count($states) === 1
+            && (int) $states[0]['tenant_id'] === $tenantId;
+        if ($canClear) {
+            unset($references['menu_api_binding_state']);
+        }
+        if (array_filter($references) !== []) {
+            throw AdminAccessException::conflict(
+                'ADMIN_MENU_IN_USE',
+                '菜单仍有关联的 API、角色授予或其他作用域的配置。可先停用菜单。',
+            );
+        }
+        if ($canClear) {
+            Db::name('menu_api_binding_state')->where('menu_id', $menuId)->where('tenant_id', $tenantId)->delete();
+        }
     }
 
     public function updateInstancePermission(string $key, ?int $permissionId): void
@@ -242,20 +593,20 @@ final class MenuAdministrationService
             }
             $seen[$parentKey] = true;
             $parent = MenuDefinition::where('key', $parentKey)->where('scope', 'tenant')->lock(true)->find();
-            if ($parent === null || $parent->getAttr('type') === 'action') {
+            if ($parent === null || in_array($parent->getAttr('type'), ['action', 'operation', 'link'], true)) {
                 throw new \DomainException('ADMIN_MODULE_MENU_PARENT_INVALID');
             }
             $parentKey = $parent->getAttr('parent_key');
         }
     }
 
-    private function normalizeType(string $type): string
+    private function normalizeType(string $type, string $navigationMode): string
     {
         return match ($type) {
             'M', 'group' => 'group',
             'A', 'action' => 'action',
             'link' => 'link',
-            default => 'page',
+            default => $navigationMode === 'route' ? 'page' : 'link',
         };
     }
 }

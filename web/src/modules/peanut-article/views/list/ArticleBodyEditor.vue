@@ -110,6 +110,7 @@
 </template>
 
 <script setup lang="ts">
+  import randomUuid from '@/utils/random-uuid';
   import {
     computed,
     defineAsyncComponent,
@@ -137,6 +138,7 @@
     DocumentSurfaceOptions,
     DocumentOperationFeedback,
   } from '@/modules/peanut-document/src/contracts';
+  import { canUseArticleAction } from '../../edit-access';
   import {
     ensureArticleBody,
     getArticleBodyEditor,
@@ -194,6 +196,11 @@
       user.tenantName,
       user.role,
       user.permissions,
+      user.authorization_source,
+      canUseArticleAction('body-open'),
+      canUseArticleAction('body-create'),
+      canUseArticleAction('body-connect'),
+      canUseArticleAction('body-save'),
     ])
   );
   const editor = shallowRef<ArticleBodyEditor>();
@@ -206,7 +213,8 @@
   const documentBusinessActions: NonNullable<
     DocumentSurfaceOptions['businessActions']
   > = ['version.restore'];
-  const restoreSelection = shallowRef<DocumentSurfaceOptions['restoreSelection']>();
+  const restoreSelection =
+    shallowRef<DocumentSurfaceOptions['restoreSelection']>();
   let restoreSelectionSequence = 0;
   const documentOperation = shallowRef<DocumentOperationFeedback>();
   const documentOperationLocked = computed(
@@ -257,6 +265,7 @@
   });
   const canAppendDraft = computed(
     () =>
+      canUseArticleAction('body-save') &&
       mountedEditor.value &&
       editor.value?.can_edit === true &&
       !reloadRequired.value &&
@@ -269,19 +278,21 @@
   );
   const canRestoreHistory = computed(
     () =>
-      canAppendDraft.value &&
-      saveState.value === 'saved' &&
-      !hasUnsaved.value
+      canAppendDraft.value && saveState.value === 'saved' && !hasUnsaved.value
   );
   const prepareHistoryRestore = (revisionId: number) => {
-    if (!canRestoreHistory.value || !Number.isSafeInteger(revisionId) || revisionId < 1)
+    if (
+      !canRestoreHistory.value ||
+      !Number.isSafeInteger(revisionId) ||
+      revisionId < 1
+    )
       return;
+    restoreSelectionSequence += 1;
     restoreSelection.value = {
       revisionId,
-      selectionKey: `${context.value}:${++restoreSelectionSequence}`,
+      selectionKey: `${context.value}:${restoreSelectionSequence}`,
     };
-    message.value =
-      `已选择历史版本 ID ${revisionId}；请在文档业务操作中确认恢复，当前尚未提交。`;
+    message.value = `已选择历史版本 ID ${revisionId}；请在文档业务操作中确认恢复，当前尚未提交。`;
   };
   function adoptDraft(text: string, acknowledge: (accepted: boolean) => void) {
     acknowledge(
@@ -291,6 +302,7 @@
   }
   const canEnableCollaboration = computed(
     () =>
+      canUseArticleAction('body-connect') &&
       mountedEditor.value &&
       !enablingCollaboration.value &&
       !documentOperationLocked.value &&
@@ -323,7 +335,7 @@
         token: number;
       }
     | undefined;
-  let ensureId = crypto.randomUUID();
+  let ensureId = randomUuid();
   const current = (controller: AbortController, key: string, token: number) =>
     !disposed &&
     !controller.signal.aborted &&
@@ -350,7 +362,7 @@
       value.owner.slot !== 'body' ||
       !/^[a-f0-9]{64}$/.test(value.owner_revision) ||
       !/^[a-f0-9]{64}$/.test(value.authorization_revision) ||
-      value.can_edit !== true ||
+      typeof value.can_edit !== 'boolean' ||
       value.can_download_original !== false ||
       typeof value.collaboration_enabled !== 'boolean' ||
       !Number.isSafeInteger(value.state_seq) ||
@@ -406,7 +418,8 @@
       detail: data,
       capabilities: {
         document_id: data.document_id,
-        can_edit: data.can_edit,
+        can_view: true,
+        can_edit: data.can_edit && (!data.collaboration_enabled || canUseArticleAction('body-connect')),
         can_download_original: data.can_download_original,
         collaboration_enabled: data.collaboration_enabled,
         capabilities: data.capabilities,
@@ -419,6 +432,8 @@
     signal: AbortSignal
   ): Promise<AuthorizedDocumentTransport> => {
     const key = context.value;
+    if (!canUseArticleAction('body-connect'))
+      throw new Error('ARTICLE_COLLABORATION_FORBIDDEN');
     const { data } = await getArticleBodyTransport(props.articleId, signal);
     if (disposed || signal.aborted || key !== context.value)
       throw new Error('ARTICLE_CONTEXT_CHANGED');
@@ -459,6 +474,7 @@
     };
   };
   const loadMetadata = async (discardMetadata: boolean) => {
+    if (!canUseArticleAction('body-open')) return false;
     if (documentOperationLocked.value) return false;
     if (
       attempt.value &&
@@ -486,7 +502,7 @@
     saveState.value = baseline ? 'readonly' : 'idle';
     try {
       // Once initialization was attempted, observation only reads the existing owner slot.
-      if (!baseline)
+      if (!baseline && canUseArticleAction('body-create'))
         await ensureArticleBody(props.articleId, ensureId, controller.signal);
       const { data } = await getArticleBodyEditor(
         props.articleId,
@@ -536,7 +552,13 @@
       phase.value = 'idle';
       initialMetadata = { data, controller, key, token };
       mountedEditor.value = true;
-      message.value = '正文自动保存为草稿；业务保存才会绑定不可变版本。';
+      if (data.collaboration_enabled && !canUseArticleAction('body-connect')) {
+        message.value = '本篇正文已开启多人协作。当前账号没有连接权限，可以只读查看。';
+      } else {
+        message.value = data.can_edit
+          ? '正文自动保存为草稿；业务保存才会绑定不可变版本。'
+          : '当前账号可以只读查看正文。';
+      }
       return true;
     } catch {
       if (current(controller, key, token)) {
@@ -717,6 +739,7 @@
     } else throw new Error('ARTICLE_SAVE_RESPONSE_INVALID');
   };
   const submitOriginal = async () => {
+    if (!canUseArticleAction('body-save')) return;
     const input = attempt.value;
     if (
       !input ||
@@ -752,6 +775,7 @@
     }
   };
   const recover = async () => {
+    if (!canUseArticleAction('body-save')) return;
     const input = attempt.value;
     if (!input || busy.value) return;
     const { controller, key, token } = start();
@@ -773,6 +797,7 @@
     }
   };
   const save = async (metadata: ArticleMetadataInput) => {
+    if (!canUseArticleAction('body-save')) return false;
     const baseline = ownerBaseline.value;
     if (
       busy.value ||
@@ -786,7 +811,7 @@
     )
       return false;
     const { controller, key, token } = start();
-    const requestId = targetAttempt.value?.requestId ?? crypto.randomUUID();
+    const requestId = targetAttempt.value?.requestId ?? randomUuid();
     try {
       targetAttempt.value ??= {
         requestId,
@@ -957,7 +982,7 @@
       targetAttempt.value = undefined;
       saved.value = undefined;
       phase.value = 'idle';
-      ensureId = crypto.randomUUID();
+      ensureId = randomUuid();
       open();
     },
     { immediate: true, flush: 'sync' }

@@ -4,7 +4,7 @@
   import { useI18n } from 'vue-i18n';
   import { useRoute } from 'vue-router';
   import FilePicker from '@/components/file-picker/index.vue';
-  import { hasPermission } from '@/hooks/permission';
+  import { hasApiAccess, hasMenuAction, hasPermission } from '@/hooks/permission';
   import { tenantSessionFetch } from '@/api/tenant-session-fetch';
   import {
     createImportExportFetchTransport,
@@ -20,8 +20,8 @@
   const { t } = useI18n();
   const canImportDrafts = computed(
     () =>
-      hasPermission('peanut.article.add', route.path) &&
-      hasPermission('peanut.file.list', route.path) &&
+      hasApiAccess('POST', '/adminapi/v1/article/article/add', 'peanut.article.add') &&
+      hasApiAccess('GET', '/adminapi/v1/file/file/lists', 'peanut.file.list') &&
       hasPermission('peanut.file.download-original', route.path)
   );
   const draftCsv = ref<{ key: string; name: string }>();
@@ -36,10 +36,16 @@
       fetch: tenantSessionFetch,
     }),
     canRead: () => hasPermission(IMPORT_EXPORT_READ_PERMISSION, route.path),
-    canCreate: () => hasPermission(IMPORT_EXPORT_CREATE_PERMISSION, route.path),
+    canCreate: (operation) =>
+      hasMenuAction(
+        `peanut.import-export.operations.${operation}`,
+        route.path,
+        IMPORT_EXPORT_CREATE_PERMISSION
+      ),
     canCancel: () => hasPermission(IMPORT_EXPORT_CANCEL_PERMISSION, route.path),
     // File owns the original-delivery permission independently of this module's task read permission.
-    canDownload: () => hasPermission('peanut.file.download-original', route.path),
+    canDownload: () =>
+      hasPermission('peanut.file.download-original', route.path),
   });
 
   provide(importExportRuntimeKey, runtime);

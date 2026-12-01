@@ -5,7 +5,8 @@
   "license": "Apache-2.0",
   "require": {
     "php": "^8.3",
-    "peanut-admin/core": "^5.0.3-alpha.6",
+    "peanut-admin/core": "^5.1.3",
+    "peanut-admin/module-composition-host": "^1.1",
     "ext-bcmath": "*",
     "ext-mbstring": "*",
     "ext-sodium": "*",
@@ -16,7 +17,7 @@
       "PeanutAdmin\\Modules\\Identity\\": "src/"
     }
   },
-  "version": "4.0.1-rc.22",
+  "version": "4.0.1-rc.23",
   "extra": {
     "peanut": {
       "editions": [

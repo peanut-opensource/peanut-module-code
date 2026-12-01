@@ -15,8 +15,7 @@ import type {
 } from './contracts';
 
 export const NOTIFICATION_SMS_MODULE_KEY = 'peanut.notification' as const;
-export const NOTIFICATION_SMS_ROUTE_NAME =
-  'peanut.notification.inbox' as const;
+export const NOTIFICATION_SMS_ROUTE_NAME = 'peanut.notification.inbox' as const;
 export const NOTIFICATION_SMS_ROUTE_PATH = '/notice/inbox' as const;
 export const NOTIFICATION_SMS_READ_PERMISSION =
   'peanut.notification.inbox.read' as const;
@@ -44,7 +43,7 @@ export interface NotificationState {
 }
 export interface NotificationRuntime {
   readonly state: NotificationState;
-  readonly canManage: () => boolean;
+  readonly canManage: (action: 'read' | 'bulk') => boolean;
   load: () => Promise<void>;
   setStatus: (status: NotificationFilter) => Promise<void>;
   setPage: (page: number) => Promise<void>;
@@ -59,7 +58,7 @@ export interface NotificationRuntime {
 export interface NotificationRuntimeOptions {
   readonly transport: NotificationTransport;
   readonly canRead: () => boolean;
-  readonly canManage: () => boolean;
+  readonly canManage: (action: 'read' | 'bulk') => boolean;
 }
 
 const failure = (result: NotificationTransportResult): NotificationError => {
@@ -87,7 +86,7 @@ const failure = (result: NotificationTransportResult): NotificationError => {
 export const createNotificationRuntime = (
   options: NotificationRuntimeOptions
 ): NotificationRuntime => {
-  const canManage = options.canManage;
+  const { canManage } = options;
   const state = reactive<NotificationState>({
     items: [],
     status: 'all',
@@ -168,10 +167,11 @@ export const createNotificationRuntime = (
     }
   };
   const mutate = async (
+    action: 'read' | 'bulk',
     operation: (signal: AbortSignal) => Promise<NotificationTransportResult>,
     parser: (body: unknown) => unknown
   ): Promise<boolean> => {
-    if (state.loading || state.mutating || state.error !== null || !canManage())
+    if (state.loading || state.mutating || state.error !== null || !canManage(action))
       return false;
     const current = generation;
     state.mutating = true;
@@ -231,7 +231,7 @@ export const createNotificationRuntime = (
       await load();
     },
     selectPage(selected) {
-      if (state.loading || state.mutating || !canManage()) return;
+      if (state.loading || state.mutating || !canManage('bulk')) return;
       state.selected.clear();
       if (selected)
         state.items.forEach((message) =>
@@ -242,7 +242,7 @@ export const createNotificationRuntime = (
       if (
         state.loading ||
         state.mutating ||
-        !canManage() ||
+        !canManage('bulk') ||
         !state.items.some((message) => message.messageKey === messageKey)
       )
         return;
@@ -252,6 +252,7 @@ export const createNotificationRuntime = (
     markRead(message) {
       if (message.status !== 'unread') return Promise.resolve(false);
       return mutate(
+        'read',
         (signal) =>
           options.transport.markRead(
             message.messageKey,
@@ -264,6 +265,7 @@ export const createNotificationRuntime = (
     archive(message) {
       if (message.status === 'archived') return Promise.resolve(false);
       return mutate(
+        'bulk',
         (signal) =>
           options.transport.bulk([message.messageKey], 'archive', signal),
         parseBulkResult
@@ -281,6 +283,7 @@ export const createNotificationRuntime = (
         .map((message) => message.messageKey);
       if (keys.length === 0) return Promise.resolve(false);
       return mutate(
+        'bulk',
         (signal) => options.transport.bulk(keys, action, signal),
         parseBulkResult
       );

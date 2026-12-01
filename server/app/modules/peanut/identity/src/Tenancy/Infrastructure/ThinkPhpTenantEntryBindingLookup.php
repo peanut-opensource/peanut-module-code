@@ -11,7 +11,7 @@ use think\facade\Db;
 
 final readonly class ThinkPhpTenantEntryBindingLookup implements TenantEntryBindingLookup
 {
-    private const CACHE_PREFIX = 'identity:tenant-entry:v2';
+    private const CACHE_PREFIX = 'rebuildable:instance:identity:tenant-entry:v2';
 
     public function binding(string $host, string $clientKey): ?array
     {

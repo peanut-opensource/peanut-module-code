@@ -50,7 +50,7 @@
   async function handleLogout() {
     let revoked = true;
     try {
-      await request.post('api/login/logout');
+      await request.post('api/v1/member/member-login/logout');
     } catch {
       revoked = false;
     } finally {

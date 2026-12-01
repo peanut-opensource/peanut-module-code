@@ -1,4 +1,4 @@
-import type { RichTextDocumentValue } from '../../peanut-rich-text/src/document';
+import type { RichTextDocumentValue } from '@/modules/peanut-rich-text/src/document';
 
 export interface DocumentChange {
   change_id: number;

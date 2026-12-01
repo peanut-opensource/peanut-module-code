@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import { computed, onMounted, reactive, ref } from 'vue';
   import type { FormInstance, FormRules } from 'element-plus';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { useI18n } from 'vue-i18n';
   import { useIntegrationSecurityRuntime } from './runtime';
 
@@ -135,16 +136,18 @@
 </script>
 
 <template>
-  <main class="integration-security-page">
-    <header class="page-header">
-      <div
-        ><h1>{{ t('integrationSecurity.title') }}</h1
-        ><p>{{ t('integrationSecurity.description') }}</p></div
-      >
-      <el-button @click="runtime.load">{{
-        t('integrationSecurity.refresh')
-      }}</el-button>
-    </header>
+  <PageContent class="integration-security-page pa-page-stack">
+    <PageHeader>
+      <h1>{{ t('integrationSecurity.title') }}</h1>
+      <p class="pa-page-header__description">
+        {{ t('integrationSecurity.description') }}
+      </p>
+      <template #actions>
+        <el-button @click="runtime.load">
+          {{ t('integrationSecurity.refresh') }}
+        </el-button>
+      </template>
+    </PageHeader>
     <el-alert
       v-if="runtime.state.disclosure"
       type="warning"
@@ -167,7 +170,7 @@
         t('integrationSecurity.dismiss')
       }}</el-button>
     </el-alert>
-    <section class="summary" :aria-label="t('integrationSecurity.summary')">
+    <section class="summary pa-page-panel" :aria-label="t('integrationSecurity.summary')">
       <div
         ><strong>{{ activeMachines }}</strong
         ><span>{{ t('integrationSecurity.activeMachines') }}</span></div
@@ -186,11 +189,11 @@
       >
     </section>
 
-    <section>
+    <section class="pa-page-panel">
       <div class="section-header">
         <h2>{{ t('integrationSecurity.machineIdentities') }}</h2
         ><el-button
-          v-if="runtime.can.canManageMachines()"
+          v-if="runtime.can.canManageMachines('create')"
           @click="machineDialog = true"
         >
           {{ t('integrationSecurity.create') }}
@@ -204,6 +207,7 @@
       />
       <el-table
         v-loading="runtime.state.machines.loading"
+        class="pa-page-table"
         :data="runtime.state.machines.items"
         :empty-text="t('integrationSecurity.noMachineIdentities')"
       >
@@ -214,11 +218,12 @@
         /><el-table-column
           prop="status"
           :label="t('integrationSecurity.status')"
-          width="120"
+          width="96"
         />
         <el-table-column
           :label="t('integrationSecurity.token')"
-          min-width="180"
+          min-width="150"
+          show-overflow-tooltip
         >
           <template #default="{ row }">
             {{ row.tokenPrefix }}...{{ row.tokenLastFour }}
@@ -226,7 +231,8 @@
         </el-table-column>
         <el-table-column
           :label="t('integrationSecurity.scopes')"
-          min-width="240"
+          min-width="180"
+          show-overflow-tooltip
         >
           <template #default="{ row }">
             {{ row.scopes.join(', ') }}
@@ -235,27 +241,32 @@
         <el-table-column
           prop="expiresAt"
           :label="t('integrationSecurity.expiresAt')"
-          min-width="190"
+          min-width="195"
+          show-overflow-tooltip
         />
         <el-table-column
           prop="lastUsedAt"
           :label="t('integrationSecurity.lastUsedAt')"
-          min-width="190"
+          min-width="165"
+          show-overflow-tooltip
         />
         <el-table-column
-          v-if="runtime.can.canManageMachines()"
+          v-if="runtime.can.canManageMachines('rotate') || runtime.can.canManageMachines('revoke')"
           label=""
-          width="170"
+          width="150"
           align="right"
+          fixed="right"
         >
           <template #default="{ row }">
             <el-button
+              v-if="runtime.can.canManageMachines('rotate')"
               text
               :disabled="row.status !== 'active' || runtime.state.mutating"
               @click="runtime.rotateMachine(row)"
             >
               {{ t('integrationSecurity.rotate') }} </el-button
             ><el-button
+              v-if="runtime.can.canManageMachines('revoke')"
               text
               type="danger"
               :disabled="row.status !== 'active' || runtime.state.mutating"
@@ -265,14 +276,15 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty><el-empty :image-size="64" :description="t('integrationSecurity.noMachineIdentities')" /></template>
       </el-table>
     </section>
 
-    <section>
+    <section class="pa-page-panel">
       <div class="section-header">
         <h2>{{ t('integrationSecurity.webhookEndpoints') }}</h2
         ><el-button
-          v-if="runtime.can.canManageWebhooks()"
+          v-if="runtime.can.canManageWebhooks('create')"
           @click="webhookDialog = true"
         >
           {{ t('integrationSecurity.create') }}
@@ -286,6 +298,7 @@
       />
       <el-table
         v-loading="runtime.state.webhooks.loading"
+        class="pa-page-table"
         :data="runtime.state.webhooks.items"
         :empty-text="t('integrationSecurity.noWebhookEndpoints')"
       >
@@ -312,19 +325,22 @@
           </template>
         </el-table-column>
         <el-table-column
-          v-if="runtime.can.canManageWebhooks()"
+          v-if="runtime.can.canManageWebhooks('rotate') || runtime.can.canManageWebhooks('disable')"
           label=""
-          width="180"
+          width="170"
           align="right"
+          fixed="right"
         >
           <template #default="{ row }">
             <el-button
+              v-if="runtime.can.canManageWebhooks('rotate')"
               text
               :disabled="row.status !== 'active' || runtime.state.mutating"
               @click="runtime.rotateWebhook(row)"
             >
               {{ t('integrationSecurity.rotateSecret') }} </el-button
             ><el-button
+              v-if="runtime.can.canManageWebhooks('disable')"
               text
               type="danger"
               :disabled="row.status !== 'active' || runtime.state.mutating"
@@ -334,10 +350,11 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty><el-empty :image-size="64" :description="t('integrationSecurity.noWebhookEndpoints')" /></template>
       </el-table>
     </section>
 
-    <section>
+    <section class="pa-page-panel">
       <h2>{{ t('integrationSecurity.webhookDeliveries') }}</h2>
       <el-alert
         v-if="runtime.state.deliveries.error"
@@ -347,6 +364,7 @@
       />
       <el-table
         v-loading="runtime.state.deliveries.loading"
+        class="pa-page-table"
         :data="runtime.state.deliveries.items"
         :empty-text="t('integrationSecurity.noWebhookDeliveries')"
       >
@@ -374,11 +392,16 @@
           min-width="190"
         /><el-table-column label="" width="100" align="right">
           <template #default="{ row }">
-            <el-button text @click="showAttempts(row.deliveryKey)">
+            <el-button
+              v-if="runtime.can.canReadDeliveries('attempts')"
+              text
+              @click="showAttempts(row.deliveryKey)"
+            >
               {{ t('integrationSecurity.attempts') }}
             </el-button>
           </template>
         </el-table-column>
+        <template #empty><el-empty :image-size="64" :description="t('integrationSecurity.noWebhookDeliveries')" /></template>
       </el-table>
       <el-pagination
         v-if="
@@ -392,7 +415,7 @@
       />
     </section>
 
-    <section>
+    <section class="pa-page-panel">
       <h2>{{ t('integrationSecurity.signedInDevices') }}</h2>
       <el-alert
         v-if="runtime.state.sessions.error"
@@ -402,6 +425,7 @@
       />
       <el-table
         v-loading="runtime.state.sessions.loading"
+        class="pa-page-table"
         :data="runtime.state.sessions.items"
         :empty-text="t('integrationSecurity.noSessions')"
       >
@@ -446,6 +470,7 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty><el-empty :image-size="64" :description="t('integrationSecurity.noSessions')" /></template>
       </el-table>
     </section>
 
@@ -548,6 +573,7 @@
         :closable="false"
       /><el-table
         v-loading="runtime.state.attempts.loading"
+        class="pa-page-table"
         :data="runtime.state.attempts.items"
         :empty-text="t('integrationSecurity.noAttempts')"
       >
@@ -577,7 +603,8 @@
           :label="t('integrationSecurity.attemptedAt')"
           min-width="190"
         />
-      </el-table>
+        <template #empty><el-empty :image-size="64" :description="t('integrationSecurity.noAttempts')" /></template>
+        </el-table>
       <template #footer>
         <el-button
           :disabled="
@@ -592,45 +619,29 @@
         >
       </template>
     </el-dialog>
-  </main>
+  </PageContent>
 </template>
 
 <style scoped>
-  .integration-security-page {
-    display: grid;
-    gap: 24px;
-    max-width: 1280px;
-    margin: 0 auto;
-    padding: 24px;
+  .integration-security-page > section {
+    min-width: 0;
   }
-  .page-header,
   .section-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 16px;
-  }
-  .page-header h1,
-  .section-header h2 {
-    margin: 0;
-  }
-  .page-header h1 {
-    font-size: 24px;
-  }
-  .page-header p {
-    margin: 6px 0 0;
-    color: var(--el-text-color-secondary);
+    gap: var(--pa-shell-gap, 16px);
   }
   .summary {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    border: 1px solid var(--el-border-color);
-    border-radius: 6px;
+    padding: 0;
   }
   .summary div {
     display: grid;
     gap: 4px;
-    padding: 16px;
+    padding: var(--pa-space-md, 16px);
     border-right: 1px solid var(--el-border-color);
   }
   .summary div:last-child {
@@ -653,9 +664,6 @@
     margin-top: 8px;
   }
   @media (max-width: 720px) {
-    .integration-security-page {
-      padding: 16px;
-    }
     .summary {
       grid-template-columns: 1fr;
     }

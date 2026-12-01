@@ -60,8 +60,8 @@ onBeforeUnmount(runtime.dispose);
 ## 配置包预览与写入确认
 
 配置迁移页面由本模块自己的 `views/index.vue` 提供，使用原生
-`POST /adminapi/peanut.import-export.configuration.dry-run` 与
-`POST /adminapi/peanut.import-export.configuration.apply`。HTTP 读写能力由
+`POST /adminapi/v1/import-export/configuration-transfer/dry-run` 与
+`POST /adminapi/v1/import-export/configuration-transfer/apply`。HTTP 读写能力由
 Identity/配置适配器的原生租户权限继续判断，不能仅靠按钮可见性通过授权。
 
 一次可应用 dry-run 只对应当时的**完整输入**：包 JSON 文本、冲突策略、

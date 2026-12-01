@@ -1,7 +1,7 @@
 <script setup lang="ts">
   import { onBeforeUnmount, provide } from 'vue';
   import { useRoute } from 'vue-router';
-  import { hasPermission } from '@/hooks/permission';
+  import { hasMenuAction, hasPermission } from '@/hooks/permission';
   import { tenantSessionFetch } from '@/api/tenant-session-fetch';
   import {
     SettingsPage,
@@ -23,7 +23,12 @@
       fetch: tenantSessionFetch,
     }),
     canRead: () => hasPermission(SETTINGS_READ_PERMISSION, route.path),
-    canManage: () => hasPermission(SETTINGS_MANAGE_PERMISSION, route.path),
+    canManage: (action) =>
+      hasMenuAction(
+        `peanut.settings.page.${action}`,
+        route.path,
+        SETTINGS_MANAGE_PERMISSION
+      ),
   });
 
   provide(settingsRuntimeKey, runtime);

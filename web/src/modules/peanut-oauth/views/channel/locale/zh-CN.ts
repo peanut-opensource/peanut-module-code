@@ -1,4 +1,5 @@
 export default {
+  'channel.page.description': '管理微信公众号、开放平台和其他已接入的渠道。',
   'menu.appSetting.channel': '渠道配置',
 
   'channel.tab.wechatOpen': '微信开放平台',
@@ -55,6 +56,8 @@ export default {
   'channel.officialAccount.secretMaskedPlaceholder':
     '已配置 AppSecret，保持掩码即可',
   'channel.officialAccount.token': 'Token',
+  'channel.officialAccount.token.placeholder': '请输入 Token',
+  'channel.officialAccount.tokenMaskedPlaceholder': '已配置 Token，保持掩码即可',
   'channel.officialAccount.callback': '回调与域名',
   'channel.officialAccount.plaintextNotice':
     '当前服务器回调仅支持明文模式；请在微信平台保持明文配置。',

@@ -57,7 +57,7 @@ final readonly class TenantAuthorizationReadFence
         $permissions = array_values(array_unique([...$permissionKeys, ...$revisionPermissions]));
         $before = $this->repository->readFence($context, $permissions, $requiredModules, false);
         $this->moduleStates->lockLifecycleRows($requiredModules);
-        $facts = $this->repository->fenceFacts($context, $permissions, $requiredModules, true, $planKeys);
+        $facts = $this->repository->fenceFacts($context, $permissions, $requiredModules, true);
         if (!hash_equals($before, $this->repository::fenceDigest($facts))) {
             throw new \DomainException('IDENTITY_AUTHORIZATION_PROOF_STALE');
         }
@@ -71,7 +71,6 @@ final readonly class TenantAuthorizationReadFence
             'member_revision' => (int) ($facts['member'][0]['authorization_revision'] ?? 0),
             'tenant_revision' => (int) ($facts['tenant'][0]['authorization_revision'] ?? 0),
             'session_deadline' => new \DateTimeImmutable(min($session['idle_expires_at'], $session['absolute_expires_at']), new \DateTimeZone('UTC')),
-            'effective_modules' => $facts['effective_modules'], 'plan_module_keys' => $planKeys ?? [],
             'installations' => $rows + array_fill_keys($keys, null)];
         $revisionRows = array_values(array_intersect_key($rows, array_flip($revisionModules)));
         $facts = array_replace($facts, $this->repository::installationFacts($revisionRows));
@@ -118,8 +117,7 @@ final readonly class TenantAuthorizationReadFence
         if ($snapshot['session_deadline'] <= $now) {
             throw new \DomainException('IDENTITY_AUTHORIZATION_SESSION_ENDED');
         }
-        $license = $snapshot['license'][0] ?? null;
-        if ($license !== null) {
+        foreach ($snapshot['license']['licenses'] as $license) {
             $effective = $license['status'] !== 'suspended' && new \DateTimeImmutable($license['effective_at']) <= $now
                 && ($license['expires_at'] === null || new \DateTimeImmutable($license['expires_at']) > $now);
             if ($license['effective'] !== $effective) {

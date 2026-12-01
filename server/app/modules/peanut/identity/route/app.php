@@ -12,9 +12,9 @@ if (($peanutRouteApplication ?? null) !== 'adminapi') {
 }
 
 Route::group(function (): void {
-    Route::post('api/v1/identity/device-credentials', [DeviceCredentialController::class, 'enroll'])
+    Route::post('v1/identity/device-credential/enroll', [DeviceCredentialController::class, 'enroll'])
         ->option(['peanut_permission' => 'peanut.identity.device-credential.enroll']);
-    Route::post('api/v1/identity/device-credentials/:key/revoke', [DeviceCredentialController::class, 'revoke'])
+    Route::post('v1/identity/device-credential/revoke/:key', [DeviceCredentialController::class, 'revoke'])
         ->option(['peanut_permission' => 'peanut.identity.device-credential.revoke'])
         ->pattern(['key' => '(?-i:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})']);
 })->middleware(LoginMiddleware::class)

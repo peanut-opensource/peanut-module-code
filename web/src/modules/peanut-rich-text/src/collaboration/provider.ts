@@ -1,3 +1,4 @@
+import randomUuid from '@/utils/random-uuid';
 import {
   HocuspocusProvider,
   HocuspocusProviderWebsocket,
@@ -103,7 +104,7 @@ export function createCollaborationProvider(options: ProviderOptions): {
   )
     throw new Error('TRUSTED_PROVIDER_CONFIGURATION_REQUIRED');
   const document = new Y.Doc({ gc: false });
-  const generation = globalThis.crypto.randomUUID().replace(/-/g, '');
+  const generation = randomUuid().replace(/-/g, '');
   let closed = false;
   let frozen = false;
   let connectionStopped = false;
@@ -205,7 +206,7 @@ export function createCollaborationProvider(options: ProviderOptions): {
       recover('PROGRESS_TIMEOUT');
       return;
     }
-    const requestId = globalThis.crypto.randomUUID();
+    const requestId = randomUuid();
     if (progressRequests.size >= 64) {
       const oldest = [...progressRequests].find(
         ([, request]) => request.settled

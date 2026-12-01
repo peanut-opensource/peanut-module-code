@@ -11,7 +11,7 @@ export interface PasswordPolicy {
 }
 
 export async function getPasswordPolicy(): Promise<PasswordPolicy> {
-  const response = await http.get<unknown>('installapi/password-policy', {}, false);
+  const response = await http.get<unknown>('installapi/v1/installation/password-policy', {}, false);
   if (!response || typeof response !== 'object') {
     throw new Error('无法读取密码要求');
   }

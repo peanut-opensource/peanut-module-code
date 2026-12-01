@@ -4,59 +4,59 @@ import type { Client, ClientOptions } from 'openapi-fetch';
 import type { paths } from '@/generated/openapi';
 
 export interface ModuleApiOperations {
-  listAdminMembers: paths['/adminapi/peanut.member.list']['get'];
-  getAdminMember: paths['/adminapi/peanut.member.detail']['get'];
-  createAdminMember: paths['/adminapi/peanut.member.add']['post'];
-  updateAdminMemberField: paths['/adminapi/peanut.member.edit']['post'];
-  updateAdminMemberStatus: paths['/adminapi/peanut.member.update-status']['post'];
-  adjustAdminMemberBalance: paths['/adminapi/peanut.member.balance.adjust']['post'];
-  createMemberTag: paths['/adminapi/peanut.member.tag.add']['post'];
-  listMemberTags: paths['/adminapi/peanut.member.tag.list']['get'];
-  updateMemberTag: paths['/adminapi/peanut.member.tag.edit']['post'];
-  deleteMemberTag: paths['/adminapi/peanut.member.tag.delete']['post'];
-  listAdminMemberBalanceLogs: paths['/adminapi/peanut.member.account-log.list']['get'];
-  getMemberBalanceChangeTypes: paths['/adminapi/peanut.member.account-log.change-types']['get'];
-  registerMember: paths['/api/login/register']['post'];
-  loginMemberWithAccount: paths['/api/login/account']['post'];
-  loginMemberWithMobileCode: paths['/api/login/mobile']['post'];
-  resetMemberPassword: paths['/api/login/resetPassword']['post'];
-  getMemberCenter: paths['/api/user/center']['get'];
-  getMemberProfile: paths['/api/user/info']['get'];
-  updateMemberProfileField: paths['/api/user/setInfo']['post'];
-  changeMemberPassword: paths['/api/user/changePassword']['post'];
-  bindMemberMobile: paths['/api/user/bindMobile']['post'];
-  listCurrentMemberBalanceLogs: paths['/api/account_log/lists']['get'];
-  sendVerificationCode: paths['/api/sms/sendCode']['post'];
-  logoutMemberSession: paths['/api/login/logout']['post'];
+  listAdminMembers: paths['/adminapi/v1/member/member/lists']['get'];
+  getAdminMember: paths['/adminapi/v1/member/member/detail']['get'];
+  createAdminMember: paths['/adminapi/v1/member/member/add']['post'];
+  updateAdminMemberField: paths['/adminapi/v1/member/member/edit']['post'];
+  updateAdminMemberStatus: paths['/adminapi/v1/member/member/update-status']['post'];
+  adjustAdminMemberBalance: paths['/adminapi/v1/member/member/adjust-money']['post'];
+  createMemberTag: paths['/adminapi/v1/member/member-tag/add']['post'];
+  listMemberTags: paths['/adminapi/v1/member/member-tag/lists']['get'];
+  updateMemberTag: paths['/adminapi/v1/member/member-tag/edit']['post'];
+  deleteMemberTag: paths['/adminapi/v1/member/member-tag/delete']['post'];
+  listAdminMemberBalanceLogs: paths['/adminapi/v1/member/account-log/lists']['get'];
+  getMemberBalanceChangeTypes: paths['/adminapi/v1/member/account-log/get-um-change-type']['get'];
+  registerMember: paths['/api/v1/member/member-login/register']['post'];
+  loginMemberWithAccount: paths['/api/v1/member/member-login/account']['post'];
+  loginMemberWithMobileCode: paths['/api/v1/member/member-login/mobile']['post'];
+  resetMemberPassword: paths['/api/v1/member/member-login/reset-password']['post'];
+  getMemberCenter: paths['/api/v1/member/member-self/center']['get'];
+  getMemberProfile: paths['/api/v1/member/member-self/info']['get'];
+  updateMemberProfileField: paths['/api/v1/member/member-self/set-info']['post'];
+  changeMemberPassword: paths['/api/v1/member/member-self/change-password']['post'];
+  bindMemberMobile: paths['/api/v1/member/member-self/bind-mobile']['post'];
+  listCurrentMemberBalanceLogs: paths['/api/v1/member/member-account-log/lists']['get'];
+  sendVerificationCode: paths['/api/v1/member/member-verification/send-code']['post'];
+  logoutMemberSession: paths['/api/v1/member/member-login/logout']['post'];
 }
 
 export function createModuleApi(client: Client<paths>) {
   const pathClient = wrapAsPathBasedClient(client);
   return {
-    listAdminMembers: pathClient['/adminapi/peanut.member.list'].GET,
-    getAdminMember: pathClient['/adminapi/peanut.member.detail'].GET,
-    createAdminMember: pathClient['/adminapi/peanut.member.add'].POST,
-    updateAdminMemberField: pathClient['/adminapi/peanut.member.edit'].POST,
-    updateAdminMemberStatus: pathClient['/adminapi/peanut.member.update-status'].POST,
-    adjustAdminMemberBalance: pathClient['/adminapi/peanut.member.balance.adjust'].POST,
-    createMemberTag: pathClient['/adminapi/peanut.member.tag.add'].POST,
-    listMemberTags: pathClient['/adminapi/peanut.member.tag.list'].GET,
-    updateMemberTag: pathClient['/adminapi/peanut.member.tag.edit'].POST,
-    deleteMemberTag: pathClient['/adminapi/peanut.member.tag.delete'].POST,
-    listAdminMemberBalanceLogs: pathClient['/adminapi/peanut.member.account-log.list'].GET,
-    getMemberBalanceChangeTypes: pathClient['/adminapi/peanut.member.account-log.change-types'].GET,
-    registerMember: pathClient['/api/login/register'].POST,
-    loginMemberWithAccount: pathClient['/api/login/account'].POST,
-    loginMemberWithMobileCode: pathClient['/api/login/mobile'].POST,
-    resetMemberPassword: pathClient['/api/login/resetPassword'].POST,
-    getMemberCenter: pathClient['/api/user/center'].GET,
-    getMemberProfile: pathClient['/api/user/info'].GET,
-    updateMemberProfileField: pathClient['/api/user/setInfo'].POST,
-    changeMemberPassword: pathClient['/api/user/changePassword'].POST,
-    bindMemberMobile: pathClient['/api/user/bindMobile'].POST,
-    listCurrentMemberBalanceLogs: pathClient['/api/account_log/lists'].GET,
-    sendVerificationCode: pathClient['/api/sms/sendCode'].POST,
-    logoutMemberSession: pathClient['/api/login/logout'].POST,
+    listAdminMembers: pathClient['/adminapi/v1/member/member/lists'].GET,
+    getAdminMember: pathClient['/adminapi/v1/member/member/detail'].GET,
+    createAdminMember: pathClient['/adminapi/v1/member/member/add'].POST,
+    updateAdminMemberField: pathClient['/adminapi/v1/member/member/edit'].POST,
+    updateAdminMemberStatus: pathClient['/adminapi/v1/member/member/update-status'].POST,
+    adjustAdminMemberBalance: pathClient['/adminapi/v1/member/member/adjust-money'].POST,
+    createMemberTag: pathClient['/adminapi/v1/member/member-tag/add'].POST,
+    listMemberTags: pathClient['/adminapi/v1/member/member-tag/lists'].GET,
+    updateMemberTag: pathClient['/adminapi/v1/member/member-tag/edit'].POST,
+    deleteMemberTag: pathClient['/adminapi/v1/member/member-tag/delete'].POST,
+    listAdminMemberBalanceLogs: pathClient['/adminapi/v1/member/account-log/lists'].GET,
+    getMemberBalanceChangeTypes: pathClient['/adminapi/v1/member/account-log/get-um-change-type'].GET,
+    registerMember: pathClient['/api/v1/member/member-login/register'].POST,
+    loginMemberWithAccount: pathClient['/api/v1/member/member-login/account'].POST,
+    loginMemberWithMobileCode: pathClient['/api/v1/member/member-login/mobile'].POST,
+    resetMemberPassword: pathClient['/api/v1/member/member-login/reset-password'].POST,
+    getMemberCenter: pathClient['/api/v1/member/member-self/center'].GET,
+    getMemberProfile: pathClient['/api/v1/member/member-self/info'].GET,
+    updateMemberProfileField: pathClient['/api/v1/member/member-self/set-info'].POST,
+    changeMemberPassword: pathClient['/api/v1/member/member-self/change-password'].POST,
+    bindMemberMobile: pathClient['/api/v1/member/member-self/bind-mobile'].POST,
+    listCurrentMemberBalanceLogs: pathClient['/api/v1/member/member-account-log/lists'].GET,
+    sendVerificationCode: pathClient['/api/v1/member/member-verification/send-code'].POST,
+    logoutMemberSession: pathClient['/api/v1/member/member-login/logout'].POST,
   };
 }
 

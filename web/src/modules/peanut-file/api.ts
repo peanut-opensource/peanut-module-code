@@ -34,7 +34,7 @@ export interface FileCateRecord {
 }
 
 export function getFileCateList(type: FileType) {
-  return axios.get<FileCateRecord[]>('/adminapi/peanut.file.category.list', {
+  return axios.get<FileCateRecord[]>('/adminapi/v1/file/file/list-cate', {
     params: { type },
   });
 }
@@ -47,18 +47,18 @@ export function addFileCate(
   },
   signal?: AbortSignal
 ) {
-  return axios.post('/adminapi/peanut.file.category.add', data, { signal });
+  return axios.post('/adminapi/v1/file/file/add-cate', data, { signal });
 }
 
 export function editFileCate(
   data: { id: number; name: string },
   signal?: AbortSignal
 ) {
-  return axios.post('/adminapi/peanut.file.category.edit', data, { signal });
+  return axios.post('/adminapi/v1/file/file/edit-cate', data, { signal });
 }
 
 export function deleteFileCate(id: number) {
-  return axios.post('/adminapi/peanut.file.category.delete', { id });
+  return axios.post('/adminapi/v1/file/file/del-cate', { id });
 }
 
 // ---- 文件 ----
@@ -124,7 +124,7 @@ export interface FileVisibilityBatch {
   }>;
 }
 
-const visibilityBase = '/adminapi/api/v1/files/visibility';
+const visibilityBase = '/adminapi/v1/file/file-visibility';
 export class FileVisibilityRejection extends Error {
   constructor(readonly status: number, readonly errorCode: string) {
     super(errorCode);
@@ -190,18 +190,18 @@ export const submitFileVisibility = (
 ) =>
   visibilityRequest<FileVisibilityBatch>({
     method: 'POST',
-    url: `${visibilityBase}/batches`,
+    url: `${visibilityBase}/submit`,
     data: { confirmation, signature, impact_confirmed: true },
     headers: { 'Idempotency-Key': requestKey },
   });
 export const getFileVisibilityBatch = (key: string) =>
   visibilityRequest<FileVisibilityBatch>({
     method: 'GET',
-    url: `${visibilityBase}/batches/${encodeURIComponent(key)}`,
+    url: `${visibilityBase}/status/${encodeURIComponent(key)}`,
   });
 export const resumeFileVisibilityBatch = (key: string) =>
   axios.post<FileVisibilityBatch>(
-    `${visibilityBase}/batches/${encodeURIComponent(key)}/resume`,
+    `${visibilityBase}/resume/${encodeURIComponent(key)}`,
     {}
   );
 export const recentFileVisibilityBatches = () =>
@@ -209,7 +209,7 @@ export const recentFileVisibilityBatches = () =>
     items: Array<
       Pick<FileVisibilityBatch, 'batch_key' | 'status' | 'revision'>
     >;
-  }>(`${visibilityBase}/batches`);
+  }>(`${visibilityBase}/recent`);
 
 export interface FileListParams {
   type: FileType;
@@ -221,7 +221,7 @@ export interface FileListParams {
 }
 
 export function getFileList(params: FileListParams, signal?: AbortSignal) {
-  return axios.get<ListRes<FileRecord>>('/adminapi/peanut.file.list', {
+  return axios.get<ListRes<FileRecord>>('/adminapi/v1/file/file/lists', {
     params,
     signal,
     timeout: 15_000,
@@ -229,21 +229,21 @@ export function getFileList(params: FileListParams, signal?: AbortSignal) {
 }
 
 export function moveFile(ids: number[], cid: number) {
-  return axios.post('/adminapi/peanut.file.move', { ids, cid });
+  return axios.post('/adminapi/v1/file/file/move', { ids, cid });
 }
 
 export function renameFile(id: number, name: string) {
-  return axios.post('/adminapi/peanut.file.rename', { id, name });
+  return axios.post('/adminapi/v1/file/file/rename', { id, name });
 }
 
 export function deleteFile(ids: number[]) {
-  return axios.post('/adminapi/peanut.file.delete', { ids });
+  return axios.post('/adminapi/v1/file/file/delete', { ids });
 }
 
 const uploadUrl: Record<FileType, string> = {
-  10: '/adminapi/peanut.file.upload.image',
-  20: '/adminapi/peanut.file.upload.video',
-  30: '/adminapi/peanut.file.upload.file',
+  10: '/adminapi/v1/file/upload/image',
+  20: '/adminapi/v1/file/upload/video',
+  30: '/adminapi/v1/file/upload/file',
 };
 
 export function uploadFile(type: FileType, options: UploadRequestOptions) {

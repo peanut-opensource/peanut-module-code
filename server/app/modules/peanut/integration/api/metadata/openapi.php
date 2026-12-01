@@ -25,11 +25,13 @@ $page = [
 
 return [
     'paths' => [
-        '/adminapi/api/v1/integration-security/machine-identities' => [
+        '/adminapi/v1/integration/machine-identity/index' => [
             'get' => [
                 'tags' => ['Integration'], 'operationId' => 'listIntegrationMachines',
                 'responses' => ['200' => $response('IntegrationMachineListResponse'), '401' => $error, '403' => $error, '503' => $error],
             ],
+        ],
+        '/adminapi/v1/integration/machine-identity/create' => [
             'post' => [
                 'tags' => ['Integration'], 'operationId' => 'createIntegrationMachine',
                 'requestBody' => [
@@ -45,25 +47,27 @@ return [
                 'responses' => ['201' => $response('IntegrationProvisionedMachineResponse'), '401' => $error, '403' => $error, '422' => $error, '503' => $error],
             ],
         ],
-        '/adminapi/api/v1/integration-security/machine-identities/{identityKey}/rotate' => [
+        '/adminapi/v1/integration/machine-identity/rotate/{identityKey}' => [
             'post' => [
                 'tags' => ['Integration'], 'operationId' => 'rotateIntegrationMachine',
                 'parameters' => [$pathKey('identityKey', '^machine_[0-9a-f]{32}$')], 'requestBody' => $revision,
                 'responses' => ['200' => $response('IntegrationProvisionedMachineResponse'), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error, '503' => $error],
             ],
         ],
-        '/adminapi/api/v1/integration-security/machine-identities/{identityKey}' => [
+        '/adminapi/v1/integration/machine-identity/revoke/{identityKey}' => [
             'delete' => [
                 'tags' => ['Integration'], 'operationId' => 'revokeIntegrationMachine',
                 'parameters' => [$pathKey('identityKey', '^machine_[0-9a-f]{32}$')], 'requestBody' => $revision,
                 'responses' => ['200' => $response('IntegrationMachineResponse'), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error],
             ],
         ],
-        '/adminapi/api/v1/integration-security/webhooks' => [
+        '/adminapi/v1/integration/webhook/index' => [
             'get' => [
                 'tags' => ['Integration'], 'operationId' => 'listIntegrationWebhooks',
                 'responses' => ['200' => $response('IntegrationWebhookListResponse'), '401' => $error, '403' => $error],
             ],
+        ],
+        '/adminapi/v1/integration/webhook/create' => [
             'post' => [
                 'tags' => ['Integration'], 'operationId' => 'createIntegrationWebhook',
                 'requestBody' => [
@@ -79,40 +83,40 @@ return [
                 'responses' => ['201' => $response('IntegrationProvisionedWebhookResponse'), '401' => $error, '403' => $error, '422' => $error, '503' => $error],
             ],
         ],
-        '/adminapi/api/v1/integration-security/webhooks/{endpointKey}/rotate-secret' => [
+        '/adminapi/v1/integration/webhook/rotate-secret/{endpointKey}' => [
             'post' => [
                 'tags' => ['Integration'], 'operationId' => 'rotateIntegrationWebhookSecret',
                 'parameters' => [$pathKey('endpointKey', '^webhook_[0-9a-f]{32}$')], 'requestBody' => $revision,
                 'responses' => ['200' => $response('IntegrationProvisionedWebhookResponse'), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error, '503' => $error],
             ],
         ],
-        '/adminapi/api/v1/integration-security/webhooks/{endpointKey}' => [
+        '/adminapi/v1/integration/webhook/disable/{endpointKey}' => [
             'delete' => [
                 'tags' => ['Integration'], 'operationId' => 'disableIntegrationWebhook',
                 'parameters' => [$pathKey('endpointKey', '^webhook_[0-9a-f]{32}$')], 'requestBody' => $revision,
                 'responses' => ['200' => $response('IntegrationWebhookResponse'), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error],
             ],
         ],
-        '/adminapi/api/v1/integration-security/deliveries' => [
+        '/adminapi/v1/integration/webhook-delivery/index' => [
             'get' => [
                 'tags' => ['Integration'], 'operationId' => 'listIntegrationDeliveries', 'parameters' => $page,
                 'responses' => ['200' => $response('IntegrationDeliveryListResponse'), '401' => $error, '403' => $error, '422' => $error],
             ],
         ],
-        '/adminapi/api/v1/integration-security/deliveries/{deliveryKey}/attempts' => [
+        '/adminapi/v1/integration/webhook-delivery/attempts/{deliveryKey}' => [
             'get' => [
                 'tags' => ['Integration'], 'operationId' => 'listIntegrationDeliveryAttempts',
                 'parameters' => [$pathKey('deliveryKey', '^delivery_[0-9a-f]{32}$'), ...$page],
                 'responses' => ['200' => $response('IntegrationAttemptListResponse'), '401' => $error, '403' => $error, '422' => $error],
             ],
         ],
-        '/adminapi/api/v1/integration-security/sessions' => [
+        '/adminapi/v1/integration/session-security/index' => [
             'get' => [
                 'tags' => ['Integration'], 'operationId' => 'listIntegrationSessions',
                 'responses' => ['200' => $response('IntegrationSessionListResponse'), '401' => $error, '403' => $error],
             ],
         ],
-        '/adminapi/api/v1/integration-security/sessions/{sessionKey}/revoke' => [
+        '/adminapi/v1/integration/session-security/revoke/{sessionKey}' => [
             'post' => [
                 'tags' => ['Integration'], 'operationId' => 'revokeIntegrationSession',
                 'parameters' => [$pathKey('sessionKey', '^[0-9A-HJKMNP-TV-Z]{26}$')],

@@ -1,9 +1,13 @@
-import type { ModuleFrontendContribution } from '@peanut-admin/vue';
+import type { ModuleFrontendContribution } from '@/module-contributions';
 import { DEFAULT_LAYOUT } from '@/router/routes/base';
 
 /** This entry has no dependency on the designer, Vue Flow or its styles. */
 const runtimeContribution: ModuleFrontendContribution = {
   moduleKey: 'peanut.workflow',
+  locales: {
+    'zh-CN': { 'menu.workflow.runtime': '流程运行中心' },
+    'en-US': { 'menu.workflow.runtime': 'Workflow operations' },
+  },
   routes: [
     {
       path: '/workflow',
@@ -23,7 +27,7 @@ const runtimeContribution: ModuleFrontendContribution = {
             requiresAuth: true,
             tenantModuleKey: 'peanut.workflow',
             requiredPermissions: 'peanut.workflow.instance.read',
-            locale: '流程运行中心',
+            locale: 'menu.workflow.runtime',
           },
         },
       ],

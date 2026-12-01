@@ -97,7 +97,7 @@ final readonly class WorkflowQueries
                             break;
                         }
                         if ($execution['task_job_key'] !== null && $execution['effect_receipt_json'] === null) {
-                            $taskManageable ??= $this->taskManagementAllowed($c);
+                            $taskManageable ??= $this->taskReadAllowed($c);
                             if (!$taskManageable) {
                                 $unknownEffect = true;
                                 break;
@@ -127,7 +127,7 @@ final readonly class WorkflowQueries
             }
         }
         $blocker = null;
-        if ($this->allowed($c, $graph, $row['subject_key'], $graph->data['subject_read_operation'], ['peanut.workflow.diagnostics.read']) && $this->permissions !== null && $this->permissions->decide($c->tenantContext, $this->permissions->principal($c->tenantContext), 'peanut.task.jobs.read')->allowed) {
+        if ($this->allowed($c, $graph, $row['subject_key'], $graph->data['subject_read_operation'], ['peanut.workflow.diagnostics.read']) && $this->taskReadAllowed($c)) {
             $actions[] = 'diagnostics';
         }
         if ($row['status'] === 'blocked') {
@@ -584,9 +584,10 @@ final readonly class WorkflowQueries
     {
         return ['definition_id' => (string) $r['id'], 'module_key' => $r['module_key'], 'workflow_key' => $r['workflow_key'], 'status' => $r['status'], 'draft_revision' => (int) $r['revision'], 'latest_version' => (int) $r['latest_version'], 'active_version' => $r['active_version'] === null ? null : (int) $r['active_version']];
     }
-    private function taskManagementAllowed(AuthorizedOperationContext $c): bool
+    private function taskReadAllowed(AuthorizedOperationContext $c): bool
     {
-        return $this->permissions !== null && $this->permissions->decide($c->tenantContext, $this->permissions->principal($c->tenantContext), 'peanut.task.jobs.manage')->allowed;
+        return $this->permissions !== null && class_exists(\PeanutAdmin\Modules\Task\Contract\TaskJobService::class)
+            && \PeanutAdmin\Modules\Task\Contract\TaskJobService::permits($this->permissions, $c->tenantContext, 'read');
     }
     private function definitionContext(AuthorizedOperationContext $c): void
     {

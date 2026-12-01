@@ -38,7 +38,7 @@ final readonly class ArticleBodyService
             $article = self::legacyArticle($id);
             return ['article_id' => $id, 'source_html' => (string) $article->content,
                 'source_sha256' => hash('sha256', (string) $article->content), 'owner_revision' => $state->revision];
-        });
+        }, 'html.preview');
     }
 
     public function htmlMigrate(TenantContext $context, ArticleHtmlMigrationInput $input): array
@@ -73,7 +73,7 @@ final readonly class ArticleBodyService
                 'request_id' => $input->requestId, 'input_sha256' => $input->hash(), 'source_sha256' => $input->sourceSha256,
                 'actor_account_id' => $current->accountId, 'actor_member_id' => $current->memberId, 'result_json' => $result, 'created_at' => gmdate('Y-m-d H:i:s')]);
             return $result;
-        });
+        }, 'html.migrate');
     }
 
     private static function legacyArticle(int $id): Article
@@ -106,7 +106,7 @@ final readonly class ArticleBodyService
                 $article->save(['body_document_id' => $result['document_id']]);
             }
             return $result;
-        });
+        }, 'create');
     }
 
     public function editor(TenantContext $context, int $id): array
@@ -234,7 +234,7 @@ final readonly class ArticleBodyService
                 'result' => $request->phase === 'completed' ? self::json($request->result_json) : null,
                 'error_code' => $request->phase === 'conflicted' ? self::json($request->result_json)['error_code'] : null,
                 'continuation' => $request->phase === 'prepared' ? 'same_request_same_payload' : null];
-        });
+        }, 'save.result');
     }
 
     private static function ownerConflict(ArticleBodySave $request, ArticleBodySaveInput $input): array

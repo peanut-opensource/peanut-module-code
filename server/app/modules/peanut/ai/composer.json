@@ -1,0 +1,31 @@
+{
+  "name": "peanut-business/peanut-ai",
+  "description": "Tenant AI catalog and generation tasks",
+  "type": "library",
+  "version": "1.0.1-rc.10",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.3",
+    "ext-curl": "*",
+    "peanut-admin/core": "^5.0.2",
+    "peanut-admin/module-composition-host": "^1.0",
+    "peanut-business/peanut-identity": "^4.0.0-rc.32",
+    "peanut-business/peanut-settings": "^1.0",
+    "peanut-business/peanut-task": "^1.0"
+  },
+  "suggest": {
+    "ext-gd": "Render compact PNG previews in AI task history"
+  },
+  "autoload": {
+    "psr-4": {
+      "PeanutAdmin\\Modules\\Ai\\": "src/"
+    }
+  },
+  "extra": {
+    "peanut": {
+      "editions": [
+        "multi-tenant"
+      ]
+    }
+  }
+}

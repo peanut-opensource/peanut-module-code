@@ -154,7 +154,7 @@ accepted from an HTTP client. A trusted application producer may enqueue a
 typed Webhook event through `TrustedWebhookPublisher`; it cannot select a
 handler or secret.
 
-The target HTTP adapter exposes only these Tenant-audience operations under `/api/v1`:
+The target HTTP adapter exposes only these Tenant-audience operations under `/adminapi/v1`:
 
 - `GET|POST /integration-security/machine-identities`,
   `POST /integration-security/machine-identities/{identity_key}/rotate`, and

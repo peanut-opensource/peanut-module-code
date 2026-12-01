@@ -1,4 +1,5 @@
 export default {
+  'channel.page.description': 'Manage WeChat Official Accounts, the Open Platform, and other connected channels.',
   'menu.appSetting.channel': 'Channel Config',
 
   'channel.tab.wechatOpen': 'WeChat Open Platform',
@@ -57,6 +58,8 @@ export default {
   'channel.officialAccount.secretMaskedPlaceholder':
     'AppSecret is configured; keep the mask unchanged',
   'channel.officialAccount.token': 'Token',
+  'channel.officialAccount.token.placeholder': 'Enter Token',
+  'channel.officialAccount.tokenMaskedPlaceholder': 'Token is configured; keep the mask unchanged',
   'channel.officialAccount.callback': 'Callback and Domains',
   'channel.officialAccount.plaintextNotice':
     'The server callback supports plaintext mode only. Keep the WeChat platform configured for plaintext callbacks.',

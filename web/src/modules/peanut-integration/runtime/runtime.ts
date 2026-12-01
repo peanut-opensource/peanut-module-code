@@ -82,10 +82,10 @@ export interface IntegrationSecurityState {
 }
 export interface IntegrationSecurityPermissions {
   readonly canReadMachines: () => boolean;
-  readonly canManageMachines: () => boolean;
+  readonly canManageMachines: (action: 'create' | 'rotate' | 'revoke') => boolean;
   readonly canReadWebhooks: () => boolean;
-  readonly canManageWebhooks: () => boolean;
-  readonly canReadDeliveries: () => boolean;
+  readonly canManageWebhooks: (action: 'create' | 'rotate' | 'disable') => boolean;
+  readonly canReadDeliveries: (action: 'list' | 'attempts') => boolean;
   readonly canReadSessions: () => boolean;
   readonly canRevokeSession: () => boolean;
 }
@@ -323,7 +323,7 @@ export const createIntegrationSecurityRuntime = (options: {
     cancel(key);
     surface.loading = true;
     surface.error = null;
-    if (!options.permissions.canReadDeliveries()) {
+    if (!options.permissions.canReadDeliveries('list')) {
       surface.items = [];
       surface.total = 0;
       surface.loading = false;
@@ -372,7 +372,7 @@ export const createIntegrationSecurityRuntime = (options: {
     await loadSurface(
       'attempts',
       surface,
-      options.permissions.canReadDeliveries,
+      () => options.permissions.canReadDeliveries('attempts'),
       (signal) =>
         options.transport.deliveryAttempts(deliveryKey, 1, 100, signal),
       (body) => parsePage(body, parseAttempt).items
@@ -447,7 +447,7 @@ export const createIntegrationSecurityRuntime = (options: {
     createMachine: (input) =>
       mutate(
         'machine-mutation',
-        options.permissions.canManageMachines,
+        () => options.permissions.canManageMachines('create'),
         (signal) => options.transport.createMachine(input, signal),
         (body) =>
           parseItem(body, (value) => {
@@ -467,7 +467,7 @@ export const createIntegrationSecurityRuntime = (options: {
     rotateMachine: (identity) =>
       mutate(
         'machine-mutation',
-        options.permissions.canManageMachines,
+        () => options.permissions.canManageMachines('rotate'),
         (signal) =>
           options.transport.rotateMachine(
             identity.identityKey,
@@ -492,7 +492,7 @@ export const createIntegrationSecurityRuntime = (options: {
     revokeMachine: (identity) =>
       mutate(
         'machine-mutation',
-        options.permissions.canManageMachines,
+        () => options.permissions.canManageMachines('revoke'),
         (signal) =>
           options.transport.revokeMachine(
             identity.identityKey,
@@ -506,7 +506,7 @@ export const createIntegrationSecurityRuntime = (options: {
     createWebhook: (input) =>
       mutate(
         'webhook-mutation',
-        options.permissions.canManageWebhooks,
+        () => options.permissions.canManageWebhooks('create'),
         (signal) => options.transport.createWebhook(input, signal),
         (body) =>
           parseItem(body, (value) => {
@@ -529,7 +529,7 @@ export const createIntegrationSecurityRuntime = (options: {
     rotateWebhook: (endpoint) =>
       mutate(
         'webhook-mutation',
-        options.permissions.canManageWebhooks,
+        () => options.permissions.canManageWebhooks('rotate'),
         (signal) =>
           options.transport.rotateWebhook(
             endpoint.endpointKey,
@@ -557,7 +557,7 @@ export const createIntegrationSecurityRuntime = (options: {
     disableWebhook: (endpoint) =>
       mutate(
         'webhook-mutation',
-        options.permissions.canManageWebhooks,
+        () => options.permissions.canManageWebhooks('disable'),
         (signal) =>
           options.transport.disableWebhook(
             endpoint.endpointKey,

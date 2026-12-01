@@ -58,7 +58,7 @@
     mobile: string;
   }
 
-  const data = await request.get<UserInfo>('api/user/info');
+  const data = await request.get<UserInfo>('api/v1/member/member-self/info');
 
   const form = ref({
     nickname: data?.nickname || '',
@@ -71,7 +71,7 @@
   async function handleSave() {
     loading.value = true;
     try {
-      await request.post('api/user/setInfo', { ...form.value });
+      await request.post('api/v1/member/member-self/set-info', { ...form.value });
       userStore.setUserInfo({
         nickname: form.value.nickname,
         avatar: form.value.avatar,

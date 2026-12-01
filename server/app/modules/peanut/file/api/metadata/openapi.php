@@ -105,18 +105,18 @@ $storageSchemas = [
 ];
 $storagePaths = [];
 foreach ([
-    '' => ['get', 'getStorageConfiguration', null, null],
-    '/account' => ['post', 'createStorageAccount', 'StorageAccountCreate', 'STORAGE_ACCOUNT_CREATE'],
-    '/account/update' => ['post', 'updateStorageAccount', 'StorageAccountUpdate', 'STORAGE_ACCOUNT_UPDATE'],
-    '/space' => ['post', 'createStorageSpace', 'StorageSpaceCreate', 'STORAGE_SPACE_CREATE'],
-    '/space/update' => ['post', 'updateStorageSpace', 'StorageSpaceUpdate', 'STORAGE_SPACE_UPDATE'],
-    '/route' => ['post', 'setStorageRoute', 'StorageRouteWrite', 'STORAGE_ROUTE'],
-] as $suffix => [$method, $operationId, $body, $reason]) {
-    $data = $suffix === '' ? ['$ref' => '#/components/schemas/StorageSnapshot']
-        : (in_array($suffix, ['/account', '/space'], true) ? $storageObject(['id' => $storageId], ['id'])
+    'snapshot' => ['get', 'getStorageConfiguration', null, null],
+    'create-account' => ['post', 'createStorageAccount', 'StorageAccountCreate', 'STORAGE_ACCOUNT_CREATE'],
+    'update-account' => ['post', 'updateStorageAccount', 'StorageAccountUpdate', 'STORAGE_ACCOUNT_UPDATE'],
+    'create-space' => ['post', 'createStorageSpace', 'StorageSpaceCreate', 'STORAGE_SPACE_CREATE'],
+    'update-space' => ['post', 'updateStorageSpace', 'StorageSpaceUpdate', 'STORAGE_SPACE_UPDATE'],
+    'set-route' => ['post', 'setStorageRoute', 'StorageRouteWrite', 'STORAGE_ROUTE'],
+] as $action => [$method, $operationId, $body, $reason]) {
+    $data = $action === 'snapshot' ? ['$ref' => '#/components/schemas/StorageSnapshot']
+        : (in_array($action, ['create-account', 'create-space'], true) ? $storageObject(['id' => $storageId], ['id'])
             : ['type' => 'array', 'maxItems' => 0, 'items' => ['type' => 'string']]);
     $operation = ['tags' => ['Storage'], 'operationId' => $operationId,
-        'description' => $suffix === '' ? 'Requires platform.storage.legacy.read by default. Legacy aggregate snapshot retained for explicitly configured API bindings; source-default platform.ops.read roles receive the three separate read capabilities instead. Credential ciphertext and keys are never returned.'
+        'description' => $action === 'snapshot' ? 'Requires platform.storage.legacy.read by default. Legacy aggregate snapshot retained for explicitly configured API bindings; source-default platform.ops.read roles receive the three separate read capabilities instead. Credential ciphertext and keys are never returned.'
             : 'Requires platform.ops.maintenance.manage. Validated configuration mutation and platform audit run in the existing transaction. Unknown body keys reject; no provider connection or data migration is requested.',
         'responses' => ['200' => ['description' => '成功', 'content' => ['application/json' => ['schema' => $visibilityEnvelope($data)]]],
             '400' => $error, '401' => $error, '403' => $error, '422' => $error, '500' => $error]];
@@ -124,7 +124,7 @@ foreach ([
         $operation['requestBody'] = ['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/' . $body]]]];
         $operation['x-peanut-errors'] = [$reason . '_INPUT_INVALID'];
     }
-    $storagePaths['/platformapi/infrastructure/storage' . $suffix][$method] = $operation;
+    $storagePaths['/platformapi/v1/file/platform-storage/' . $action][$method] = $operation;
 }
 
 foreach ([
@@ -135,7 +135,7 @@ foreach ([
     $data = $storageObject([
         $section => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/' . $schema]],
     ], [$section]);
-    $storagePaths['/platformapi/infrastructure/storage/' . $section]['get'] = [
+    $storagePaths['/platformapi/v1/file/platform-storage/' . $section]['get'] = [
         'tags' => ['Storage'], 'operationId' => $operationId,
         'description' => 'Requires ' . $permission . '. Returns only this configuration list; provider credentials are never returned.',
         'responses' => ['200' => ['description' => '成功', 'content' => ['application/json' => ['schema' => $visibilityEnvelope($data)]]],
@@ -146,7 +146,7 @@ foreach ([
 return [
     'paths' => [
         ...$storagePaths,
-        '/adminapi/api/v1/files/visibility/preview' => ['post' => [
+        '/adminapi/v1/file/file-visibility/preview' => ['post' => [
             'tags' => ['File'], 'operationId' => 'previewFileVisibility',
             'description' => 'Read-only whole-batch preflight. Requires manage and visibility.change on every source and derivative. Unqualified external origins reject before intent.',
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['type' => 'object',
@@ -157,7 +157,7 @@ return [
                     'confirmation' => ['$ref' => '#/components/schemas/FileVisibilityConfirmation'],
                     'signature' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'], 'execution_started' => ['type' => 'boolean', 'enum' => [false]]]])] + $visibilityErrors,
         ]],
-        '/adminapi/api/v1/files/visibility/batches' => [
+        '/adminapi/v1/file/file-visibility/submit' => [
             'post' => ['tags' => ['File'], 'operationId' => 'submitFileVisibility',
                 'description' => 'Accept all objects atomically, then persist each nontransactional storage step. Duplicate requests return the original batch. Unknown HTTP outcomes require querying that batch.',
                 'parameters' => [['name' => 'Idempotency-Key', 'in' => 'header', 'required' => true,
@@ -167,21 +167,23 @@ return [
                         'confirmation' => ['$ref' => '#/components/schemas/FileVisibilityConfirmation'],
                         'signature' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'], 'impact_confirmed' => ['type' => 'boolean', 'enum' => [true]],
                     ]]]]], 'responses' => ['200' => $visibilityResult($visibilityBatchRef)] + $visibilityErrors],
+        ],
+        '/adminapi/v1/file/file-visibility/recent' => [
             'get' => ['tags' => ['File'], 'operationId' => 'recentFileVisibilityBatches',
                 'responses' => ['200' => $visibilityResult(['type' => 'object', 'required' => ['items'], 'additionalProperties' => false,
                     'properties' => ['items' => ['type' => 'array', 'maxItems' => 50, 'items' => ['$ref' => '#/components/schemas/FileVisibilityBatchSummary']]]])] + $visibilityErrors],
         ],
-        '/adminapi/api/v1/files/visibility/batches/{batchKey}' => ['get' => [
+        '/adminapi/v1/file/file-visibility/status/{batchKey}' => ['get' => [
             'tags' => ['File'], 'operationId' => 'getFileVisibilityBatch', 'parameters' => [$visibilityKey],
             'responses' => ['200' => $visibilityResult($visibilityBatchRef)] + $visibilityErrors,
         ]],
-        '/adminapi/api/v1/files/visibility/batches/{batchKey}/resume' => ['post' => [
+        '/adminapi/v1/file/file-visibility/resume/{batchKey}' => ['post' => [
             'tags' => ['File'], 'operationId' => 'resumeFileVisibilityBatch', 'parameters' => [$visibilityKey],
             'description' => 'Explicit recovery of the same durable batch, under current permissions. Inspect original locations before retry; never reopen public access or replace the accepted plan.',
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['type' => 'object', 'additionalProperties' => false]]]],
             'responses' => ['200' => $visibilityResult($visibilityBatchRef)] + $visibilityErrors,
         ]],
-        '/adminapi/peanut.file.snapshot.pending' => ['get' => [
+        '/adminapi/v1/file/file/pending-snapshots' => ['get' => [
             'tags' => ['File'],'operationId' => 'pendingDocumentFileSnapshots','responses' => [
                 '200' => ['description' => 'Old unclaimed captures only; no storage address or credentials.', 'content' => ['application/json' => ['schema' => [
                     'type' => 'object','additionalProperties' => false,'required' => ['code','msg','data'],'properties' => [
@@ -194,7 +196,7 @@ return [
                 ]]]], '401' => $error,'403' => $error,
             ],
         ]],
-        '/adminapi/peanut.file.snapshot.recover' => ['post' => [
+        '/adminapi/v1/file/file/recover-snapshot' => ['post' => [
             'tags' => ['File'],'operationId' => 'recoverDocumentFileSnapshot',
             'requestBody' => ['required' => true,'content' => ['application/json' => ['schema' => [
                 'type' => 'object','additionalProperties' => false,'required' => ['file_key'],'properties' => ['file_key' => ['type' => 'string','pattern' => '^file_[0-9a-f]{32}$']],
@@ -209,7 +211,7 @@ return [
                 ]]]], '401' => $error,'403' => $error,'409' => $error,'422' => $error,
             ],
         ]],
-        '/adminapi/api/v1/files/resolve' => ['post' => [
+        '/adminapi/v1/file/file/resolve' => ['post' => [
             'tags' => ['File'], 'operationId' => 'resolveFileAccess',
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => [
                 'type' => 'object', 'additionalProperties' => false, 'required' => ['file_key', 'operation'],
@@ -227,7 +229,7 @@ return [
                 '400' => $error, '401' => $error, '403' => $error, '404' => $error, '409' => $error,
             ],
         ]],
-        '/adminapi/api/v1/files/assets' => [
+        '/adminapi/v1/file/file/assets' => [
             'get' => [
                 'tags' => ['File'], 'operationId' => 'listFileAssets',
                 'parameters' => [
@@ -246,36 +248,36 @@ return [
                 ],
             ],
         ],
-        '/adminapi/peanut.file.upload.image' => ['post' => [
+        '/adminapi/v1/file/upload/image' => ['post' => [
             'tags' => ['File'], 'operationId' => 'uploadAdminImage',
             'requestBody' => $uploadBody,
             'responses' => ['200' => $uploadResponse, '400' => $typedError, '401' => $typedError, '403' => $typedError],
             'x-peanut-errors' => ['UPLOAD_FILE_REQUIRED', 'FILE_EXTENSION_NOT_ALLOWED', 'FILE_SIZE_EXCEEDED', 'FILE_IMAGE_INVALID'],
         ]],
-        '/adminapi/peanut.file.upload.video' => ['post' => [
+        '/adminapi/v1/file/upload/video' => ['post' => [
             'tags' => ['File'], 'operationId' => 'uploadAdminVideo',
             'requestBody' => $uploadBody,
             'responses' => ['200' => $uploadResponse, '400' => $typedError, '401' => $typedError, '403' => $typedError],
             'x-peanut-errors' => ['UPLOAD_FILE_REQUIRED', 'FILE_EXTENSION_NOT_ALLOWED', 'FILE_SIZE_EXCEEDED'],
         ]],
-        '/api/upload/image' => ['x-peanut-required-modules' => ['peanut.member'], 'post' => [
+        '/api/v1/file/upload/image' => ['x-peanut-required-modules' => ['peanut.member'], 'post' => [
             'tags' => ['File'], 'operationId' => 'uploadMemberImage',
             'requestBody' => $uploadBody,
             'responses' => ['200' => $uploadResponse, '400' => $typedError, '401' => $typedError, '403' => $typedError],
             'x-peanut-errors' => ['UPLOAD_FILE_REQUIRED', 'FILE_EXTENSION_NOT_ALLOWED', 'FILE_SIZE_EXCEEDED', 'FILE_IMAGE_INVALID'],
         ]],
-        '/adminapi/peanut.file.move' => ['post' => [
+        '/adminapi/v1/file/file/move' => ['post' => [
             'tags' => ['File'], 'operationId' => 'moveFiles',
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/FileMoveRequest']]]],
             'responses' => ['200' => $mutationResponse, '400' => $typedError, '401' => $typedError, '403' => $typedError],
         ]],
-        '/adminapi/peanut.file.rename' => ['post' => [
+        '/adminapi/v1/file/file/rename' => ['post' => [
             'tags' => ['File'], 'operationId' => 'renameFile',
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/FileRenameRequest']]]],
             'responses' => ['200' => $mutationResponse, '400' => $typedError, '401' => $typedError, '403' => $typedError],
             'x-peanut-errors' => ['FILE_NAME_REQUIRED', 'FILE_NAME_TOO_LONG', 'INVALID_ARGUMENT'],
         ]],
-        '/adminapi/peanut.file.delete' => ['post' => [
+        '/adminapi/v1/file/file/delete' => ['post' => [
             'tags' => ['File'], 'operationId' => 'deleteFiles',
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/FileIdsRequest']]]],
             'responses' => [
@@ -283,7 +285,7 @@ return [
                 '400' => $typedError, '401' => $typedError, '403' => $typedError,
             ],
         ]],
-        '/adminapi/peanut.file.category.list' => ['get' => [
+        '/adminapi/v1/file/file/list-cate' => ['get' => [
             'tags' => ['File'], 'operationId' => 'listFileCategories',
             'parameters' => [[
                 'name' => 'type', 'in' => 'query', 'required' => false,
@@ -297,17 +299,17 @@ return [
                 '400' => $error, '401' => $error, '403' => $error,
             ],
         ]],
-        '/adminapi/peanut.file.category.add' => ['post' => [
+        '/adminapi/v1/file/file/add-cate' => ['post' => [
             'tags' => ['File'], 'operationId' => 'createFileCategory',
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/FileCategoryCreateRequest']]]],
             'responses' => ['200' => $mutationResponse, '400' => $typedError, '401' => $typedError, '403' => $typedError],
         ]],
-        '/adminapi/peanut.file.category.edit' => ['post' => [
+        '/adminapi/v1/file/file/edit-cate' => ['post' => [
             'tags' => ['File'], 'operationId' => 'updateFileCategory',
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/FileCategoryUpdateRequest']]]],
             'responses' => ['200' => $mutationResponse, '400' => $typedError, '401' => $typedError, '403' => $typedError],
         ]],
-        '/adminapi/peanut.file.category.delete' => ['post' => [
+        '/adminapi/v1/file/file/del-cate' => ['post' => [
             'tags' => ['File'], 'operationId' => 'deleteFileCategory',
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/FileIdentifierRequest']]]],
             'responses' => [

@@ -1,4 +1,6 @@
 export default {
+  'importExport.tableActions': 'Table actions',
+  'configurationTransfer.page.description': 'Export current configuration or preview and apply an existing configuration package.',
   'menu.system.configurationTransfer': 'Configuration Transfer',
   'importExport.drafts.downloadTemplate': 'Download import template',
   'importExport.drafts.title': 'Article draft import',
@@ -56,10 +58,12 @@ export default {
   'configurationTransfer.message.applied': 'Configuration package applied',
   'configurationTransfer.error.invalidJson':
     'The package is not a valid JSON object',
-  'configurationTransfer.error.applyUnconfirmed': 'Re-export and preview the current state before submitting again.',
+  'configurationTransfer.error.applyUnconfirmed':
+    'Re-export and preview the current state before submitting again.',
   'configurationTransfer.error.requestFailed': 'Configuration transfer failed',
   'menu.system.importExportOperations': 'Import and export operations',
   'importExport.title': 'Import and export operations',
+  'importExport.taskList': 'Task list',
   'importExport.description':
     'View data-processing operations, progress and result files for this tenant.',
   'importExport.refresh': 'Refresh',
@@ -87,12 +91,16 @@ export default {
     'The operation could not be completed. Check your input and retry.',
   'importExport.mappingInvalid':
     'Column mapping must be a nonempty JSON object with CSV headings as keys and target field strings as values.',
-  'importExport.actionAccepted': 'The server accepted the task; check its final status in the operation list. Accepted does not mean completed.',
-  'importExport.actionUnknown': 'The task submission result is unknown. Refresh and verify the existing operation before submitting again.',
-  'importExport.actionRefreshFailed': 'The server accepted the task, but refreshing the list failed. Do not resubmit.',
+  'importExport.actionAccepted':
+    'The server accepted the task; check its final status in the operation list. Accepted does not mean completed.',
+  'importExport.actionUnknown':
+    'The task submission result is unknown. Refresh and verify the existing operation before submitting again.',
+  'importExport.actionRefreshFailed':
+    'The server accepted the task, but refreshing the list failed. Do not resubmit.',
   'importExport.actionOperationKey': 'Operation key',
   'importExport.actionTaskKey': 'Task key',
-  'importExport.actionReviewed': 'I checked the task list and status; allow a new operation',
+  'importExport.actionReviewed':
+    'I checked the task list and status; allow a new operation',
   'importExport.requestId': 'Request ID',
   'importExport.loading': 'Loading import and export operations…',
   'importExport.empty': 'No operations match this status',
@@ -105,11 +113,14 @@ export default {
   'importExport.cancel': 'Cancel operation',
   'importExport.result': 'Download result',
   'importExport.errors': 'Download complete error report',
-  'importExport.filePermissionRequired': 'Original File download permission required',
+  'importExport.filePermissionRequired':
+    'Original File download permission required',
   'importExport.previewErrors': 'View error rows',
   'importExport.previewTitle': 'Locate rejected rows',
-  'importExport.previewHint': 'Only CSV line numbers, column keys and error codes are shown; source values are omitted.',
-  'importExport.previewTruncated': 'Showing the first 20 issues. Download the complete report for the rest.',
+  'importExport.previewHint':
+    'Only CSV line numbers, column keys and error codes are shown; source values are omitted.',
+  'importExport.previewTruncated':
+    'Showing the first 20 issues. Download the complete report for the rest.',
   'importExport.rowNumber': 'CSV line (header included)',
   'importExport.columnKey': 'Column',
   'importExport.errorCode': 'Error code',

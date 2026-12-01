@@ -85,8 +85,8 @@
   import type {
     SurfaceCallbacks,
     ContentCollaborationBinding,
+    ContentToolRegistry,
   } from '@peanut-admin/peanut-content-tools/surface';
-  import type { ContentToolRegistry } from '@peanut-admin/peanut-content-tools/surface';
   import {
     DOCUMENT_VERSION,
     parseRichTextDocument,
@@ -298,22 +298,36 @@
         releaseTextAppender = props.callbacks.registerTextAppender((text) => {
           const live = props.collaborationBinding;
           if (
-            editor.value !== instance || instance.isDestroyed || !instance.isEditable ||
-            props.readOnly || (live && (!live.ready || live.frozen || !live.writable)) ||
-            typeof text !== 'string' || !text.trim()
-          ) return false;
+            editor.value !== instance ||
+            instance.isDestroyed ||
+            !instance.isEditable ||
+            props.readOnly ||
+            (live && (!live.ready || live.frozen || !live.writable)) ||
+            typeof text !== 'string' ||
+            !text.trim()
+          )
+            return false;
           try {
             const { state, schema } = instance;
-            const paragraphs = text.split(/\r\n|\r|\n/).map(line =>
-              schema.nodes.paragraph.create(null, line ? schema.text(line) : undefined)
-            );
+            const paragraphs = text
+              .split(/\r\n|\r|\n/)
+              .map((line) =>
+                schema.nodes.paragraph.create(
+                  null,
+                  line ? schema.text(line) : undefined
+                )
+              );
             const end = state.doc.content.size;
             // Validate the entire prospective document before dispatching one undoable edit.
-            const emptyPlaceholder = state.doc.childCount === 1 &&
+            const emptyPlaceholder =
+              state.doc.childCount === 1 &&
               state.doc.firstChild?.eq(schema.nodes.paragraph.create());
             const from = emptyPlaceholder ? 0 : end;
             const tr = state.tr.replaceWith(from, end, paragraphs);
-            parseRichTextDocument({ ...props.modelValue, content: tr.doc.toJSON() });
+            parseRichTextDocument({
+              ...props.modelValue,
+              content: tr.doc.toJSON(),
+            });
             instance.view.dispatch(tr);
             return true;
           } catch {

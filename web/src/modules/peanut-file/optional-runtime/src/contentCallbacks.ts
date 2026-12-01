@@ -28,7 +28,7 @@ const deliveryUrl = (value: unknown): string => {
   const url = new URL(value, window.location.origin);
   if (
     url.origin !== window.location.origin ||
-    url.pathname !== '/api/storage/delivery' ||
+    url.pathname !== '/api/v1/file/storage/delivery' ||
     url.username !== '' ||
     url.password !== '' ||
     url.hash !== ''
@@ -105,7 +105,7 @@ export const createFileContentCallbacks = (
     signal: AbortSignal
   ): Promise<Record<string, unknown>> => {
     const response = await tenantSessionFetch(
-      new Request('/adminapi/api/v1/files/resolve', {
+      new Request('/adminapi/v1/file/file/resolve', {
         method: 'POST',
         credentials: 'same-origin',
         signal,
@@ -148,7 +148,9 @@ export const createFileContentCallbacks = (
       purpose: 'preview',
       bytes: data.bytes as 'original' | 'derivative',
       expiresAt: data.expires_at as number,
-      dispose: () => {},
+      dispose: () => {
+        // The URL is a server delivery URL, so there is no browser object URL to revoke.
+      },
     };
   };
 

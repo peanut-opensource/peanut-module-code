@@ -26,21 +26,27 @@ final readonly class AuditService implements \PeanutAdmin\Kernel\Audit\AuditWrit
         $tenantProducer = $actor instanceof TenantContext && $ambient instanceof \app\common\execution\AdminExecutionContext
             && $ambient->tenant == $actor;
         $platformProducer = $actor instanceof PlatformContext && $ambient instanceof \app\common\execution\PlatformExecutionContext
-            && $ambient->platform->core == $actor && $kind === 'member' && $reason === 'member_suspended';
+            && $ambient->platform->core == $actor
+            && (($kind === 'member' && $reason === 'member_suspended')
+                || ($kind === 'role' && in_array($reason, ['role_nodes_removed', 'role_apis_removed'], true)));
         if ((!$tenantProducer && !$platformProducer)
             || !$pdo instanceof \PDO || !$pdo->inTransaction() || $tenantId < 1 || $memberId < 1
             || !in_array($kind, ['member', 'role', 'session', 'tenant_scope_account'], true)
-            || !in_array($reason, ['member_suspended', 'member_left', 'member_roles_removed', 'role_permissions_removed', 'role_archived', 'session_revoked', 'credential_changed'], true)
+            || !in_array($reason, ['member_suspended', 'member_left', 'member_roles_removed', 'role_permissions_removed', 'role_nodes_removed', 'role_apis_removed', 'role_archived', 'session_revoked', 'credential_changed'], true)
             || $subjectId === '' || strlen($subjectId) > 128 || $before === [] || $after === []
             || $sessionFingerprint !== null && preg_match('/^[0-9a-f]{64}$/D', $sessionFingerprint) !== 1) {
             throw new \DomainException('IDENTITY_REVOCATION_PRODUCER_INVALID');
         }
         foreach ([$before, $after] as $snapshotIndex => $snapshot) {
             foreach ($snapshot as $key => $value) {
+                if ($key === 'api_ids' && $kind === 'role' && $reason === 'role_apis_removed' && is_array($value)
+                    && array_is_list($value) && array_filter($value, static fn($id) => !is_string($id) || preg_match('/^[a-f0-9]{64}$/D', $id) !== 1) === []) {
+                    continue;
+                }
                 $pendingLeave = $snapshotIndex === 0 && $key === 'status' && $value === 'pending'
                     && $kind === 'member' && $subjectId === (string) $memberId && $reason === 'member_left'
                     && ($after['status'] ?? null) === 'left';
-                if (!in_array($key, ['security_revision', 'authorization_revision', 'account_security_revision', 'status', 'role_ids', 'permission_ids'], true)
+                if (!in_array($key, ['security_revision', 'authorization_revision', 'account_security_revision', 'status', 'role_ids', 'permission_ids', 'node_ids'], true)
                     || !(is_int($value) && $value >= 0 || is_string($value) && in_array($value, ['active', 'suspended', 'left', 'archived', 'revoked'], true)
                         || $pendingLeave || is_array($value) && array_is_list($value) && array_filter($value, static fn($id) => !is_int($id) || $id < 1) === [])) {
                     throw new \DomainException('IDENTITY_REVOCATION_SNAPSHOT_INVALID');
@@ -92,7 +98,7 @@ final readonly class AuditService implements \PeanutAdmin\Kernel\Audit\AuditWrit
         }
         $expectedKind = match ($reason) {
             'member_suspended', 'member_left', 'member_roles_removed' => 'member',
-            'role_permissions_removed', 'role_archived' => 'role',
+            'role_permissions_removed', 'role_nodes_removed', 'role_apis_removed', 'role_archived' => 'role',
             'session_revoked' => 'session', 'credential_changed' => 'tenant_scope_account',
             default => throw new \DomainException('IDENTITY_REVOCATION_SOURCE_INVALID'),
         };
@@ -133,6 +139,24 @@ final readonly class AuditService implements \PeanutAdmin\Kernel\Audit\AuditWrit
                 $newPermissions = $after['permission_ids'] ?? [];
                 sort($newPermissions);
                 if ($permissions !== $newPermissions || array_diff($before['permission_ids'] ?? [], $newPermissions) === []) {
+                    throw new \DomainException('IDENTITY_REVOCATION_SOURCE_INVALID');
+                }
+            } elseif ($reason === 'role_nodes_removed') {
+                $store = new \PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeGrantStore();
+                $keys = $store->nodeKeys($tenantId, (int) $subjectId);
+                $nodeIds = $store->nodeIds($tenantId, (int) $subjectId, $keys);
+                $next = $after['node_ids'] ?? [];
+                sort($nodeIds);
+                sort($next);
+                if ($store->source($tenantId, true) !== 'direct' || $nodeIds !== $next
+                    || array_diff($before['node_ids'] ?? [], $next) === []) {
+                    throw new \DomainException('IDENTITY_REVOCATION_SOURCE_INVALID');
+                }
+            } elseif ($reason === 'role_apis_removed') {
+                $store = new \PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeGrantStore();
+                $next = $after['api_ids'] ?? [];
+                if ($store->source($tenantId, true) !== 'direct' || $store->apiIds($tenantId, (int) $subjectId) !== $next
+                    || array_diff($before['api_ids'] ?? [], $next) === []) {
                     throw new \DomainException('IDENTITY_REVOCATION_SOURCE_INVALID');
                 }
             } elseif ($role->status !== 'archived' || ($after['status'] ?? null) !== 'archived') {

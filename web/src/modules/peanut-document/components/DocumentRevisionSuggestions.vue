@@ -428,7 +428,7 @@
     ])
   );
   const candidateKey = computed(
-    () => scopeKey.value + ':local-candidate:' + candidateGeneration.value
+    () => `${scopeKey.value}:local-candidate:${candidateGeneration.value}`
   );
   const sending = computed(() => session.pending?.state === 'sending');
   const suggestionThreads = computed(() =>
@@ -480,12 +480,10 @@
         )
       : undefined
   );
-  const decisionLabel = (decision?: string) =>
-    decision === 'accepted'
-      ? '已接受'
-      : decision === 'rejected'
-      ? '已拒绝'
-      : '待决定';
+  const decisionLabel = (decision?: string) => {
+    if (decision === 'accepted') return '已接受';
+    return decision === 'rejected' ? '已拒绝' : '待决定';
+  };
 
   function clearCandidate() {
     composing.value = false;
@@ -568,7 +566,18 @@
   const refresh = () => perform(() => session.load());
   function restart() {
     session.dismissRejected();
-    void refresh();
+    return refresh();
+  }
+  function sameOwner(owner: DocumentOwner | null | undefined) {
+    const expected = session.source?.owner;
+    return (
+      !!expected &&
+      !!owner &&
+      owner.module_key === expected.module_key &&
+      owner.object_type === expected.object_type &&
+      owner.object_id === expected.object_id &&
+      owner.slot === expected.slot
+    );
   }
   async function decide(action: 'accept' | 'reject') {
     if (
@@ -614,16 +623,14 @@
     if (current === epoch) deciding.value = false;
     if (decisionRequest === request) decisionRequest = undefined;
   }
-  function sameOwner(owner: DocumentOwner | null | undefined) {
-    const expected = session.source?.owner;
-    return (
-      !!expected &&
-      !!owner &&
-      owner.module_key === expected.module_key &&
-      owner.object_type === expected.object_type &&
-      owner.object_id === expected.object_id &&
-      owner.slot === expected.slot
-    );
+  function clearReadContent() {
+    changesRequest?.abort();
+    changesRequest = undefined;
+    changesLoading.value = false;
+    baseline.value = undefined;
+    changes.value = [];
+    nextChange.value = null;
+    clearCandidate();
   }
   async function loadChanges(more = false) {
     if (!session.source || (more && nextChange.value === null)) return;
@@ -638,7 +645,7 @@
         await documentCommentRequest(
           {
             method: 'GET',
-            url: '/adminapi/peanut.document.changes',
+            url: '/adminapi/v1/document/document/changes',
             params: {
               document_id: props.documentId,
               limit: 20,
@@ -684,15 +691,6 @@
       if (changesRequest === request) changesLoading.value = false;
     }
   }
-  function clearReadContent() {
-    changesRequest?.abort();
-    changesRequest = undefined;
-    changesLoading.value = false;
-    baseline.value = undefined;
-    changes.value = [];
-    nextChange.value = null;
-    clearCandidate();
-  }
   watch(
     scopeKey,
     () => {
@@ -713,9 +711,10 @@
           contextKey: props.contextKey,
           owner: props.owner,
         });
-        void session.load();
+        return session.load();
       } catch (cause) {
         report(cause);
+        return undefined;
       }
     },
     { immediate: true, flush: 'sync' }

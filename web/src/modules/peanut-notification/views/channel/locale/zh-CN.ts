@@ -1,4 +1,5 @@
 export default {
+  'noticeChannel.page.description': '配置通知渠道并检查渠道启用状态。',
   'menu.notice': '通知管理',
   'menu.notice.channel': '渠道配置',
   'menu.notice.template': '通知场景',

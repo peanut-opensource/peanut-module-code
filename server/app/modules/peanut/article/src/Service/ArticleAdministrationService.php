@@ -63,37 +63,37 @@ final class ArticleAdministrationService implements ArticleAdministration, Artic
 
     public function bodyDocument(TenantContext $context, int $id, string $requestId): array
     {
-        $this->assertPermission($context, 'peanut.article.edit');
+        $this->assertPermission($context, 'peanut.article.edit', 'POST', '/adminapi/v1/article/document/ensure');
         return $this->bodies->ensure($context, $id, $requestId);
     }
 
     public function bodyHtmlPreview(TenantContext $context, int $id): array
     {
-        $this->assertPermission($context, 'peanut.article.edit');
+        $this->assertPermission($context, 'peanut.article.edit', 'GET', '/adminapi/v1/article/document/html-preview');
         return $this->bodies->htmlPreview($context, $id);
     }
 
     public function bodyHtmlMigrate(TenantContext $context, array $input): array
     {
-        $this->assertPermission($context, 'peanut.article.edit');
+        $this->assertPermission($context, 'peanut.article.edit', 'POST', '/adminapi/v1/article/document/html-migrate');
         return $this->bodies->htmlMigrate($context, new \PeanutAdmin\Modules\Article\Contract\ArticleHtmlMigrationInput($input));
     }
 
     public function bodyEditor(TenantContext $context, int $id): array
     {
-        $this->assertPermission($context, 'peanut.article.edit');
+        $this->assertPermission($context, 'peanut.article.edit', 'GET', '/adminapi/v1/article/document/editor');
         return $this->bodies->editor($context, $id);
     }
 
     public function bodyTransport(TenantContext $context, int $id): array
     {
-        $this->assertPermission($context, 'peanut.article.edit');
+        $this->assertPermission($context, 'peanut.article.edit', 'POST', '/adminapi/v1/article/document/transport');
         return $this->bodies->transport($context, $id);
     }
 
     public function bodySave(TenantContext $context, array $input): array
     {
-        $this->assertPermission($context, 'peanut.article.edit');
+        $this->assertPermission($context, 'peanut.article.edit', 'POST', '/adminapi/v1/article/document/save');
         return $this->bodies->save(
             $context,
             new \PeanutAdmin\Modules\Article\Contract\ArticleBodySaveInput($input),
@@ -104,7 +104,7 @@ final class ArticleAdministrationService implements ArticleAdministration, Artic
 
     public function bodySaveOperation(TenantContext $context, int $id, string $requestId): array
     {
-        $this->assertPermission($context, 'peanut.article.edit');
+        $this->assertPermission($context, 'peanut.article.edit', 'GET', '/adminapi/v1/article/document/save-operation');
         return $this->bodies->operation($context, $id, $requestId);
     }
 
@@ -190,7 +190,7 @@ final class ArticleAdministrationService implements ArticleAdministration, Artic
 
     public function edit(TenantContext $context, array $params): bool
     {
-        $this->assertPermission($context, 'peanut.article.edit');
+        $this->assertPermission($context, 'peanut.article.edit', 'POST', '/adminapi/v1/article/article/edit');
         return Db::transaction(function () use ($context, $params): bool {
             $this->requireCategory((int) $params['cid'], true);
             $article = Article::where([])->where('id', (int) $params['id'])->lock(true)->findOrEmpty();
@@ -535,7 +535,7 @@ final class ArticleAdministrationService implements ArticleAdministration, Artic
         return $result;
     }
 
-    private function assertPermission(TenantContext $context, string $permission): void
+    private function assertPermission(TenantContext $context, string $permission, string $method = '', string $path = ''): void
     {
         try {
             $current = $this->executionContext->tenantAdmin();
@@ -547,7 +547,8 @@ final class ArticleAdministrationService implements ArticleAdministration, Artic
             || $current->accountId !== $context->accountId
             || $current->memberId !== $context->memberId
             || $current->authorizationRevision !== $context->authorizationRevision
-            || !$this->authorization->decide($context, $actor, $permission)->allowed
+            || !($path === '' ? $this->authorization->decide($context, $actor, $permission)->allowed
+                : $this->authorization->allowsEndpoint($context, $actor, $method, $path, $permission))
         ) {
             throw BusinessException::forbidden('ARTICLE_ADMIN_PERMISSION_DENIED', '无权管理资讯');
         }

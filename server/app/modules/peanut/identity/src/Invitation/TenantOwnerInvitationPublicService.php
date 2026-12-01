@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Identity\Invitation;
 
+use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeGrantStore;
+use PeanutAdmin\Modules\Identity\Authorization\TenantSystemRoles;
+
 use app\common\services\audit\AuditContractHost;
 use PeanutAdmin\Modules\Identity\Contract\TenantOwnerAdminProvisioner;
 use DateTimeImmutable;
@@ -172,6 +175,13 @@ final class TenantOwnerInvitationPublicService
                     'role_id' => (int) $roleId,
                     'assigned_at' => Db::raw('UTC_TIMESTAMP(3)'),
                 ]);
+                if ($tenantStatus === TenantStatus::Provisioning->value
+                    && (new TenantRoleNodeGrantStore())->source($tenantId) === 'direct') {
+                    $administratorRole = TenantSystemRoles::id($tenantId, TenantSystemRoles::SUPER_ADMIN);
+                    if (!$this->memberHasRole($tenantId, $memberId, $administratorRole)) {
+                        TenantSystemRoles::assign($tenantId, $memberId, $administratorRole, $this->format($this->now()));
+                    }
+                }
                 Db::name('tenant_member')->where('tenant_id', $tenantId)->where('id', $memberId)->update([ // @phpstan-ignore peanut.rawDbQuery (Authorization revision changes only for the accepted member in the verified tenant.)
                     'authorization_revision' => Db::raw('authorization_revision+1'),
                     'updated_at' => Db::raw('UTC_TIMESTAMP(3)'),

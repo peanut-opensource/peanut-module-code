@@ -1,5 +1,5 @@
+import type { RichTextDocumentValue } from '@/modules/peanut-rich-text/src/document';
 import type { DocumentOwner } from './contracts';
-import type { RichTextDocumentValue } from '../../peanut-rich-text/src/document';
 
 /** The host changes contextKey when tenant/member/authorization context changes. */
 export interface DocumentCommentScope {

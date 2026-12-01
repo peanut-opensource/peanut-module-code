@@ -67,25 +67,25 @@ export function getRechargeTerminal(): number {
 }
 
 export function getRechargeConfig(terminal: number) {
-  return http.get<RechargeConfig>('api/recharge/config', { terminal });
+  return http.get<RechargeConfig>('api/v1/payment/member-recharge/config', { terminal });
 }
 
 export function createRecharge(data: { terminal: number; amount: string }) {
-  return http.post<RechargeOrder>('api/recharge/create', data);
+  return http.post<RechargeOrder>('api/v1/payment/member-recharge/create', data);
 }
 
 export function prepayRecharge(data: { order_id: number; pay_way: number }) {
-  return http.post<RechargePrepayResult>('api/recharge/prepay', data);
+  return http.post<RechargePrepayResult>('api/v1/payment/member-recharge/prepay', data);
 }
 
 export function getRechargeDetail(orderId: number) {
-  return http.get<RechargeOrder>('api/recharge/detail', { order_id: orderId });
+  return http.get<RechargeOrder>('api/v1/payment/member-recharge/detail', { order_id: orderId });
 }
 
 export function getRechargeLists(
   params: { pageNo?: number; pageSize?: number } = {}
 ) {
-  return http.get<RechargeListResult>('api/recharge/lists', {
+  return http.get<RechargeListResult>('api/v1/payment/member-recharge/lists', {
     page_no: params.pageNo,
     page_size: params.pageSize,
   });

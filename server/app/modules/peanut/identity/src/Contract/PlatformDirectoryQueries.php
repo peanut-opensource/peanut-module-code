@@ -8,6 +8,7 @@ use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
 use PeanutAdmin\Kernel\Authorization\Application\PageRequest;
 use PeanutAdmin\Kernel\Context\PlatformContext;
 use app\platform\services\PlatformApiAuthorization;
+use PeanutAdmin\Modules\Identity\Platform\Authorization\PlatformRoleDirectGrantStore;
 use think\db\Query;
 use think\facade\Db;
 
@@ -56,7 +57,11 @@ final readonly class PlatformDirectoryQueries
         $result = $this->paginate($query, $page, (int) Db::name('platform_role')->count());
         $permissionKeys = [];
         $permissionCounts = [];
-        if ($result['items'] !== []) {
+        $direct = new PlatformRoleDirectGrantStore();
+        if ($result['items'] !== [] && $direct->source() === 'direct') {
+            $permissionKeys = $direct->liveRoleKeys($result['items']);
+            $permissionCounts = array_map('count', $permissionKeys);
+        } elseif ($result['items'] !== []) {
             $bindings = Db::name('platform_role_permission')->alias('binding')
                 ->leftJoin('permission permission', "permission.id=binding.permission_id AND permission.status='active'")
                 ->whereIn('binding.platform_role_id', array_column($result['items'], 'id'))
@@ -89,12 +94,27 @@ final readonly class PlatformDirectoryQueries
     }
 
     /** @return array{items:list<array<string,mixed>>,total:int} */
-    public function audit(PlatformContext $context, PageRequest $page): array
+    public function audit(PlatformContext $context, PageRequest $page, string $keyword = '', string $outcome = '', ?string $from = null, ?string $until = null): array
     {
         $this->authorization->assertAllowed($context, 'platform.audit.read');
-        $result = $this->paginate(Db::name('platform_audit_event')
+        $query = Db::name('platform_audit_event');
+        if ($keyword !== '') {
+            $pattern = '%' . addcslashes($keyword, '%_\\') . '%';
+            $query->whereLike('request_id|event_type|action|target_type|target_id', $pattern);
+        }
+        if ($outcome !== '') {
+            $query->where('outcome', $outcome === 'success' ? '=' : '<>', 'success');
+        }
+        if ($from !== null) {
+            $query->where('occurred_at', '>=', $from);
+        }
+        if ($until !== null) {
+            $query->where('occurred_at', '<=', $until);
+        }
+        $count = (int) (clone $query)->count();
+        $result = $this->paginate($query
             ->field('id,event_type,action,outcome,reason_code,operator_id,account_id,target_type,target_id,request_id,operation_id,ip_address,user_agent_hash,before_json,after_json,metadata_json,occurred_at')
-            ->order('id', 'desc'), $page, (int) Db::name('platform_audit_event')->count());
+            ->order('id', 'desc'), $page, $count);
         foreach ($result['items'] as &$item) {
             foreach (['before_json', 'after_json', 'metadata_json'] as $column) {
                 $item[$column] = $this->decodeJson($item[$column] ?? null);

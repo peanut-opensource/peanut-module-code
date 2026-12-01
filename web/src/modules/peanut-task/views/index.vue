@@ -1,50 +1,52 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.system', 'menu.system.crontab']" />
+  <PageContent class="pa-list-page crontab-page">
+    <PageHeader>
+      <h1>{{ $t('menu.system.crontab') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('systemCrontab.page.description') }}
+      </p>
+      <template #actions>
+        <el-button
+          v-permission="['peanut.task.add']"
+          type="primary"
+          @click="handleAdd"
+        >
+          <template #icon><Plus /></template>
+          {{ $t('systemCrontab.operation.create') }}
+        </el-button>
+      </template>
+    </PageHeader>
     <el-card class="general-card">
-      <template #header>{{ $t('menu.system.crontab') }}</template>
-      <el-row>
-        <el-col :span="18">
-          <el-form :model="formModel" label-position="left">
-            <el-row :gutter="16">
-              <el-col :span="8">
-                <el-form-item
-                  prop="name"
-                  :label="$t('systemCrontab.form.name')"
-                >
-                  <el-input
-                    v-model="formModel.name"
-                    clearable
-                    :placeholder="$t('systemCrontab.form.name.placeholder')"
-                  />
-                </el-form-item>
-              </el-col>
-              <el-col :span="8">
-                <el-form-item
-                  prop="status"
-                  :label="$t('systemCrontab.form.status')"
-                >
-                  <el-select
-                    v-model="formModel.status"
-                    clearable
-                    :placeholder="$t('systemCrontab.form.status.placeholder')"
-                  >
-                    <el-option
-                      v-for="option in statusOptions"
-                      :key="option.value"
-                      :label="option.label"
-                      :value="option.value"
-                    />
-                  </el-select>
-                </el-form-item>
-              </el-col>
-            </el-row>
-          </el-form>
-        </el-col>
-        <el-divider style="height: 56px" direction="vertical" />
-        <el-col :span="6" style="text-align: right">
-          <el-space direction="vertical" :size="18">
-            <el-button type="primary" @click="search">
+      <PageToolbar class="pa-page-query" :label="$t('systemCrontab.form.search')">
+        <el-form
+          class="pa-page-filters"
+          :model="formModel"
+          label-position="left"
+          @submit.prevent="search"
+        >
+          <el-form-item prop="name" :label="$t('systemCrontab.form.name')">
+            <el-input
+              v-model="formModel.name"
+              clearable
+              :placeholder="$t('systemCrontab.form.name.placeholder')"
+            />
+          </el-form-item>
+          <el-form-item prop="status" :label="$t('systemCrontab.form.status')">
+            <el-select
+              v-model="formModel.status"
+              clearable
+              :placeholder="$t('systemCrontab.form.status.placeholder')"
+            >
+              <el-option
+                v-for="option in statusOptions"
+                :key="option.value"
+                :label="option.label"
+                :value="option.value"
+              />
+            </el-select>
+          </el-form-item>
+          <div class="pa-page-filters__actions">
+            <el-button type="primary" native-type="submit">
               <template #icon><Search /></template>
               {{ $t('systemCrontab.form.search') }}
             </el-button>
@@ -52,22 +54,9 @@
               <template #icon><Refresh /></template>
               {{ $t('systemCrontab.form.reset') }}
             </el-button>
-          </el-space>
-        </el-col>
-      </el-row>
-      <el-divider style="margin-top: 0" />
-      <el-row style="margin-bottom: 16px">
-        <el-col :span="12">
-          <el-button
-            v-permission="['peanut.task.add']"
-            type="primary"
-            @click="handleAdd"
-          >
-            <template #icon><Plus /></template>
-            {{ $t('systemCrontab.operation.create') }}
-          </el-button>
-        </el-col>
-      </el-row>
+          </div>
+        </el-form>
+      </PageToolbar>
       <el-alert
         v-if="listError"
         :title="listError"
@@ -81,7 +70,6 @@
         :fields="tableFields"
         column-storage-key="peanut.task.crontab.columns"
         row-key="id"
-        border
         pagination-layout="total, prev, pager, next"
         @page-change="onPageChange"
       >
@@ -107,7 +95,8 @@
           </el-table-column>
           <el-table-column
             :label="$t('systemCrontab.columns.operations')"
-            width="220"
+            :fixed="desktopTable ? 'right' : false"
+            width="184"
             ><template #default="{ row }"
               ><el-space
                 ><el-button
@@ -274,15 +263,17 @@
         ></template
       >
     </el-dialog>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
   import { computed, onScopeDispose, ref } from 'vue';
+  import { PageContent, PageHeader, PageToolbar } from '@peanut-admin/ui-vue';
   import { useRoute } from 'vue-router';
   import { getTabKey } from '@peanut-admin/ui-vue/tabs';
   import { registerTenantDisposer, useAsyncAction } from '@peanut-admin/vue';
   import { hasPermission } from '@/hooks/permission';
+  import { useAppStore } from '@/store';
   import useCrudTab from '@/hooks/useCrudTab';
   import CrudDetailDrawer from '@/components/crud/CrudDetailDrawer.vue';
   import { useI18n } from 'vue-i18n';
@@ -371,11 +362,17 @@
     error: listError,
   } = table;
 
+  const appStore = useAppStore();
+  const desktopTable = computed(() => appStore.device === 'desktop');
   const tableFields = computed(() => [
     { key: 'id', label: t('systemCrontab.columns.id'), width: 70 },
-    { key: 'name', label: t('systemCrontab.columns.name') },
-    { key: 'command', label: t('systemCrontab.columns.command') },
-    { key: 'expression', label: t('systemCrontab.columns.expression') },
+    { key: 'name', label: t('systemCrontab.columns.name'), width: 140 },
+    { key: 'command', label: t('systemCrontab.columns.command'), width: 170 },
+    {
+      key: 'expression',
+      label: t('systemCrontab.columns.expression'),
+      width: 115,
+    },
     { key: 'time', label: t('systemCrontab.columns.time'), width: 90 },
     { key: 'max_time', label: t('systemCrontab.columns.maxTime'), width: 90 },
     { key: 'error', label: t('systemCrontab.columns.error'), width: 180 },
@@ -521,10 +518,6 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    padding: 0 20px 20px 20px;
-  }
-
   .preview-error {
     color: var(--el-color-danger);
   }

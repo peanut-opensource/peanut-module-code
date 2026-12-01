@@ -47,7 +47,7 @@ const defaultRequest = (
 ): Promise<Response> =>
   tenantSessionFetch(
     new Request(
-      `/adminapi/api/v1/files/assets?page_no=${page}&page_size=${pageSize}`,
+      `/adminapi/v1/file/file/assets?page_no=${page}&page_size=${pageSize}`,
       {
         method: 'GET',
         credentials: 'same-origin',

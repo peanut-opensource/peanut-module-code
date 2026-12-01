@@ -142,7 +142,7 @@ final readonly class FileAuthorizationService
         });
     }
 
-    private function requireOperationPermission(TenantContext $context, AdminPrincipal $principal, string $operation): void
+    private function requireOperationPermission(TenantContext $context, AdminPrincipal $principal, string $operation, array $sourceKeys = []): void
     {
         $permission = match ($operation) {
             'preview' => self::PREVIEW_PERMISSION,
@@ -150,7 +150,17 @@ final readonly class FileAuthorizationService
             'manage' => 'peanut.file.manage',
             default => throw BusinessException::forbidden('FILE_ACCESS_DENIED', '无权执行资源操作'),
         };
-        if (!$this->authorization->decide($context, $principal, $permission)->allowed) {
+        $allowed = $operation === 'preview'
+            ? $this->authorization->allowsEndpoint($context, $principal, 'GET', '/adminapi/v1/file/file/lists', $permission)
+            : $this->authorization->decide($context, $principal, $permission)->allowed;
+        if (!$allowed && $operation === 'preview' && $sourceKeys !== []
+            && $this->authorization->allowsEndpoint($context, $principal, 'GET', '/adminapi/v1/file/file/assets', self::PREVIEW_PERMISSION)) {
+            $keys = array_unique($sourceKeys);
+            $images = \PeanutAdmin\Modules\File\Model\File::where('tenant_id', $context->tenantId)
+                ->where('type', \PeanutAdmin\Modules\File\Enum\FileEnum::IMAGE)->whereIn('file_key', $keys)->column('file_key');
+            $allowed = array_diff($keys, $images) === [];
+        }
+        if (!$allowed) {
             throw BusinessException::forbidden('FILE_ACCESS_DENIED', '无权执行资源操作');
         }
     }
@@ -223,7 +233,7 @@ final readonly class FileAuthorizationService
                 $referenceDigest = $grant['reference_digest'];
                 $documentRevision = $grant['authorization_revision'] . json_encode([$documentInstallation, $documentModule], JSON_THROW_ON_ERROR);
             } else {
-                $this->requireOperationPermission($current, $principal, $operation);
+                $this->requireOperationPermission($current, $principal, $operation, [$object['file_key']]);
             }
             return [
                 'context' => $current,
@@ -237,23 +247,21 @@ final readonly class FileAuthorizationService
      * File-internal authorization for direct previews after checking the first page object.
      * @return array{grant:array{context:TenantContext,authorization_revision:string,tenant_authorization_revision:int,reference_digest:null},can_download_original:bool}
      */
-    public function authorizePreviewPage(TenantContext $context): array
+    public function authorizePreviewPage(TenantContext $context, array $sourceKeys = []): array
     {
         $current = $this->currentContext($context);
         $principal = $this->authorization->principal($current);
-        return $this->execution->run(new AdminExecutionContext($current, 'file.preview', $principal->toArray()), function () use ($current): array {
+        return $this->execution->run(new AdminExecutionContext($current, 'file.preview', $principal->toArray()), function () use ($current, $principal, $sourceKeys): array {
             $guard = new ModuleGuard($this->modules);
             $installation = $guard->assertDeployment('peanut.file');
             $tenantModule = $guard->assertTenant($current->tenantId, 'peanut.file', new DateTimeImmutable('now', new DateTimeZone('UTC')));
             try {
-                $decisions = $this->authorization->decisions($current, [self::PREVIEW_PERMISSION, self::DOWNLOAD_ORIGINAL_PERMISSION]);
+                $this->requireOperationPermission($current, $principal, 'preview', $sourceKeys);
+                $decisions = $this->authorization->decisions($current, [self::DOWNLOAD_ORIGINAL_PERMISSION]);
             } catch (\DomainException $error) {
                 if ($error->getMessage() !== 'TENANT_ADMIN_PRINCIPAL_UNAVAILABLE') {
                     throw $error;
                 }
-                throw BusinessException::forbidden('FILE_ACCESS_DENIED', '无权执行资源操作');
-            }
-            if (!$decisions[self::PREVIEW_PERMISSION]->allowed) {
                 throw BusinessException::forbidden('FILE_ACCESS_DENIED', '无权执行资源操作');
             }
             return [

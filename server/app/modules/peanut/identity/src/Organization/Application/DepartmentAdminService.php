@@ -83,13 +83,12 @@ final readonly class DepartmentAdminService
                 throw AdminAccessException::conflict('DEPARTMENT_PATH_INVALID', 'Department parent is missing from this tenant.');
             }
             foreach ($pending as $row) {
-                if ($row['status'] === 'archived') {
-                    throw AdminAccessException::conflict('DEPARTMENT_PATH_INVALID', 'Archived ancestor in department path.');
-                }
                 $known[(int) $row['id']] = $row;
             }
         }
         foreach ($matches as $row) {
+            // A historical match can have been archived before its parent.
+            $historical = $row['status'] === 'archived';
             $seen = [];
             for ($depth = 1; ; ++$depth) {
                 $id = (int) $row['id'];
@@ -97,7 +96,7 @@ final readonly class DepartmentAdminService
                     throw AdminAccessException::conflict('DEPARTMENT_PATH_INVALID', 'Department path exceeds depth or contains a cycle.');
                 }
                 $seen[$id] = true;
-                if ($depth > 1 && $row['status'] === 'archived') {
+                if (!$historical && $depth > 1 && $row['status'] === 'archived') {
                     throw AdminAccessException::conflict('DEPARTMENT_PATH_INVALID', 'Archived ancestor in department path.');
                 }
                 if ($row['parent_id'] === null) { break; }
@@ -114,7 +113,7 @@ final readonly class DepartmentAdminService
             $item = ['id' => (int) $row['id'], 'parent_id' => $row['parent_id'] === null ? null : (int) $row['parent_id'],
                 'name' => $row['name'], 'status' => $row['status'], 'sort_order' => (int) $row['sort_order'],
                 'structuralOnly' => $structural, 'selectable' => !$structural && $row['status'] === 'active',
-                'hasChildren' => isset($children[(int) $row['id']])];
+                'hasChildren' => $row['status'] !== 'archived' && isset($children[(int) $row['id']])];
             return $structural ? $item : $item + array_intersect_key($row, array_flip(['code', 'leader_member_id', 'mobile', 'revision', 'created_at', 'updated_at']));
         };
         return ['items' => array_values(array_map(fn(array $r): array => $project($r, $activeOnly && $r['status'] !== 'active'), $matches)),

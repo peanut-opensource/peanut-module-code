@@ -167,11 +167,11 @@ describe('settings response contracts', () => {
       }),
     ];
 
-    for (const invalidRecord of invalidRecords) {
+    invalidRecords.forEach((invalidRecord) => {
       expect(() => parseSettingRecord(invalidRecord)).toThrow(
         'SETTINGS_RESPONSE_INVALID'
       );
-    }
+    });
 
     expect(
       parseSettingRecord(setting({ schema: { type: 'boolean' }, value: false }))
@@ -250,7 +250,7 @@ describe('settings fetch transport', () => {
 
     const request = fetcher.mock.calls[0]?.[0];
     expect(request?.url).toBe(
-      'https://admin.example.test/adminapi/api/v1/settings/example.target/daily-limit'
+      'https://admin.example.test/adminapi/v1/settings/settings/replace/example.target/daily-limit'
     );
     expect(request?.headers.get('If-None-Match')).toBe('*');
     expect(request?.headers.get('If-Match')).toBeNull();
@@ -274,7 +274,7 @@ describe('settings fetch transport', () => {
       baseUrl: 'https://admin.example.test/root/',
       fetch: fetcher,
     });
-    const signal = new AbortController().signal;
+    const { signal } = new AbortController();
 
     await transport.replace('example.target', 'daily-limit', {
       value: 51,

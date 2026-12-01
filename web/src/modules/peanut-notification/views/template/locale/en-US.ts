@@ -1,4 +1,5 @@
 export default {
+  'noticeScene.page.description': 'Review notification scenarios and edit their delivery templates.',
   'noticeTemplate.operation.add': 'New Template',
   'noticeTemplate.operation.edit': 'Edit',
   'noticeTemplate.operation.delete': 'Delete',

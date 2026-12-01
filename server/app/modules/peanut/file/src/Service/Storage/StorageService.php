@@ -658,7 +658,7 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
                 self::DELIVERY_URL_TTL,
                 $tokenId,
             );
-            $result[$fileKey] = $origin . '/api/storage/delivery?' . http_build_query([
+            $result[$fileKey] = $origin . '/api/v1/file/storage/delivery?' . http_build_query([
                 'tenant_id' => $tenantId,
                 'file_key' => $fileKey,
                 'token' => $token,
@@ -1302,7 +1302,7 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
         foreach ($fileKeys as $index => $fileKey) {
             $source = $objects[$fileKey] ?? throw BusinessException::notFound('FILE_NOT_FOUND', '资源不存在');
             $this->authorization->assertReadableObject($context, $source);
-            $access ??= $this->authorization->authorizePreviewPage($context);
+            $access ??= $this->authorization->authorizePreviewPage($context, $fileKeys);
             if ($batch === null) {
                 $batch = ['variants' => [], 'targets' => []];
                 if (!$access['can_download_original'] || $variantKeys !== []) {
@@ -2046,7 +2046,7 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
             $private ? 300 : self::DELIVERY_URL_TTL,
             $tokenId,
         );
-        return rtrim($this->applicationOrigin, '/') . '/api/storage/delivery?' . http_build_query([
+        return rtrim($this->applicationOrigin, '/') . '/api/v1/file/storage/delivery?' . http_build_query([
             'tenant_id' => $tenantId,
             'file_key' => $fileKey,
             'token' => $token,

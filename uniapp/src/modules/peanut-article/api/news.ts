@@ -52,15 +52,15 @@ interface ArticleCollectionWire extends Omit<ArticleCollection, 'id'> {
   article_id: number;
 }
 
-/** GET api/article/cate */
+/** GET api/v1/article/consumer-article/cate */
 export function getArticleCate() {
-  return http.get<ArticleCate[]>('api/article/cate', undefined, false);
+  return http.get<ArticleCate[]>('api/v1/article/consumer-article/cate', undefined, false);
 }
 
-/** GET api/article/lists */
+/** GET api/v1/article/consumer-article/lists */
 export function getArticleLists(params: ArticleListParams = {}) {
   return http.get<ArticleListResult>(
-    'api/article/lists',
+    'api/v1/article/consumer-article/lists',
     {
       ...(params.cid !== undefined ? { cid: params.cid } : {}),
       ...(params.keyword !== undefined ? { keyword: params.keyword } : {}),
@@ -71,28 +71,28 @@ export function getArticleLists(params: ArticleListParams = {}) {
   );
 }
 
-/** GET api/article/detail?id=xxx */
+/** GET api/v1/article/consumer-article/detail?id=xxx */
 export function getArticleDetail(id: number) {
-  return http.get<ArticleDetail>('api/article/detail', { id }, false);
+  return http.get<ArticleDetail>('api/v1/article/consumer-article/detail', { id }, false);
 }
 
-/** POST api/article/addCollect */
+/** POST api/v1/article/consumer-article/add-collect */
 export function addCollect(id: number) {
-  return http.post('api/article/addCollect', { id });
+  return http.post('api/v1/article/consumer-article/add-collect', { id });
 }
 
-/** POST api/article/cancelCollect */
+/** POST api/v1/article/consumer-article/cancel-collect */
 export function cancelCollect(id: number) {
-  return http.post('api/article/cancelCollect', { id });
+  return http.post('api/v1/article/consumer-article/cancel-collect', { id });
 }
 
-/** GET api/article/collect */
+/** GET api/v1/article/consumer-article/collect */
 export async function getCollectLists(
   params: { pageNo?: number; pageSize?: number } = {}
 ) {
   const page = await http.get<
     Omit<CollectListResult, 'lists'> & { lists: ArticleCollectionWire[] }
-  >('api/article/collect', {
+  >('api/v1/article/consumer-article/collect', {
     ...(params.pageNo !== undefined ? { page_no: params.pageNo } : {}),
     ...(params.pageSize !== undefined ? { page_size: params.pageSize } : {}),
   });
@@ -102,10 +102,10 @@ export async function getCollectLists(
   };
 }
 
-/** GET api/search/hotLists */
+/** GET api/v1/search/hot-lists */
 export function getHotSearch() {
   return http.get<{
     status: number;
     data: Array<{ id: number; name: string }>;
-  }>('api/search/hotLists', undefined, false);
+  }>('api/v1/search/hot-lists', undefined, false);
 }

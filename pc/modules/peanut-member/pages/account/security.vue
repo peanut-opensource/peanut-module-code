@@ -112,7 +112,7 @@
   async function loadPasswordPolicy() {
     try {
       const policy = await request.get<PasswordPolicy>(
-        'installapi/password-policy',
+        'installapi/v1/installation/password-policy',
         undefined,
         false
       );
@@ -180,7 +180,7 @@
       return ElMessage.warning(passwordHint.value);
     pwdLoading.value = true;
     try {
-      await request.post('api/user/changePassword', pwdForm.value);
+      await request.post('api/v1/member/member-self/change-password', pwdForm.value);
       ElMessage.success('密码修改成功');
       pwdForm.value = {
         old_password: '',
@@ -199,7 +199,7 @@
       return ElMessage.warning('请输入正确的手机号');
     mobileLoading.value = true;
     try {
-      await request.post('api/user/bindMobile', mobileForm.value);
+      await request.post('api/v1/member/member-self/bind-mobile', mobileForm.value);
       ElMessage.success('绑定成功');
     } catch {
       // useRequest already reports the server message.

@@ -31,7 +31,7 @@
           />我已核对原文和转换预览，确认迁移为未发布的结构化草稿。</label
         >
         <button
-          v-if="!attempt"
+          v-if="!attempt && canUseArticleAction('html-migrate')"
           data-migrate
           type="button"
           :disabled="busy || !confirmed"
@@ -41,7 +41,7 @@
       </template>
     </template>
     <button
-      v-if="attempt"
+      v-if="attempt && canUseArticleAction('html-migrate')"
       data-retry
       type="button"
       :disabled="busy"
@@ -52,12 +52,14 @@
 </template>
 
 <script setup lang="ts">
+  import randomUuid from '@/utils/random-uuid';
   import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
   import { RichTextViewer } from '@peanut-admin/peanut-rich-text/viewer';
   import { previewRichTextHtml } from '@peanut-admin/peanut-rich-text/editor';
   import type { RichTextDocumentValue } from '@peanut-admin/peanut-rich-text/document';
   import { useUserStore } from '@/store';
   import { getSessionSnapshot } from '@/utils/auth';
+  import { canUseArticleAction } from '../../edit-access';
   import {
     previewArticleHtml,
     migrateArticleHtml,
@@ -90,6 +92,9 @@
       user.tenantName,
       user.role,
       user.permissions,
+      user.authorization_source,
+      canUseArticleAction('html-preview'),
+      canUseArticleAction('html-migrate'),
     ])
   );
   const source = shallowRef<ArticleHtmlPreview>();
@@ -116,7 +121,7 @@
     { flush: 'sync' }
   );
   const preview = async () => {
-    if (busy.value || attempt.value) return;
+    if (!canUseArticleAction('html-preview') || busy.value || attempt.value) return;
     source.value = undefined;
     converted.value = undefined;
     limitations.value = [];
@@ -151,6 +156,7 @@
     }
   };
   const submitOriginal = async () => {
+    if (!canUseArticleAction('html-migrate')) return;
     if (generation.value !== getSessionSnapshot().generation) {
       generation.value = getSessionSnapshot().generation;
       return;
@@ -193,6 +199,7 @@
     }
   };
   const migrate = () => {
+    if (!canUseArticleAction('html-migrate')) return;
     if (
       busy.value ||
       attempt.value ||
@@ -205,7 +212,7 @@
     attempt.value = JSON.parse(
       JSON.stringify({
         id: props.articleId,
-        request_id: globalThis.crypto.randomUUID(),
+        request_id: randomUuid(),
         confirmed: true,
         source_sha256: source.value.source_sha256,
         owner_revision: source.value.owner_revision,

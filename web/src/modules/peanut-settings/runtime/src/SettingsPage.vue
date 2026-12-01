@@ -8,7 +8,7 @@
     PageToolbar,
     SessionExpiredState,
   } from '@peanut-admin/ui-vue';
-  import { ElButton, ElInput, ElInputNumber, ElSwitch } from 'element-plus';
+  import { ElButton, ElInput, ElInputNumber, ElOption, ElSelect, ElSwitch } from 'element-plus';
   import { computed, onMounted } from 'vue';
   import { useI18n } from 'vue-i18n';
 
@@ -19,7 +19,7 @@
   const runtime = useSettingsRuntime();
   const { t } = useI18n();
   const { state } = runtime;
-  const canManage = computed(() => runtime.canManage());
+  const canManage = computed(() => runtime.canManage('save'));
   const hasPendingMutation = computed(() => state.pendingResources.size > 0);
 
   const keyOf = (record: SettingRecord): string =>
@@ -30,20 +30,20 @@
     `${command} ${record.name} (${keyOf(record)})`;
   const enumOptions = (record: SettingRecord): readonly SettingScalar[] =>
     (record.schema.enum ?? []) as readonly SettingScalar[];
-  const enumIndex = (record: SettingRecord): number =>
-    enumOptions(record).findIndex(
+  const enumIndex = (record: SettingRecord): number | undefined => {
+    const index = enumOptions(record).findIndex(
       (option) => option === state.forms[keyOf(record)]?.value
     );
+    return index < 0 ? undefined : index;
+  };
   const hasBooleanValue = (record: SettingRecord): boolean =>
     typeof state.forms[keyOf(record)]?.value === 'boolean';
   const numberValue = (record: SettingRecord): number | null => {
     const value = state.forms[keyOf(record)]?.value;
     return typeof value === 'number' ? value : null;
   };
-  const updateEnum = (record: SettingRecord, event: Event): void => {
-    const target = event.currentTarget;
-    if (!(target instanceof HTMLSelectElement)) return;
-    const value = enumOptions(record)[Number(target.value)];
+  const updateEnum = (record: SettingRecord, index: number): void => {
+    const value = enumOptions(record)[index];
     if (value !== undefined) runtime.updateForm(keyOf(record), value);
   };
   const typeLabel = (record: SettingRecord): string => {
@@ -101,9 +101,12 @@
 </script>
 
 <template>
-  <PageContent class="settings-page">
+  <PageContent class="settings-page pa-page-stack">
     <PageHeader>
       <h1>{{ $t('officialSettings.title') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('officialSettings.description') }}
+      </p>
       <template #actions>
         <ElButton
           :aria-label="$t('officialSettings.action.reloadSettings')"
@@ -117,13 +120,8 @@
       </template>
     </PageHeader>
 
-    <PageToolbar v-if="!state.errors.page" :label="$t('officialSettings.view')">
-      <span>{{
-        $t('officialSettings.count', { count: state.records.length })
-      }}</span>
-    </PageToolbar>
-
     <SessionExpiredState
+      class="pa-page-panel"
       v-if="state.errors.page?.status === 401"
       v-bind="
         state.errors.page.requestId === null
@@ -134,6 +132,7 @@
     />
 
     <ForbiddenState
+      class="pa-page-panel"
       v-else-if="state.errors.page?.status === 403"
       v-bind="
         state.errors.page.requestId === null
@@ -145,6 +144,7 @@
 
     <EmptyState
       v-else-if="state.errors.page?.status === 404"
+      class="pa-page-panel"
       data-settings-state="not-found"
       :title="$t('officialSettings.notAvailable')"
       v-bind="
@@ -156,6 +156,7 @@
     />
 
     <ModuleUnavailableState
+      class="pa-page-panel"
       v-else-if="state.errors.page?.status === 503"
       v-bind="
         state.errors.page.requestId === null
@@ -168,7 +169,7 @@
 
     <section
       v-else-if="state.errors.page"
-      class="settings-page__request-error"
+      class="settings-page__request-error pa-page-panel"
       data-settings-state="request-error"
       role="alert"
       aria-live="polite"
@@ -186,14 +187,21 @@
 
     <EmptyState
       v-else-if="!state.loading && state.groups.length === 0"
+      class="pa-page-panel"
       :title="$t('officialSettings.empty.title')"
       :message="$t('officialSettings.empty.message')"
     />
 
+    <PageToolbar v-if="!state.errors.page && state.records.length" class="pa-page-panel" :label="$t('officialSettings.view')">
+      <span>{{
+        $t('officialSettings.count', { count: state.records.length })
+      }}</span>
+    </PageToolbar>
+
     <section
       v-for="group in state.groups"
       :key="group.moduleKey"
-      class="settings-group"
+      class="settings-group pa-page-panel"
       :data-settings-group="group.moduleKey"
     >
       <h2>{{ group.moduleKey }}</h2>
@@ -312,20 +320,19 @@
           data-editor-kind="enum"
         >
           <label :for="`setting-${keyOf(record)}`">{{ record.name }}</label>
-          <select
+          <ElSelect
             :id="`setting-${keyOf(record)}`"
-            :value="enumIndex(record)"
+            :model-value="enumIndex(record)"
             :disabled="!canManage || runtime.isPending(keyOf(record))"
-            @change="updateEnum(record, $event)"
+            @update:model-value="updateEnum(record, $event)"
           >
-            <option
+            <ElOption
               v-for="(option, index) in enumOptions(record)"
               :key="`${typeof option}:${String(option)}`"
               :value="index"
-            >
-              {{ String(option) }}
-            </option>
-          </select>
+              :label="String(option)"
+            />
+          </ElSelect>
         </div>
 
         <div
@@ -437,7 +444,7 @@
               commandLabel(t('officialSettings.action.unset'), record)
             "
             :disabled="
-              !canManage ||
+              !runtime.canManage('unset') ||
               runtime.isPending(keyOf(record)) ||
               !state.etags[keyOf(record)]
             "
@@ -454,10 +461,6 @@
 <style scoped>
   .settings-page {
     min-width: 0;
-  }
-
-  .settings-page__request-error {
-    padding: 16px 0;
   }
 
   .settings-page__request-error h2,
@@ -588,7 +591,7 @@
 
     .setting-item__editor :deep(.el-input),
     .setting-item__editor :deep(.el-input-number),
-    .setting-item__editor select {
+    .setting-item__editor :deep(.el-select) {
       width: 100%;
       max-width: 100%;
     }

@@ -1,4 +1,5 @@
 export default {
+  'accountLog.page.description': 'Review changes to member balances and points.',
   'menu.finance': 'Finance',
   'menu.finance.accountLog': 'Balance Details',
 

@@ -10,7 +10,7 @@
       <el-card v-if="article" class="article-edit-body">
         <h2>{{ $t('article.field.content') }}</h2>
         <ArticleBodyEditor
-          v-if="editableBody"
+          v-if="editableBody && canUseArticleAction('body-open')"
           ref="bodyEditor"
           :article-id="article.id"
           :context-key="contextKey"
@@ -20,13 +20,13 @@
           @metadata="onMetadataLoaded"
         />
         <ArticleHtmlMigration
-          v-else-if="form.is_show === 0"
+          v-else-if="!editableBody && form.is_show === 0 && canUseArticleAction('html-preview')"
           :article-id="article.id"
           :context-key="contextKey"
           @locked="bodyLocked = $event"
           @completed="onHtmlMigrated"
         />
-        <template v-else>
+        <template v-else-if="form.is_show !== 0">
           <p role="status">{{ $t('article.edit.published') }}</p>
           <pre v-if="form.content.trim()">{{ form.content }}</pre>
           <ArticleBodyHistory
@@ -169,6 +169,7 @@
     type ArticleBodyEditor as ArticleEditorMetadata,
     type ArticleHtmlMigrated,
   } from '../api';
+  import { canUseArticleAction } from '../edit-access';
   import ArticleBodyEditor from './list/ArticleBodyEditor.vue';
   import ArticleBodyHistory from './list/ArticleBodyHistory.vue';
   import ArticleHtmlMigration from './list/ArticleHtmlMigration.vue';

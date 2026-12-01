@@ -76,6 +76,9 @@ final readonly class DocumentAuthorizationService
                         $this->requireModule($current, $module);
                     }
                     // The same real OwnerPolicy decision used by positive grants, under the original System root.
+                    if ($policy instanceof \PeanutAdmin\Modules\Document\Contract\DocumentCollaborationOwnerPolicy) {
+                        $policy->authorizeConnection($current);
+                    }
                     $policy->authorize($current, $action, $owner);
                     $revision = $this->composeRevision($current, $document, $action, $before, $owner);
                 } catch (BusinessException $error) {
@@ -83,20 +86,6 @@ final readonly class DocumentAuthorizationService
                         return ['status' => 'UNKNOWN'];
                     }
                     $permissionDenied = true;
-                } catch (\PeanutAdmin\Kernel\Module\ModuleException $error) {
-                    if (!in_array($error->errorCode, ['MODULE_TENANT_DISABLED', 'MODULE_TENANT_NOT_EFFECTIVE'], true)) {
-                        return ['status' => 'UNKNOWN'];
-                    }
-                    foreach ($modules as $module) {
-                        $record = $this->modules->tenantModule($current->tenantId, $module);
-                        if ($record === null) {
-                            return ['status' => 'UNKNOWN'];
-                        }
-                        $stale = $stale || $record->status === 'disabled' || !$record->isEffective(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
-                    }
-                    if (!$stale) {
-                        return ['status' => 'UNKNOWN'];
-                    }
                 }
             }
             if ($permissionDenied) {

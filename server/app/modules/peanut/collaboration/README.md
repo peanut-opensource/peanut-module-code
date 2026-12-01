@@ -196,7 +196,7 @@ and signed service custody; it does not impersonate or reauthorize contributors
 whose already-lawful changes are held by the service. Document/epoch/status/CAS,
 projection, binary and File reference checks remain transaction-bound.
 
-The internal routes under /adminapi/internal/collaboration/v1 are authorize,
+The internal routes under /adminapi/v1/internal/collaboration/v1 are authorize,
 check, load, store, receipt, references, target/prepare, target, recovery and revoke. Node listens directly after local configuration validation; no global
 runtime registration, prepare/activate, process-admission lease, or runtime table
 is consulted. Room holder/epoch/lease and business barriers still fence writes.
@@ -265,7 +265,7 @@ no join/edit permission. Ordinary authorization does not invoke this archived pa
 Existing protocol-1 rooms remain protected historical data. This direct-listen
 implementation does not automatically migrate or replay them; authorization fails
 closed until a separately reviewed data cutover satisfies room and pending-work
-fences. Historical SQL migrations and ledger identities are retained.
+fences.
 
 Process shutdown uses Node's local signal drain: stop new frames, join existing
 loading/pending message work, and commit fixed captures through the same saveMutex.
@@ -278,16 +278,11 @@ Backend downtime leaves Node listening and protects its unconfirmed captures.
 The independent service owner remains responsible for Node's actual safe drain.
 There is no global operator endpoint or PHP lifecycle CLI.
 
-## Installation data and retired schema
+## Installation data
 
-Installation creates the seven declared collaboration protocol tables and no
-sample rooms, tickets, grants, admissions or document content. Version 1.0.18
-retires `pa_collaboration_runtime`, the unused global process-coordination ledger.
-The forward migration removes that table on both a complete fresh installation
-and an existing module upgrade; the original initial migration remains unchanged.
-The independent Hocuspocus process uses the signed PHP API and its own signal
-drain, and does not read this retired SQL ledger. Active Room, connection, grant,
-barrier and Document save/recovery records remain owned by their existing paths.
+Installation creates the seven declared collaboration protocol tables. Rooms,
+tickets, grants, admissions and document content are created by their normal
+application paths.
 
 Source, syntax and metadata alone do not prove SQL migrations, real WSS, storage,
 multi-user operation, installation/recovery qualification or production readiness.

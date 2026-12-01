@@ -520,29 +520,29 @@ export const createIntegrationSecurityFetchTransport = (options: {
     });
   return {
     machines: (signal) =>
-      request('/adminapi/api/v1/integration-security/machine-identities', {
+      request('/adminapi/v1/integration/machine-identity/index', {
         method: 'GET',
         signal,
       }),
     createMachine: (input, signal) =>
       write(
-        '/adminapi/api/v1/integration-security/machine-identities',
+        '/adminapi/v1/integration/machine-identity/create',
         'POST',
         input,
         signal
       ),
     rotateMachine: (key, revision, signal) =>
       write(
-        `/adminapi/api/v1/integration-security/machine-identities/${encodeURIComponent(
+        `/adminapi/v1/integration/machine-identity/rotate/${encodeURIComponent(
           key
-        )}/rotate`,
+        )}`,
         'POST',
         { revision },
         signal
       ),
     revokeMachine: (key, revision, signal) =>
       write(
-        `/adminapi/api/v1/integration-security/machine-identities/${encodeURIComponent(
+        `/adminapi/v1/integration/machine-identity/revoke/${encodeURIComponent(
           key
         )}`,
         'DELETE',
@@ -550,29 +550,29 @@ export const createIntegrationSecurityFetchTransport = (options: {
         signal
       ),
     webhooks: (signal) =>
-      request('/adminapi/api/v1/integration-security/webhooks', {
+      request('/adminapi/v1/integration/webhook/index', {
         method: 'GET',
         signal,
       }),
     createWebhook: (input, signal) =>
       write(
-        '/adminapi/api/v1/integration-security/webhooks',
+        '/adminapi/v1/integration/webhook/create',
         'POST',
         input,
         signal
       ),
     rotateWebhook: (key, revision, signal) =>
       write(
-        `/adminapi/api/v1/integration-security/webhooks/${encodeURIComponent(
+        `/adminapi/v1/integration/webhook/rotate-secret/${encodeURIComponent(
           key
-        )}/rotate-secret`,
+        )}`,
         'POST',
         { revision },
         signal
       ),
     disableWebhook: (key, revision, signal) =>
       write(
-        `/adminapi/api/v1/integration-security/webhooks/${encodeURIComponent(
+        `/adminapi/v1/integration/webhook/disable/${encodeURIComponent(
           key
         )}`,
         'DELETE',
@@ -581,26 +581,26 @@ export const createIntegrationSecurityFetchTransport = (options: {
       ),
     deliveries: (page, pageSize, signal) =>
       request(
-        `/adminapi/api/v1/integration-security/deliveries?page=${page}&page_size=${pageSize}`,
+        `/adminapi/v1/integration/webhook-delivery/index?page=${page}&page_size=${pageSize}`,
         { method: 'GET', signal }
       ),
     deliveryAttempts: (key, page, pageSize, signal) =>
       request(
-        `/adminapi/api/v1/integration-security/deliveries/${encodeURIComponent(
+        `/adminapi/v1/integration/webhook-delivery/attempts/${encodeURIComponent(
           key
-        )}/attempts?page=${page}&page_size=${pageSize}`,
+        )}?page=${page}&page_size=${pageSize}`,
         { method: 'GET', signal }
       ),
     sessions: (signal) =>
-      request('/adminapi/api/v1/integration-security/sessions', {
+      request('/adminapi/v1/integration/session-security/index', {
         method: 'GET',
         signal,
       }),
     revokeSession: (key, signal) =>
       write(
-        `/adminapi/api/v1/integration-security/sessions/${encodeURIComponent(
+        `/adminapi/v1/integration/session-security/revoke/${encodeURIComponent(
           key
-        )}/revoke`,
+        )}`,
         'POST',
         {},
         signal

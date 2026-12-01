@@ -131,7 +131,7 @@ final readonly class ThinkPhpResourceOperationCatalog implements ResourceOperati
 
     public function moduleAvailable(int $tenantId, string $moduleKey): bool
     {
-        return $this->entitlements->moduleAvailable($tenantId, $moduleKey);
+        return $this->entitlements->moduleDeployed($moduleKey);
     }
 
     public function registryRevision(): string

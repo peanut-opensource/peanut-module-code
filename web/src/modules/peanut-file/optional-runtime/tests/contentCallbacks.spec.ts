@@ -24,7 +24,7 @@ const receipt = () => ({
   bytes: 'derivative',
   variant_key: 'small',
   expires_at: Date.now() + 300_000,
-  url: '/api/storage/delivery?token=synthetic',
+  url: '/api/v1/file/storage/delivery?token=synthetic',
   capabilities: {
     contentKind: 'file_resource',
     verifiedMimeType: 'image/png',
@@ -108,7 +108,7 @@ describe('File preview selection receipt', () => {
     const issued = receipt();
     const fetch = respond({
       ...issued,
-      url: '/api/storage/delivery?token=fresh',
+      url: '/api/v1/file/storage/delivery?token=fresh',
     });
     const resolver = callbacks(issued).resolvePreview!;
     const { signal } = new AbortController();
@@ -122,11 +122,11 @@ describe('File preview selection receipt', () => {
     ['expired', { expires_at: 1 }],
     ['different file', { file_key: `file_${'d'.repeat(32)}` }],
     ['original bytes', { bytes: 'original' }],
-    ['cross-origin URL', { url: 'https://other.invalid/api/storage/delivery' }],
+    ['cross-origin URL', { url: 'https://other.invalid/api/v1/file/storage/delivery' }],
   ])('replaces a %s page receipt only with fresh access', async (_, change) => {
     const fetch = respond({
       ...receipt(),
-      url: '/api/storage/delivery?token=fresh',
+      url: '/api/v1/file/storage/delivery?token=fresh',
     });
     const initial = { ...receipt(), ...change };
     const preview = await callbacks(initial).resolvePreview!(
@@ -140,7 +140,7 @@ describe('File preview selection receipt', () => {
   it('requires live resolution for document previews and preserves the document binding', async () => {
     const fetch = respond({
       ...receipt(),
-      url: '/api/storage/delivery?token=fresh',
+      url: '/api/v1/file/storage/delivery?token=fresh',
     });
     const resolver = createFileContentCallbacks({
       documentId: 42,

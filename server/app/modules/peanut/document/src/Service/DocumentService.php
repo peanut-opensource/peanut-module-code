@@ -1090,10 +1090,10 @@ final readonly class DocumentService implements DocumentCommands, DocumentQuerie
         });
     }
 
-    public function runOwnerVersionSave(TenantContext $context, DocumentOwnerReference $owner, callable $commitOwner): mixed
+    public function runOwnerVersionSave(TenantContext $context, DocumentOwnerReference $owner, callable $commitOwner, string $action = 'version.create'): mixed
     {
-        return $this->businessTransaction($context, $owner, 'version.create', function (TenantContext $current) use ($owner, $commitOwner): mixed {
-            $state = $this->authorization->owner($current, $owner, 'version.create', true);
+        return $this->businessTransaction($context, $owner, $action, function (TenantContext $current) use ($owner, $commitOwner, $action): mixed {
+            $state = $this->authorization->owner($current, $owner, $action, true);
             $pdo = Db::connect()->getPdo();
             $result = $commitOwner($current, $state);
             if ($pdo !== Db::connect()->getPdo() || !$pdo->inTransaction()) {
@@ -1166,11 +1166,24 @@ final readonly class DocumentService implements DocumentCommands, DocumentQuerie
                 throw BusinessException::conflict('DOCUMENT_AUTHORIZATION_CHANGED', '协作模式已改变，请重新打开正文');
             }
             $revision = $this->authorization->lockedEditorRevision($current, $doc, $state, $digest);
-            return $this->editorProjection($current, $doc, $owner, $revision, true) + $binding;
+            $canEdit = true;
+            try {
+                $policy = $this->owners->requirePolicy($owner);
+                $policy->authorize($current, 'edit', $state);
+                if ($doc->collaboration_enabled && $policy instanceof \PeanutAdmin\Modules\Document\Contract\DocumentCollaborationOwnerPolicy) {
+                    $policy->authorizeConnection($current);
+                }
+            } catch (BusinessException $error) {
+                if ($error->httpStatus !== 403) {
+                    throw $error;
+                }
+                $canEdit = false;
+            }
+            return $this->editorProjection($current, $doc, $owner, $revision, true, $canEdit) + $binding;
         });
     }
 
-    private function editorProjection(TenantContext $current, Document $doc, DocumentOwnerReference $owner, string $revision, bool $lockedOwner = false): array
+    private function editorProjection(TenantContext $current, Document $doc, DocumentOwnerReference $owner, string $revision, bool $lockedOwner = false, bool $canEdit = true): array
     {
         // A locked Article and Document must see the current state even after waiting for a concurrent save.
         $state = DocumentState::where('document_id', $doc->id)->lock($lockedOwner ? 'FOR SHARE' : false)->find();
@@ -1185,11 +1198,11 @@ final readonly class DocumentService implements DocumentCommands, DocumentQuerie
             } catch (\PeanutAdmin\Kernel\Module\ModuleException) {
             }
         }
-        $authorized = new AuthorizedContentContext('rich_text', 'application/vnd.peanut.richtext+json', true, true, false, $revision, 'browser', $modules, []);
+        $authorized = new AuthorizedContentContext('rich_text', 'application/vnd.peanut.richtext+json', true, $canEdit, false, $revision, 'browser', $modules, []);
         return $this->summary($doc) + ['owner' => self::ownerArray($owner),'authorization_revision' => $revision,
             'collaboration_enabled' => (bool) $doc->collaboration_enabled,'structured_content' => self::json($state->projected_json),
-            'digest' => $state->state_sha256,'persisted_at' => $state->persisted_at,'can_edit' => true,'can_download_original' => false,
-            'capabilities' => $this->tools->resolve($authorized, 'edit', null, null)];
+            'digest' => $state->state_sha256,'persisted_at' => $state->persisted_at,'can_edit' => $canEdit,'can_download_original' => false,
+            'capabilities' => $this->tools->resolve($authorized, $canEdit ? 'edit' : 'view', null, null)];
     }
 
     public function publicationBody(DocumentOwnerReference $owner): array
@@ -1656,6 +1669,10 @@ final readonly class DocumentService implements DocumentCommands, DocumentQuerie
         return $this->authorization->run($context, function (TenantContext $current) use ($documentId, $enable, $action, $grant, $consume): array {
             $this->authorization->requireModule($current, 'peanut.collaboration');
             $document = $this->authorization->document($current, $documentId, $action, true);
+            $policy = $this->owners->requirePolicy(DocumentAuthorizationService::reference($document));
+            if ($policy instanceof \PeanutAdmin\Modules\Document\Contract\DocumentCollaborationOwnerPolicy) {
+                $policy->authorizeConnection($current);
+            }
             if ($document->content_kind !== 'rich_text' || $document->status !== 'active') {
                 throw BusinessException::conflict('DOCUMENT_COLLABORATION_KIND_INVALID', '当前文档不允许协作');
             }

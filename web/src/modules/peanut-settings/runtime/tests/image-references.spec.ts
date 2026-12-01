@@ -17,8 +17,8 @@ describe('current settings image editors', () => {
       cid: 0,
       type: 10,
       name: 'Image',
-      uri: 'file_' + 'a'.repeat(32),
-      file_key: 'file_' + 'a'.repeat(32),
+      uri: `file_${'a'.repeat(32)}`,
+      file_key: `file_${'a'.repeat(32)}`,
       url: '/preview',
       access_type: 'public',
     };
@@ -38,7 +38,7 @@ describe('current settings image editors', () => {
   });
 
   it('parses stable editor values without replacing them by delivery URLs', () => {
-    const key = 'file_' + 'a'.repeat(32);
+    const key = `file_${'a'.repeat(32)}`;
     const raw = {
       id: 1,
       type: 5,
@@ -56,9 +56,9 @@ describe('current settings image editors', () => {
   });
 
   it('projects admin-only preview and record metadata out of save requests', () => {
-    const key = 'file_' + 'a'.repeat(32);
+    const key = `file_${'a'.repeat(32)}`;
     saveUserSetting({ default_avatar: key, default_avatar_url: '/preview' });
-    expect(axios.post).toHaveBeenLastCalledWith('/adminapi/config/user/save', {
+    expect(axios.post).toHaveBeenLastCalledWith('/adminapi/v1/config/config/save-user', {
       default_avatar: key,
     });
     const item = {
@@ -76,7 +76,7 @@ describe('current settings image editors', () => {
       resource_urls: { [key]: '/preview' },
     });
     expect(axios.post).toHaveBeenLastCalledWith(
-      '/adminapi/decoration/tabbar/save',
+      '/adminapi/v1/decoration/decoration-tabbar/save',
       {
         style: { default_color: '#666666', selected_color: '#2F80ED' },
         list: [

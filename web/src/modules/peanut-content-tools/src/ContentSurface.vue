@@ -2,7 +2,7 @@
   <section class="content-tools-surface" :aria-busy="downloading">
     <p v-if="!adapter" role="status">{{ message }}</p>
     <component
-      :is="adapter.component"
+      :is="toRaw(adapter.component)"
       v-else
       :key="sessionKey"
       :content="content"
@@ -30,7 +30,7 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, onBeforeUnmount, ref, watch } from 'vue';
+  import { computed, onBeforeUnmount, ref, toRaw, watch } from 'vue';
   import type { ContentSurfaceProps, SurfaceIntent } from './contracts';
 
   const props = defineProps<ContentSurfaceProps & { intent: SurfaceIntent }>();

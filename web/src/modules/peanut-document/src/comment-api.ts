@@ -52,7 +52,7 @@ export const documentCommentTransport: DocumentCommentTransport = {
     documentCommentRequest(
       {
         method: 'GET',
-        url: '/adminapi/peanut.document.comments',
+        url: '/adminapi/v1/document/document-revision-comment/threads',
         params: {
           document_id: scope.documentId,
           revision_id: scope.revisionId,
@@ -66,7 +66,7 @@ export const documentCommentTransport: DocumentCommentTransport = {
     documentCommentRequest(
       {
         method: 'GET',
-        url: '/adminapi/peanut.document.comment.thread',
+        url: '/adminapi/v1/document/document-revision-comment/thread',
         params: {
           document_id: scope.documentId,
           revision_id: scope.revisionId,
@@ -81,15 +81,15 @@ export const documentCommentTransport: DocumentCommentTransport = {
     documentCommentRequest(
       {
         method: 'POST',
-        url: `/adminapi/peanut.document.${
-          (
-            {
-              suggest: 'suggestion.create',
-              accept: 'suggestion.accept',
-              reject: 'suggestion.reject',
-            } as Partial<Record<typeof command.action, string>>
-          )[command.action] ?? `comment.${command.action}`
-        }`,
+        url: {
+          create: '/adminapi/v1/document/document-revision-comment/create-thread',
+          suggest: '/adminapi/v1/document/document-revision-suggestion/create-suggestion',
+          accept: '/adminapi/v1/document/document-revision-suggestion/accept-suggestion',
+          reject: '/adminapi/v1/document/document-revision-suggestion/reject-suggestion',
+          resolve: '/adminapi/v1/document/document-revision-comment/resolve',
+          reopen: '/adminapi/v1/document/document-revision-comment/reopen',
+          reply: '/adminapi/v1/document/document-revision-comment/reply',
+        }[command.action],
         data: command.input,
       },
       signal

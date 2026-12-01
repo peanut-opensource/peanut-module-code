@@ -22,13 +22,16 @@ export class DocumentCommentRejection extends Error {
   get confirmsAcceptanceCancellation(): boolean {
     // The accept endpoint exposes these only before preparation, or after the
     // exact original operation is cancelled and its room release is confirmed.
-    return this.status === 409 && [
-      'SUGGESTION_CONTENT_INVALID',
-      'SUGGESTION_BASELINE_INVALID',
-      'SUGGESTION_BASELINE_CONFLICT',
-      'DOCUMENT_SUGGESTION_BASE_CHANGED',
-      'DOCUMENT_SUGGESTION_NOT_APPLIED_PROGRESS_MISMATCH',
-    ].includes(this.errorCode);
+    return (
+      this.status === 409 &&
+      [
+        'SUGGESTION_CONTENT_INVALID',
+        'SUGGESTION_BASELINE_INVALID',
+        'SUGGESTION_BASELINE_CONFLICT',
+        'DOCUMENT_SUGGESTION_BASE_CHANGED',
+        'DOCUMENT_SUGGESTION_NOT_APPLIED_PROGRESS_MISMATCH',
+      ].includes(this.errorCode)
+    );
   }
 }
 

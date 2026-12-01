@@ -7,6 +7,11 @@ namespace PeanutAdmin\Modules\Identity\Contract;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Kernel\Module\CompiledModuleRegistry;
 use PeanutAdmin\Modules\Identity\Authorization\CorePermissionCatalog;
+use PeanutAdmin\Modules\Identity\Authorization\LegacyPlanMenuEntitlements;
+use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
+use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeAuthorization;
+use PeanutAdmin\Modules\Identity\Authorization\TenantBaseLicense;
+use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeGrantStore;
 use PeanutAdmin\Modules\Identity\Persistence\Model\MemberRole;
 use PeanutAdmin\Modules\Identity\Persistence\Model\Permission;
 use PeanutAdmin\Modules\Identity\Persistence\Model\RolePermission;
@@ -47,66 +52,97 @@ final readonly class TenantAuthorizationQuery
     /** @param null|list<string> $permissionKeys */
     private function readPermissionGrants(TenantContext $context, ?array $permissionKeys): array
     {
-        $compiled = $this->registry->moduleKeys();
-        $foundations = array_values(array_filter($compiled, $this->registry->isRequiredTenantFoundation(...)));
-        $now = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s.u');
-        $grants = [];
-        foreach ($permissionKeys === null ? [null] : array_chunk($permissionKeys, 500) as $keys) {
-            $rows = Permission::alias('permission')
-                ->join('tenant_member member', "member.status = 'active'")
-                ->join('tenant tenant', "tenant.id = member.tenant_id AND tenant.status = 'active'")
-                ->join('member_role membership', 'membership.tenant_id = tenant.id AND membership.tenant_member_id = member.id')
-                ->join('role role', "role.tenant_id = tenant.id AND role.id = membership.role_id AND role.status = 'active'")
-                ->leftJoin('role_permission binding', 'binding.tenant_id = tenant.id AND binding.role_id = role.id AND binding.permission_id = permission.id')
-                ->leftJoin('tenant_license license', 'license.tenant_id = tenant.id')
-                ->leftJoin('plan plan', 'plan.id = license.plan_id')
-                ->leftJoin('plan_permission ceiling', 'ceiling.plan_id = plan.id AND ceiling.permission_key = permission.key')
-                ->leftJoin('plan_module selection', 'selection.plan_id = plan.id AND selection.module_key = permission.module_key')
-                ->leftJoin('module_installation installation', "installation.module_key = permission.module_key AND installation.status = 'active'")
-                ->where('member.tenant_id', $context->tenantId)->where('member.id', $context->memberId)
-                ->where('member.account_id', $context->accountId)
-                ->where('permission.status', 'active')->whereNotLike('permission.key', 'platform.%')
-                ->when($keys !== null, static fn($query) => $query->whereIn('permission.key', $keys))
-                ->where(static function ($query): void {
-                    $query->pk('id')->whereNotNull('binding.permission_id')->whereOr(static function ($query): void {
-                        // The built-in owner adds only Core's fixed tenant permissions.
-                        $query->pk('id')->whereRaw('BINARY role.`key` = ?', ['core.tenant-owner'])->where('role.is_builtin', 1)
-                            ->whereRaw('BINARY permission.`key` IN (' . implode(',', array_fill(0, count(CorePermissionCatalog::TENANT), '?')) . ')', CorePermissionCatalog::TENANT);
-                    });
-                })
-                ->where(static function ($query) use ($compiled, $foundations, $now): void {
-                    // Explicit Core grants survive an absent/expired commercial license.
-                    $query->pk('id')->whereIn('permission.key', CorePermissionCatalog::TENANT)
-                        ->whereOr(static function ($query) use ($compiled, $foundations, $now): void {
-                            $query->pk('id')->whereNotNull('plan.id')->where('license.status', '<>', 'suspended')
-                                ->where('license.effective_at', '<=', $now)
-                                ->where(static fn($query) => $query->pk('id')->whereNull('license.expires_at')->whereOr('license.expires_at', '>', $now))
-                                ->whereNotNull('ceiling.permission_key')
-                                ->where(static function ($query) use ($compiled, $foundations): void {
-                                    $query->pk('id')->whereIn('permission.module_key', ['core', 'peanut.admin', 'instance.tenant'])
-                                        ->whereOr(static function ($query) use ($compiled, $foundations): void {
-                                            $query->pk('id')->whereIn('permission.module_key', $compiled)
-                                                ->whereNotNull('installation.module_key')
-                                                ->where(static fn($query) => $query->pk('id')->whereIn('permission.module_key', $foundations)
-                                                    ->whereNotNull('selection.module_key', 'OR'));
-                                        });
-                                });
-                        });
-                })
-                ->field('permission.key,permission.module_key,permission.status')->distinct(true)->order('permission.key')
-                ->select()->toArray();
-            foreach ($rows as $row) {
-                // SQL collation may find a variant; grants retain the canonical-key contract.
-                if ($keys === null || in_array($row['key'], $keys, true)) {
-                    $grants[(string) $row['key']] = [
-                        'key' => (string) $row['key'],
-                        'module_key' => $row['module_key'] === null ? null : (string) $row['module_key'],
-                        'status' => (string) $row['status'],
-                    ];
-                }
+        if ((new TenantRoleNodeGrantStore())->source($context->tenantId) === 'direct') {
+            return app(TenantRoleNodeAuthorization::class)->operationGrants($context, $permissionKeys);
+        }
+        return $this->legacyMemberGrants($context->tenantId, $context->memberId, $permissionKeys, $context->accountId);
+    }
+
+    /** Menu presentation retains the role gate on every ancestor, even a structural parent outside the plan. */
+    public function legacyMenuRoleKeys(TenantContext $actor): array
+    {
+        return array_keys($this->legacyRoleGrants($actor->tenantId, $actor->memberId, $actor->accountId));
+    }
+
+    /** Named operations require both the member's own grant and its effective plan ceiling. */
+    public function legacyMemberGrants(int $tenantId, int $memberId, ?array $keys = null, ?int $accountId = null): array
+    {
+        $raw = $this->legacyRoleGrants($tenantId, $memberId, $accountId);
+        if ($raw === [] || $keys === []) {
+            return [];
+        }
+        $entitlements = app(TenantEntitlementService::class);
+        $licenses = $entitlements->licenses($tenantId);
+        $modules = $entitlements->deployedModuleKeys();
+        $allowed = (new LegacyPlanMenuEntitlements($this->registry))->permissions($licenses, $modules, memberKeys: array_keys($raw));
+        if ($keys !== null) {
+            $allowed = array_intersect($allowed, $keys);
+        }
+        return array_intersect_key($raw, array_flip($allowed));
+    }
+
+    /** Native role grants before any commercial ceiling. Only use them as inputs to that ceiling. */
+    private function legacyRoleGrants(int $tenantId, int $memberId, ?int $accountId, ?array $keys = null): array
+    {
+        $rows = Permission::alias('permission')
+            ->join('tenant_member member', "member.status = 'active'")
+            ->join('tenant tenant', "tenant.id = member.tenant_id AND tenant.status = 'active'")
+            ->join('member_role membership', 'membership.tenant_id = tenant.id AND membership.tenant_member_id = member.id')
+            ->join('role role', "role.tenant_id = tenant.id AND role.id = membership.role_id AND role.status = 'active'")
+            ->leftJoin('role_permission binding', 'binding.tenant_id = tenant.id AND binding.role_id = role.id AND binding.permission_id = permission.id')
+            ->where('member.tenant_id', $tenantId)->where('member.id', $memberId)
+            ->when($accountId !== null, static fn($query) => $query->where('member.account_id', $accountId))
+            ->when($keys !== null, static fn($query) => $query->whereIn('permission.key', $keys))
+            ->where('permission.status', 'active')->whereNotLike('permission.key', 'platform.%')
+            ->where(static function ($query): void {
+                $query->pk('id')->whereNotNull('binding.permission_id')->whereOr(static function ($owner): void {
+                    $owner->pk('id')->whereRaw('BINARY role.`key` = ?', ['core.tenant-owner'])->where('role.is_builtin', 1)
+                        ->whereRaw('BINARY permission.`key` IN (' . implode(',', array_fill(0, count(CorePermissionCatalog::TENANT), '?')) . ')', CorePermissionCatalog::TENANT);
+                });
+            })->field('permission.key,permission.module_key,permission.status')->distinct(true)->order('permission.key')->select()->toArray();
+        return array_column($rows, null, 'key');
+    }
+
+    /** Legacy bundle bindings remain necessary; configured plans additionally require an owned bound node. */
+    public function legacyApiKeys(TenantContext $actor, array $endpoint, array $primary): array
+    {
+        if ($primary === []) {
+            return [];
+        }
+        if (TenantBaseLicense::coversApi($endpoint)) {
+            $raw = $this->legacyRoleGrants($actor->tenantId, $actor->memberId, $actor->accountId, $primary);
+            return array_values(array_intersect($primary, array_keys($raw), [TenantBaseLicense::WORKBENCH_CAPABILITY]));
+        }
+        $entitlements = app(TenantEntitlementService::class);
+        $licenses = $entitlements->licenses($actor->tenantId);
+        $modules = $entitlements->deployedModuleKeys();
+        $ceiling = new LegacyPlanMenuEntitlements($this->registry);
+        $gates = $ceiling->configuredApiNodePermissions($actor->tenantId, $licenses, $modules, $endpoint);
+        $raw = $this->legacyRoleGrants($actor->tenantId, $actor->memberId, $actor->accountId,
+            array_values(array_unique([...$primary, ...array_filter($gates)])));
+        $owned = array_values(array_intersect($primary, array_keys($raw)));
+        $owned = array_values(array_filter($owned, static function (string $key) use ($raw, $modules): bool {
+            $owner = $raw[$key]['module_key'];
+            return ($owner === 'core' && in_array($key, CorePermissionCatalog::TENANT, true))
+                || in_array($owner, ['peanut.admin', 'instance.tenant', ...$modules], true);
+        }));
+        if ($owned === []) {
+            return [];
+        }
+        foreach ($gates as $gate) {
+            if ($gate === null || isset($raw[$gate])) {
+                return $owned;
             }
         }
-        return $grants;
+        return $ceiling->oldApiKeys($licenses, $modules, $endpoint, $owned);
+    }
+
+    public function legacyMenuKeys(int $tenantId): array
+    {
+        $entitlements = app(TenantEntitlementService::class);
+        $licenses = $entitlements->licenses($tenantId);
+        $modules = $entitlements->deployedModuleKeys();
+        return (new LegacyPlanMenuEntitlements($this->registry))->menuKeys($licenses, $modules);
     }
 
     /** @param list<string> $moduleKeys @return list<string> */
@@ -160,6 +196,10 @@ final readonly class TenantAuthorizationQuery
     /** @return list<string> */
     public function applicationPermissionKeys(TenantContext $context): array
     {
+        if ((new TenantRoleNodeGrantStore())->source($context->tenantId) === 'direct') {
+            return array_keys(array_filter(app(TenantRoleNodeAuthorization::class)->operationGrants($context, null),
+                static fn(array $grant): bool => in_array($grant['module_key'], ['peanut.admin', 'instance.tenant'], true)));
+        }
         if ($this->members->current($context) === null) {
             return [];
         }

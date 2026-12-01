@@ -10,7 +10,6 @@ use PeanutAdmin\Modules\Identity\Audit\GovernanceAuditMetadata;
 use PeanutAdmin\Modules\Identity\Audit\Model\TenantAuditEventRecord;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
 use PeanutAdmin\Kernel\Authorization\Application\PageRequest;
-use PeanutAdmin\Modules\Identity\Module\Model\ModuleInstallation;
 use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
 use PeanutAdmin\Modules\Identity\Persistence\Model\Permission;
 use PeanutAdmin\Modules\Identity\Persistence\Model\Tenant;
@@ -48,32 +47,6 @@ final readonly class TenantWorkspaceQueryService
             ->toArray();
 
         return array_values(array_map($this->normalize(...), $rows));
-    }
-
-    /** @return list<array<string, mixed>> */
-    public function modules(int $tenantId): array
-    {
-        $available = array_fill_keys($this->entitlements->moduleKeys($tenantId), true);
-        $license = $this->entitlements->license($tenantId);
-        $rows = ModuleInstallation::alias('installation')
-            ->field([
-                'installation.module_key', 'installation.module_key' => 'name',
-                'installation.installed_version' => 'version', 'installation.status' => 'deployment_status',
-            ])
-            ->order('installation.module_key')
-            ->select()
-            ->toArray();
-        foreach ($rows as &$row) {
-            $row = $this->normalize($row);
-            $row['status'] = isset($available[$row['module_key']]) ? 'enabled' : 'disabled';
-            $row['source'] = 'license';
-            $row['revision'] = (string) ($license['revision'] ?? 0);
-            $row['effective_at'] = $license['effective_at'] ?? null;
-            $row['expires_at'] = $license['expires_at'] ?? null;
-        }
-        unset($row);
-
-        return array_values($rows);
     }
 
     /** @return array{items: list<array<string, mixed>>, total: int} */

@@ -9,6 +9,8 @@ use DateTimeZone;
 use InvalidArgumentException;
 use JsonException;
 use PeanutAdmin\Modules\Identity\Audit\AuditService;
+use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeGrantStore;
+use PeanutAdmin\Modules\Identity\Authorization\TenantSystemRoles;
 use PeanutAdmin\Modules\Identity\Audit\Model\PlatformAuditEventRecord;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
 use PeanutAdmin\Kernel\Context\PlatformContext;
@@ -113,6 +115,9 @@ final readonly class TenantOwnerAdminService
                 'role_id' => (int) $ownerRoleId,
                 'assigned_at' => $now,
             ]);
+            if ((new TenantRoleNodeGrantStore())->source($tenantId) === 'direct') {
+                TenantSystemRoles::assign($tenantId, $memberId, TenantSystemRoles::id($tenantId, TenantSystemRoles::SUPER_ADMIN), $now);
+            }
             TenantMember::where('tenant_id', $tenantId)->where('id', $memberId)->update([
                 'authorization_revision' => new Raw('authorization_revision + 1'),
                 'updated_at' => $now,
@@ -248,11 +253,12 @@ final readonly class TenantOwnerAdminService
             throw AdminAccessException::notFound();
         }
 
-        $roleId = MemberRole::alias('membership')
-            ->join('role role', "role.tenant_id=membership.tenant_id AND role.id=membership.role_id AND role.`key`='core.tenant-owner' AND role.is_builtin=1")
+        $roles = MemberRole::alias('membership')
+            ->join('role role', "role.tenant_id=membership.tenant_id AND role.id=membership.role_id AND role.status='active'")
             ->where('membership.tenant_id', $tenantId)->where('membership.tenant_member_id', $memberId)
-            ->value('membership.role_id');
-        if ($roleId === null) {
+            ->field('membership.role_id,role.key,role.is_builtin')->order('role.key')->select()->toArray();
+        $ownerRole = array_column($roles, null, 'key')[TenantSystemRoles::OWNER] ?? null;
+        if ($ownerRole === null || !(bool) $ownerRole['is_builtin']) {
             throw AdminAccessException::conflict('TENANT_OWNER_ROLE_MISSING', 'The candidate does not hold the owner role.');
         }
 
@@ -261,12 +267,12 @@ final readonly class TenantOwnerAdminService
             'member' => [
                 'id' => (string) $row['id'],
                 'account_id' => (string) $row['account_id'],
-                'role_id' => (string) $roleId,
+                'role_id' => (string) $ownerRole['role_id'],
                 'display_name' => $row['display_name'],
                 'status' => $row['status'],
                 'security_revision' => (string) $row['security_revision'],
                 'revision' => (string) $row['authorization_revision'],
-                'role_keys' => ['core.tenant-owner'],
+                'role_keys' => array_column($roles, 'key'),
             ],
         ];
     }

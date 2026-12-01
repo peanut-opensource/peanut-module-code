@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { ArrowDown } from '@element-plus/icons-vue';
   import {
     computed,
     markRaw,
@@ -8,6 +9,7 @@
     watch,
   } from 'vue';
   import type { Component } from 'vue';
+  import { PageContent, PageHeader, PageToolbar } from '@peanut-admin/ui-vue';
   import { useRouter } from 'vue-router';
   import { getSessionSnapshot } from '@/utils/auth';
   import { resolveWorkflowAttachment } from '../api';
@@ -195,9 +197,7 @@
       let capabilities: Record<string, unknown> = {};
       if (operation === 'preview') {
         const parser =
-          contentTools[
-            '/src/modules/peanut-content-tools/src/capabilities.ts'
-          ];
+          contentTools['/src/modules/peanut-content-tools/src/capabilities.ts'];
         if (!parser) throw new Error('当前应用未安装内容工具');
         const capabilityModule = (await parser()) as {
           default: (value: unknown) => Record<string, unknown>;
@@ -236,13 +236,9 @@
         return;
       }
       const viewerLoader =
-        contentTools[
-          '/src/modules/peanut-content-tools/src/ContentViewer.vue'
-        ];
+        contentTools['/src/modules/peanut-content-tools/src/ContentViewer.vue'];
       const registryLoader =
-        contentTools[
-          '/src/modules/peanut-content-tools/src/contributions.ts'
-        ];
+        contentTools['/src/modules/peanut-content-tools/src/contributions.ts'];
       if (!viewerLoader || !registryLoader)
         throw new Error('当前应用未安装内容查看器');
       const [viewerModule, registryModule] = (await Promise.all([
@@ -461,11 +457,15 @@
       // The authoritative POST succeeded. The subsequent inbox refresh may
       // clear the detail-read error; never conceal that secondary failure or
       // invite the user to repeat the completed mutation.
-      if (detailRefreshError && !error.value &&
-          lifecycle.valid() &&
-          instance.value?.instance_key === result.instance_key) {
+      if (
+        detailRefreshError &&
+        !error.value &&
+        lifecycle.valid() &&
+        instance.value?.instance_key === result.instance_key
+      ) {
         error.value = detailRefreshError;
-        notice.value = '本次操作已记录，服务器已确认；但刷新流程详情失败。请手动核对最新状态，不要重复提交。';
+        notice.value =
+          '本次操作已记录，服务器已确认；但刷新流程详情失败。请手动核对最新状态，不要重复提交。';
       }
     } catch (cause) {
       if (!stillSelected()) return;
@@ -525,270 +525,292 @@
 </script>
 
 <template>
-  <section
-    v-if="pageActive"
-    class="workflow-runtime"
-    aria-label="工作流运行中心"
-  >
-    <h1>流程运行中心</h1>
-    <el-alert
-      v-if="error"
-      :title="error"
-      type="error"
-      :closable="false"
-      role="alert"
-    />
-    <el-alert v-if="notice" :title="notice" type="info" :closable="false" />
-    <template v-if="!props.instanceKey">
-      <div class="toolbar">
-        <el-select
-          v-model="filter"
-          aria-label="任务列表范围"
-          @change="
-            page = 1;
-            load();
-          "
-          ><el-option
-            v-for="item in filterOptions"
-            :key="item.value"
-            :label="item.label"
-            :value="item.value"
-        /></el-select>
-        <el-button :loading="loading" @click="load">刷新当前列表</el-button>
-      </div>
-      <el-table
-        v-loading="loading"
-        :data="tasks"
-        empty-text="当前范围没有工作项"
-      >
-        <el-table-column prop="label" label="任务" min-width="160" />
-        <el-table-column prop="status" label="状态" width="110" />
-        <el-table-column label="当前办理人" min-width="130"
-          ><template #default="{ row }">{{
-            row.assignee_member_id || '尚未领取'
-          }}</template></el-table-column
-        >
-        <el-table-column label="任务归属人" min-width="130"
-          ><template #default="{ row }">{{
-            row.owner_member_id || '未分配'
-          }}</template></el-table-column
-        >
-        <el-table-column label="操作" width="120"
-          ><template #default="{ row }"
-            ><el-button link @click="showInstance(row.instance_key)"
-              >查看流程</el-button
-            ></template
-          ></el-table-column
-        >
-      </el-table>
-      <el-pagination
-        v-model:current-page="page"
-        :page-size="20"
-        :total="count"
-        layout="prev, pager, next, total"
-        @current-change="load"
-      />
-    </template>
-    <section v-if="instance" aria-label="流程详情" class="detail">
-      <h2>流程 {{ instance.instance_key }}</h2>
-      <p
-        >当前状态：{{ instance.status }}；流程结果：{{
-          instance.result_code || '尚未确定'
-        }}</p
-      >
+  <PageContent v-if="pageActive" class="pa-list-page workflow-runtime">
+    <PageHeader>
+      <h1>流程运行中心</h1>
+      <p class="pa-page-header__description">
+        查看流程任务和运行状态，并处理分配给当前账号的待办。
+      </p>
+    </PageHeader>
+    <el-card class="general-card" shadow="never">
       <el-alert
-        v-if="instance.blocker"
-        :title="instance.blocker.message"
-        type="warning"
-        :closable="false"
-      />
-      <p>送审版本：{{ instance.subject_revision_key }}</p>
-
-      <slot name="business-collaboration" :instance="instance" />
-
-      <el-timeline
-        ><el-timeline-item
-          v-for="node in instance.active_nodes"
-          :key="node.node_execution_key"
-          >{{ node.label }} — {{ node.status }}</el-timeline-item
-        ></el-timeline
-      >
-      <div
-        v-for="task in instance.own_work_items"
-        :key="task.work_item_key"
-        class="work-item"
-      >
-        <h3>{{ task.label }}</h3>
-        <p
-          >归属人：{{ task.owner_member_id || '未分配' }}；当前办理人：{{
-            task.assignee_member_id || '待领取'
-          }}；本人关系：{{ task.relations.join('、') || '无' }}</p
-        >
-        <p v-if="task.decision">已记录意见：{{ task.decision }}</p>
-        <el-button
-          v-for="entry in visibleTaskActions(task)"
-          :key="entry"
-          :disabled="
-            submitting ||
-            (!formProvider && ['complete', 'resubmit'].includes(entry))
-          "
-          @click="openAction(entry, task)"
-          >{{ TASK_ACTION_LABELS[entry] }}</el-button
-        >
-      </div>
-      <p>办理表单由所属业务页面提供。保存业务草稿与完成工作项是不同操作。</p>
-      <el-alert
-        v-if="
-          !formProvider &&
-          instance.own_work_items.some((task) =>
-            task.available_actions.some((action) =>
-              ['complete', 'resubmit'].includes(action)
-            )
-          )
-        "
-        title="当前入口未登记业务表单，完成办理和重新送审已禁用。请使用所属业务模块的办理入口保存/确认材料。"
-        type="warning"
-        :closable="false"
-      />
-      <el-button
-        v-for="entry in instanceActions"
-        :key="entry"
-        :disabled="submitting"
-        @click="openAction(entry)"
-        >{{ INSTANCE_ACTION_LABELS[entry] }}</el-button
-      >
-      <h3>处理历史</h3
-      ><el-timeline
-        ><el-timeline-item
-          v-for="event in events"
-          :key="event.sequence_no"
-          :timestamp="event.occurred_at"
-          ><span>{{ event.event_key }} {{ event.actor_member_id || '' }}</span
-          ><p class="safe-text">{{ event.comment }}</p>
-          <ul v-if="event.attachments.length">
-            <li
-              v-for="attachment in event.attachments"
-              :key="attachment.file_key"
-            >
-              <span class="safe-text">{{ attachment.name }}</span>
-              <span>（历史附件，{{ attachment.size_bytes }} 字节）</span>
-              <el-button
-                :disabled="attachmentBusy"
-                @click="
-                  accessAttachment(attachment, event.sequence_no, 'preview')
-                "
-                >查看</el-button
-              >
-              <el-button
-                :disabled="attachmentBusy"
-                @click="
-                  accessAttachment(
-                    attachment,
-                    event.sequence_no,
-                    'download_original'
-                  )
-                "
-                >下载历史原件</el-button
-              >
-              <el-button
-                :disabled="attachmentBusy"
-                @click="
-                  accessAttachment(attachment, event.sequence_no, 'manage')
-                "
-                >管理当前文件</el-button
-              >
-            </li>
-          </ul></el-timeline-item
-        ></el-timeline
-      >
-    </section>
-    <el-dialog
-      :model-value="attachmentSurface !== null"
-      title="历史附件"
-      width="min(92vw, 900px)"
-      destroy-on-close
-      @close="closeAttachment"
-    >
-      <component
-        v-if="attachmentSurface"
-        :is="attachmentSurface.viewer"
-        :content="attachmentSurface.content"
-        :capabilities="attachmentSurface.capabilities"
-        :callbacks="attachmentSurface.callbacks"
-        :registry="attachmentSurface.registry"
-        :context-key="attachmentSurface.contextKey"
-        :allowed-operations="attachmentSurface.operations"
-        @error="
-          closeAttachment();
-          error = '受控文件访问失败，请重新核对当前权限。';
-        "
-      />
-    </el-dialog>
-    <el-dialog
-      v-model="dialog"
-      :title="TASK_ACTION_LABELS[action] || INSTANCE_ACTION_LABELS[action]"
-      width="min(92vw, 560px)"
-      :close-on-click-modal="false"
-    >
-      <div
         v-if="error"
-        ref="actionError"
+        :title="error"
+        type="error"
+        :closable="false"
         role="alert"
-        tabindex="-1"
-        class="action-error"
-      >
-        <el-alert :title="error" type="error" :closable="false" />
-      </div>
-      <p v-if="instance"
-        >正在处理送审版本
-        {{ instance.subject_revision_key }}，不修改已送审材料。</p
-      >
-      <p v-if="action === 'terminate'"
-        >终止不会撤销已经成立的业务效果；正在执行或结果未知的动作须先核对。</p
-      >
-      <p v-if="action === 'resubmit' || action === 'complete'"
-        >提交时由所属业务模块打开保存/确认表单，并返回材料版本、业务输入与附件。未登记接口时不能提交。</p
-      >
-      <template v-if="action === 'reassign' && instance">
-        <el-select v-model="reassignTaskKey" aria-label="重分配工作项"
-          ><el-option
-            v-for="item in instance.reassign_work_items"
-            :key="item.work_item_key"
-            :label="`${item.label} (${item.work_item_key})`"
-            :value="item.work_item_key"
-        /></el-select>
-        <el-input
-          v-model="newAssignee"
-          inputmode="numeric"
-          aria-label="新办理人成员 ID"
-          placeholder="新办理人成员 ID（服务端核对原责任来源、权限与职责分离）"
+      />
+      <el-alert v-if="notice" :title="notice" type="info" :closable="false" />
+      <template v-if="!props.instanceKey">
+        <PageToolbar class="pa-page-query" label="任务列表范围">
+          <el-select
+            v-model="filter"
+            aria-label="任务列表范围"
+            @change="
+              page = 1;
+              load();
+            "
+            ><el-option
+              v-for="item in filterOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+          /></el-select>
+        </PageToolbar>
+        <div class="pa-page-results-toolbar pa-page-results-toolbar--standalone">
+          <div class="pa-page-results-actions pa-page-results-actions--right">
+            <el-dropdown trigger="click">
+              <el-button>
+                表格操作
+                <el-icon class="el-icon--right"><ArrowDown /></el-icon>
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item :disabled="loading" @click="load">
+                    刷新当前列表
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </div>
+        </div>
+        <el-table
+          v-loading="loading"
+          class="pa-page-table"
+          :data="tasks"
+          empty-text="当前范围没有工作项"
+        >
+          <el-table-column prop="label" label="任务" min-width="160" />
+          <el-table-column prop="status" label="状态" width="110" />
+          <el-table-column label="当前办理人" min-width="130"
+            ><template #default="{ row }">{{
+              row.assignee_member_id || '尚未领取'
+            }}</template></el-table-column
+          >
+          <el-table-column label="任务归属人" min-width="130"
+            ><template #default="{ row }">{{
+              row.owner_member_id || '未分配'
+            }}</template></el-table-column
+          >
+          <el-table-column label="操作" width="120"
+            ><template #default="{ row }"
+              ><el-button link @click="showInstance(row.instance_key)"
+                >查看流程</el-button
+              ></template
+            ></el-table-column
+          >
+          <template #empty><el-empty :image-size="64" description="当前范围没有工作项" /></template>
+        </el-table>
+        <el-pagination
+          v-model:current-page="page"
+          class="pa-page-pagination"
+          :page-size="20"
+          :total="count"
+          layout="prev, pager, next, total"
+          @current-change="load"
         />
       </template>
-      <el-input
-        v-model="comment"
-        type="textarea"
-        :maxlength="2000"
-        :rows="4"
-        :aria-label="
-          requiresReason(action)
-            ? '操作原因（必填）'
-            : '处理意见（要求由当前节点校验）'
-        "
-        :placeholder="
-          requiresReason(action)
-            ? '请填写原因（必填）'
-            : '处理意见（要求由当前节点校验）'
-        "
-      />
-      <template #footer
-        ><el-button :disabled="submitting" @click="dialog = false"
-          >取消</el-button
-        ><el-button type="primary" :loading="submitting" @click="submit"
-          >确认提交</el-button
-        ></template
+      <section v-if="instance" aria-label="流程详情" class="detail">
+        <h2>流程 {{ instance.instance_key }}</h2>
+        <p
+          >当前状态：{{ instance.status }}；流程结果：{{
+            instance.result_code || '尚未确定'
+          }}</p
+        >
+        <el-alert
+          v-if="instance.blocker"
+          :title="instance.blocker.message"
+          type="warning"
+          :closable="false"
+        />
+        <p>送审版本：{{ instance.subject_revision_key }}</p>
+
+        <slot name="business-collaboration" :instance="instance" />
+
+        <el-timeline
+          ><el-timeline-item
+            v-for="node in instance.active_nodes"
+            :key="node.node_execution_key"
+            >{{ node.label }} — {{ node.status }}</el-timeline-item
+          ></el-timeline
+        >
+        <div
+          v-for="task in instance.own_work_items"
+          :key="task.work_item_key"
+          class="work-item"
+        >
+          <h3>{{ task.label }}</h3>
+          <p
+            >归属人：{{ task.owner_member_id || '未分配' }}；当前办理人：{{
+              task.assignee_member_id || '待领取'
+            }}；本人关系：{{ task.relations.join('、') || '无' }}</p
+          >
+          <p v-if="task.decision">已记录意见：{{ task.decision }}</p>
+          <el-button
+            v-for="entry in visibleTaskActions(task)"
+            :key="entry"
+            :disabled="
+              submitting ||
+              (!formProvider && ['complete', 'resubmit'].includes(entry))
+            "
+            @click="openAction(entry, task)"
+            >{{ TASK_ACTION_LABELS[entry] }}</el-button
+          >
+        </div>
+        <p>办理表单由所属业务页面提供。保存业务草稿与完成工作项是不同操作。</p>
+        <el-alert
+          v-if="
+            !formProvider &&
+            instance.own_work_items.some((task) =>
+              task.available_actions.some((action) =>
+                ['complete', 'resubmit'].includes(action)
+              )
+            )
+          "
+          title="当前入口未登记业务表单，完成办理和重新送审已禁用。请使用所属业务模块的办理入口保存/确认材料。"
+          type="warning"
+          :closable="false"
+        />
+        <el-button
+          v-for="entry in instanceActions"
+          :key="entry"
+          :disabled="submitting"
+          @click="openAction(entry)"
+          >{{ INSTANCE_ACTION_LABELS[entry] }}</el-button
+        >
+        <h3>处理历史</h3
+        ><el-timeline
+          ><el-timeline-item
+            v-for="event in events"
+            :key="event.sequence_no"
+            :timestamp="event.occurred_at"
+            ><span>{{ event.event_key }} {{ event.actor_member_id || '' }}</span
+            ><p class="safe-text">{{ event.comment }}</p>
+            <ul v-if="event.attachments.length">
+              <li
+                v-for="attachment in event.attachments"
+                :key="attachment.file_key"
+              >
+                <span class="safe-text">{{ attachment.name }}</span>
+                <span>（历史附件，{{ attachment.size_bytes }} 字节）</span>
+                <el-button
+                  :disabled="attachmentBusy"
+                  @click="
+                    accessAttachment(attachment, event.sequence_no, 'preview')
+                  "
+                  >查看</el-button
+                >
+                <el-button
+                  :disabled="attachmentBusy"
+                  @click="
+                    accessAttachment(
+                      attachment,
+                      event.sequence_no,
+                      'download_original'
+                    )
+                  "
+                  >下载历史原件</el-button
+                >
+                <el-button
+                  :disabled="attachmentBusy"
+                  @click="
+                    accessAttachment(attachment, event.sequence_no, 'manage')
+                  "
+                  >管理当前文件</el-button
+                >
+              </li>
+            </ul></el-timeline-item
+          ></el-timeline
+        >
+      </section>
+      <el-dialog
+        :model-value="attachmentSurface !== null"
+        title="历史附件"
+        width="min(92vw, 900px)"
+        destroy-on-close
+        @close="closeAttachment"
       >
-    </el-dialog>
-  </section>
+        <component
+          :is="attachmentSurface.viewer"
+          v-if="attachmentSurface"
+          :content="attachmentSurface.content"
+          :capabilities="attachmentSurface.capabilities"
+          :callbacks="attachmentSurface.callbacks"
+          :registry="attachmentSurface.registry"
+          :context-key="attachmentSurface.contextKey"
+          :allowed-operations="attachmentSurface.operations"
+          @error="
+            closeAttachment();
+            error = '受控文件访问失败，请重新核对当前权限。';
+          "
+        />
+      </el-dialog>
+      <el-dialog
+        v-model="dialog"
+        :title="TASK_ACTION_LABELS[action] || INSTANCE_ACTION_LABELS[action]"
+        width="min(92vw, 560px)"
+        :close-on-click-modal="false"
+      >
+        <div
+          v-if="error"
+          ref="actionError"
+          role="alert"
+          tabindex="-1"
+          class="action-error"
+        >
+          <el-alert :title="error" type="error" :closable="false" />
+        </div>
+        <p v-if="instance"
+          >正在处理送审版本
+          {{ instance.subject_revision_key }}，不修改已送审材料。</p
+        >
+        <p v-if="action === 'terminate'"
+          >终止不会撤销已经成立的业务效果；正在执行或结果未知的动作须先核对。</p
+        >
+        <p v-if="action === 'resubmit' || action === 'complete'"
+          >提交时由所属业务模块打开保存/确认表单，并返回材料版本、业务输入与附件。未登记接口时不能提交。</p
+        >
+        <template v-if="action === 'reassign' && instance">
+          <el-select v-model="reassignTaskKey" aria-label="重分配工作项"
+            ><el-option
+              v-for="item in instance.reassign_work_items"
+              :key="item.work_item_key"
+              :label="`${item.label} (${item.work_item_key})`"
+              :value="item.work_item_key"
+          /></el-select>
+          <el-input
+            v-model="newAssignee"
+            inputmode="numeric"
+            aria-label="新办理人成员 ID"
+            placeholder="新办理人成员 ID（服务端核对原责任来源、权限与职责分离）"
+          />
+        </template>
+        <el-input
+          v-model="comment"
+          type="textarea"
+          :maxlength="2000"
+          :rows="4"
+          :aria-label="
+            requiresReason(action)
+              ? '操作原因（必填）'
+              : '处理意见（要求由当前节点校验）'
+          "
+          :placeholder="
+            requiresReason(action)
+              ? '请填写原因（必填）'
+              : '处理意见（要求由当前节点校验）'
+          "
+        />
+        <template #footer
+          ><el-button :disabled="submitting" @click="dialog = false"
+            >取消</el-button
+          ><el-button type="primary" :loading="submitting" @click="submit"
+            >确认提交</el-button
+          ></template
+        >
+      </el-dialog>
+    </el-card>
+  </PageContent>
   <el-alert
     v-else
     title="身份已变化，请重新进入工作流运行中心。"
@@ -800,19 +822,12 @@
 
 <style scoped>
   .workflow-runtime {
-    padding: 20px;
     min-width: 0;
     overflow-wrap: anywhere;
   }
   .action-error {
     margin-bottom: 12px;
     overflow-wrap: anywhere;
-  }
-  .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin: 16px 0;
   }
   .detail,
   .work-item {
@@ -826,9 +841,6 @@
     overflow-wrap: anywhere;
   }
   @media (max-width: 600px) {
-    .workflow-runtime {
-      padding: 10px;
-    }
     .work-item .el-button {
       margin: 4px;
     }

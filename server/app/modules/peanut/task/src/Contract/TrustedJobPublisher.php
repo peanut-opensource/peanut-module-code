@@ -101,7 +101,7 @@ final readonly class TrustedJobPublisher
             ? $provider->ownerModuleKey()
             : $this->operations->find($context->resourceKey, $context->operation)?->moduleKey;
         if ($moduleKey === null || ($moduleKey !== 'core'
-            && !in_array($moduleKey, $this->entitlements->moduleKeys($context->tenantContext->tenantId), true))) {
+            && !$this->entitlements->moduleDeployed($moduleKey))) {
             throw TaskJobException::denied();
         }
         $submission = $provider->build($context, $input);

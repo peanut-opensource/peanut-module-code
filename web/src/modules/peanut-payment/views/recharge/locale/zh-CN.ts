@@ -1,4 +1,6 @@
 export default {
+  'recharge.tableActions': '表格操作',
+  'recharge.page.description': '查询充值订单、支付状态与入账情况。',
   'menu.finance.recharge': '充值记录',
   'recharge.alert': '温馨提示：用户充值记录',
 

@@ -13,7 +13,7 @@
       :closable="false"
       show-icon
     />
-    <template v-if="plan && !batchKey">
+    <template v-if="plan && !batchKey && can('create')">
       <el-alert
         :title="plan.confirmation.manifest.warning"
         type="warning"
@@ -26,11 +26,15 @@
         个资源，已登记引用
         {{ plan.confirmation.manifest.registered_reference_count }} 项。</p
       >
-      <el-table :data="Object.values(plan.confirmation.manifest.files)">
+      <el-table
+        class="pa-page-table"
+        :data="Object.values(plan.confirmation.manifest.files)"
+      >
         <el-table-column label="资源" prop="source.original_name" />
         <el-table-column label="当前空间" prop="source.space_key" />
         <el-table-column label="目标空间" prop="target.space_key" />
         <el-table-column label="版本" prop="source.revision" width="70" />
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
       <el-checkbox v-model="accepted"
         >我确认公开页面和已有引用可能受影响，继续设为私有</el-checkbox
@@ -53,7 +57,7 @@
       <p v-if="batch"
         >状态：{{ label(batch.status) }}。已下载副本和第三方缓存无法收回。</p
       >
-      <el-table v-if="batch" :data="batch.items">
+      <el-table v-if="batch" class="pa-page-table" :data="batch.items">
         <el-table-column label="资源标识" prop="file_key" min-width="210" />
         <el-table-column label="状态" width="150"
           ><template #default="{ row }">{{
@@ -66,20 +70,21 @@
           }}</template></el-table-column
         >
         <el-table-column label="待处理原因" prop="error_code" />
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
       <el-space>
-        <el-button :disabled="busy" @click="refreshBatch">查询原批次</el-button>
+        <el-button v-if="can('detail')" :disabled="busy" @click="refreshBatch">查询原批次</el-button>
         <el-button
-          v-if="batch && batch.status !== 'completed'"
+          v-if="can('resume') && batch && batch.status !== 'completed'"
           :disabled="busy"
           @click="resume"
           >核对原状态并继续</el-button
         >
       </el-space>
     </template>
-    <el-divider />
-    <p>最近的可见性任务</p>
-    <el-table :data="recent">
+    <el-divider v-if="can('list')" />
+    <p v-if="can('list')">最近的可见性任务</p>
+    <el-table v-if="can('list')" class="pa-page-table" :data="recent">
       <el-table-column label="批次" prop="batch_key" />
       <el-table-column label="状态" width="140"
         ><template #default="{ row }">{{
@@ -88,17 +93,20 @@
       >
       <el-table-column width="80"
         ><template #default="{ row }"
-          ><el-button link :disabled="busy" @click="openBatch(row.batch_key)"
+          ><el-button v-if="can('detail')" link :disabled="busy" @click="openBatch(row.batch_key)"
             >查看</el-button
           ></template
         ></el-table-column
       >
+      <template #empty><el-empty :image-size="64" /></template>
     </el-table>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
   import { ref, watch } from 'vue';
+  import { useRoute } from 'vue-router';
+  import { hasMenuAction } from '@/hooks/permission';
   import {
     previewFileVisibility,
     submitFileVisibility,
@@ -119,6 +127,13 @@
     (event: 'update:modelValue', value: boolean): void;
     (event: 'changed'): void;
   }>();
+  const route = useRoute();
+  const can = (action: 'list' | 'detail' | 'preview' | 'create' | 'resume') =>
+    hasMenuAction(
+      `peanut.file.library.visibility-${action}`,
+      route.path,
+      'peanut.file.visibility.change'
+    );
   const plan = ref<{
     confirmation: FileVisibilityConfirmation;
     signature: string;
@@ -182,7 +197,7 @@
     emit('changed');
   };
   const refreshBatch = async () => {
-    if (!batchKey.value || busy.value) return;
+    if (!can('detail') || !batchKey.value || busy.value) return;
     const key = batchKey.value;
     const context = props.contextKey;
     busy.value = true;
@@ -200,13 +215,15 @@
     }
   };
   const openBatch = async (key: string) => {
+    if (!can('detail')) return;
     batchKey.value = key;
     batch.value = undefined;
     plan.value = undefined;
     await refreshBatch();
   };
   const submit = async () => {
-    if (!plan.value || !accepted.value || busy.value || batchKey.value) return;
+    if (!can('create') || !plan.value || !accepted.value || busy.value || batchKey.value)
+      return;
     if (plan.value.confirmation.expires_at * 1000 <= Date.now()) {
       note.value = '预检查已过期，请重新选择资源并预检查。';
       return;
@@ -232,7 +249,7 @@
           '提交结果尚未确认。批次标识已保留，请查询原批次，不会自动重发。';
         // A response after admission may still fail. Only a definitive rejection
         // followed by an authenticated not-found permits abandoning the candidate.
-        if (error instanceof FileVisibilityRejection) {
+        if (can('detail') && error instanceof FileVisibilityRejection) {
           try {
             const { data } = await getFileVisibilityBatch(
               current.confirmation.batch_key
@@ -268,6 +285,7 @@
   };
   const resume = async () => {
     if (
+      !can('resume') ||
       !batchKey.value ||
       busy.value ||
       !batch.value ||
@@ -319,11 +337,14 @@
       accepted.value = false;
       batchKey.value = pending();
       batch.value = undefined;
+      recent.value = [];
       try {
-        const { data } = await recentFileVisibilityBatches();
-        if (context !== props.contextKey) return;
-        recent.value = data.items;
-        if (!batchKey.value && props.fileKeys.length) {
+        if (can('list')) {
+          const { data } = await recentFileVisibilityBatches();
+          if (context !== props.contextKey) return;
+          recent.value = data.items;
+        }
+        if (can('preview') && !batchKey.value && props.fileKeys.length) {
           const result = await previewFileVisibility([...props.fileKeys]);
           if (context === props.contextKey) plan.value = result.data;
         }

@@ -1,6 +1,11 @@
 import { createModuleClient } from '../../generated/openapi';
 
-export type SettingSourceScope = 'deployment' | 'tenant' | 'config' | 'default' | null;
+export type SettingSourceScope =
+  | 'deployment'
+  | 'tenant'
+  | 'config'
+  | 'default'
+  | null;
 export type SettingEditorKind =
   | 'boolean'
   | 'enum'

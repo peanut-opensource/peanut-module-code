@@ -110,14 +110,14 @@ $commentOperation = static function (string $name, string $response, ?array $inp
 $commentParameters = [['name' => 'document_id','in' => 'query','required' => true,'schema' => $id],
     ['name' => 'revision_id','in' => 'query','required' => true,'schema' => $id]];
 $commentPaths = [
-    '/adminapi/peanut.document.comments' => ['get' => $commentOperation(
+    '/adminapi/v1/document/document-revision-comment/threads' => ['get' => $commentOperation(
         'documentRevisionCommentThreads',
         'DocumentCommentThreadsResponse',
         null,
         [...$commentParameters, ['name' => 'limit','in' => 'query','schema' => $id + ['maximum' => 100,'default' => 20]],
             ['name' => 'before_thread_id','in' => 'query','schema' => $id]],
     )],
-    '/adminapi/peanut.document.comment.thread' => ['get' => $commentOperation(
+    '/adminapi/v1/document/document-revision-comment/thread' => ['get' => $commentOperation(
         'documentRevisionCommentThread',
         'DocumentCommentThreadResponse',
         null,
@@ -126,10 +126,10 @@ $commentPaths = [
             ['name' => 'after_message_id','in' => 'query','schema' => $id]],
     )],
 ];
-foreach (['create','reply','resolve','reopen'] as $action) {
+foreach (['create' => 'create-thread', 'reply' => 'reply', 'resolve' => 'resolve', 'reopen' => 'reopen'] as $action => $route) {
     $input = $commentInputs + ($action === 'create' ? $commentAnchor : $commentExisting)
         + (in_array($action, ['create','reply'], true) ? $commentBody : []);
-    $commentPaths['/adminapi/peanut.document.comment.' . $action] = ['post' => $commentOperation(
+    $commentPaths['/adminapi/v1/document/document-revision-comment/' . $route] = ['post' => $commentOperation(
         'documentRevisionComment' . ucfirst($action),
         'DocumentCommentReceiptResponse',
         $object($input, array_keys($input)),
@@ -138,13 +138,13 @@ foreach (['create','reply','resolve','reopen'] as $action) {
 foreach (['create','accept','reject'] as $action) {
     $input = $commentInputs + ($action === 'create' ? $suggestionAnchor + $commentBody + ['candidate_content' => $ref('DocumentStructuredContent')] : $commentExisting)
         + ($action === 'accept' ? ['expected_state_seq' => $seq] : []);
-    $commentPaths['/adminapi/peanut.document.suggestion.' . $action] = ['post' => $commentOperation(
+    $commentPaths['/adminapi/v1/document/document-revision-suggestion/' . $action . '-suggestion'] = ['post' => $commentOperation(
         'documentRevisionSuggestion' . ucfirst($action), 'DocumentSuggestionReceiptResponse', $object($input, array_keys($input)))];
 }
 $changeFields = ['change_id' => $id, 'document_id' => $id, 'state_seq' => $seq, 'kind' => ['type' => 'string','enum' => ['solo.save','version.restore','suggestion.accept','collaboration.update']],
     'actor_member_id' => $id + ['nullable' => true], 'source_label' => $text, 'from_projection_sha256' => $digest, 'to_projection_sha256' => $digest,
     'before_text' => $text, 'after_text' => $text, 'created_at' => $text, 'operation_id' => $request];
-$commentPaths['/adminapi/peanut.document.changes'] = ['get' => $operation('documentChanges', 'DocumentChangesResponse', null,
+$commentPaths['/adminapi/v1/document/document/changes'] = ['get' => $operation('documentChanges', 'DocumentChangesResponse', null,
     [['name' => 'document_id','in' => 'query','required' => true,'schema' => $id], ['name' => 'limit','in' => 'query','schema' => $id + ['maximum' => 100]],
         ['name' => 'before_change_id','in' => 'query','schema' => $id]])];
 $commentSchemas = [
@@ -169,25 +169,25 @@ $commentSchemas = [
 ];
 
 return ['paths' => [
-    '/adminapi/peanut.document.target' => ['get' => $operation(
+    '/adminapi/v1/document/document/target' => ['get' => $operation(
         'getDocumentTarget',
         'DocumentTargetResponse',
         null,
         [['name' => 'document_id','in' => 'query','required' => true,'schema' => $id],['name' => 'request_id','in' => 'query','required' => true,'schema' => $request]],
     )],
-    '/adminapi/peanut.document.target.cancel' => ['post' => $operation(
+    '/adminapi/v1/document/document/cancel-target' => ['post' => $operation(
         'cancelDocumentTarget',
         'DocumentTargetCancelResponse',
         $object(['document_id' => $id,'request_id' => $request], ['document_id','request_id']),
     )],
-    '/adminapi/peanut.document.operation' => ['get' => $operation(
+    '/adminapi/v1/document/document/operation' => ['get' => $operation(
         'queryDocumentBusinessOperation',
         'DocumentBusinessOperationResponse',
         null,
         [['name' => 'document_id','in' => 'query','required' => true,'schema' => $id],['name' => 'operation_id','in' => 'query','required' => true,'schema' => $request]],
     )],
-    '/adminapi/peanut.document.detail' => ['get' => $operation('documentDetail', 'DocumentDetailResponse', null, $parameters)],
-    '/adminapi/peanut.document.versions' => ['get' => $operation(
+    '/adminapi/v1/document/document/detail' => ['get' => $operation('documentDetail', 'DocumentDetailResponse', null, $parameters)],
+    '/adminapi/v1/document/document/versions' => ['get' => $operation(
         'documentVersions',
         'DocumentVersionsResponse',
         null,
@@ -195,13 +195,13 @@ return ['paths' => [
             ['name' => 'limit','in' => 'query','schema' => $id + ['maximum' => 100,'default' => 20]],
             ['name' => 'before_revision_no','in' => 'query','schema' => $id]],
     )],
-    '/adminapi/peanut.document.capabilities' => ['get' => $operation('documentCapabilities', 'DocumentCapabilitiesResponse', null, [...$parameters,['name' => 'intent','in' => 'query','required' => true,'schema' => ['type' => 'string','enum' => ['view','edit']]]])],
-    '/adminapi/peanut.document.solo.save' => ['post' => $operation('saveSoloDocument', 'DocumentSaveResponse', $object($base + ['structured_content' => $ref('DocumentStructuredContent')], ['document_id','expected_state_seq','request_id','structured_content']))],
-    '/adminapi/peanut.document.resource.bind' => ['post' => $operation('bindDocumentResource', 'DocumentSaveResponse', $object($base + ['file_key' => $key], ['document_id','expected_state_seq','request_id','file_key']))],
-    '/adminapi/peanut.document.version.create' => ['post' => $operation('createDocumentVersion', 'DocumentVersionResponse', $object(['document_id' => $id,'expected_state_seq' => $seq,'reason' => ['type' => 'string','minLength' => 1,'maxLength' => 255],'idempotency_key' => $request], ['document_id','expected_state_seq','reason','idempotency_key']))],
-    '/adminapi/peanut.document.version.restore' => ['post' => $operation('restoreDocumentVersion', 'DocumentVersionResponse', $object($base + ['revision_id' => $id], ['document_id','expected_state_seq','request_id','revision_id']))],
-    '/adminapi/peanut.document.archive' => ['post' => $operation('archiveDocument', 'DocumentMetadataResponse', $object(['document_id' => $id,'expected_auth_revision' => $id,'request_id' => $request], ['document_id','expected_auth_revision','request_id']))],
-    '/adminapi/peanut.document.restore' => ['post' => $operation('restoreDocument', 'DocumentMetadataResponse', $object(['document_id' => $id,'expected_auth_revision' => $id,'request_id' => $request], ['document_id','expected_auth_revision','request_id']))],
+    '/adminapi/v1/document/document/capabilities' => ['get' => $operation('documentCapabilities', 'DocumentCapabilitiesResponse', null, [...$parameters,['name' => 'intent','in' => 'query','required' => true,'schema' => ['type' => 'string','enum' => ['view','edit']]]])],
+    '/adminapi/v1/document/document/solo-save' => ['post' => $operation('saveSoloDocument', 'DocumentSaveResponse', $object($base + ['structured_content' => $ref('DocumentStructuredContent')], ['document_id','expected_state_seq','request_id','structured_content']))],
+    '/adminapi/v1/document/document/bind-resource' => ['post' => $operation('bindDocumentResource', 'DocumentSaveResponse', $object($base + ['file_key' => $key], ['document_id','expected_state_seq','request_id','file_key']))],
+    '/adminapi/v1/document/document/create-version' => ['post' => $operation('createDocumentVersion', 'DocumentVersionResponse', $object(['document_id' => $id,'expected_state_seq' => $seq,'reason' => ['type' => 'string','minLength' => 1,'maxLength' => 255],'idempotency_key' => $request], ['document_id','expected_state_seq','reason','idempotency_key']))],
+    '/adminapi/v1/document/document/restore-version' => ['post' => $operation('restoreDocumentVersion', 'DocumentVersionResponse', $object($base + ['revision_id' => $id], ['document_id','expected_state_seq','request_id','revision_id']))],
+    '/adminapi/v1/document/document/archive' => ['post' => $operation('archiveDocument', 'DocumentMetadataResponse', $object(['document_id' => $id,'expected_auth_revision' => $id,'request_id' => $request], ['document_id','expected_auth_revision','request_id']))],
+    '/adminapi/v1/document/document/restore' => ['post' => $operation('restoreDocument', 'DocumentMetadataResponse', $object(['document_id' => $id,'expected_auth_revision' => $id,'request_id' => $request], ['document_id','expected_auth_revision','request_id']))],
 ] + $commentPaths, 'components' => ['schemas' => [
     'DocumentStructuredContent' => $structured,'DocumentMetadataResponse' => $envelope($metadata),'DocumentDetailResponse' => $envelope($detail),
     'DocumentVersionResponse' => $envelope($version),'DocumentSaveResponse' => $envelope($save),'DocumentCapabilitiesResponse' => $envelope($capabilities),

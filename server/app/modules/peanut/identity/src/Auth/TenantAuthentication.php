@@ -18,7 +18,7 @@ final readonly class TenantAuthentication
             'state' => 'authenticated',
             'access_token' => $this->tokens->access->expose(),
             'token_type' => 'Bearer',
-            'expires_in' => 900,
+            'expires_in' => $this->tokens->accessLifetimeSeconds,
             'context' => [
                 'audience' => 'tenant',
                 'account_id' => (string) $this->context->accountId,

@@ -1,8 +1,22 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.article', 'menu.article.cate']" />
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('menu.article.cate') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('articleCate.page.description') }}
+      </p>
+      <template #actions>
+        <el-button
+          v-permission="['peanut.article.category.add']"
+          type="primary"
+          :icon="Plus"
+          @click="openAdd"
+        >
+          {{ $t('articleCate.button.add') }}
+        </el-button>
+      </template>
+    </PageHeader>
     <el-card class="general-card">
-      <template #header>{{ $t('menu.article.cate') }}</template>
       <el-alert type="warning" :closable="false" style="margin-bottom: 16px">
         {{ $t('articleCate.alert') }}
       </el-alert>
@@ -31,22 +45,12 @@
         pagination-layout="total, prev, pager, next"
         @page-change="categoryList.fetchList"
       >
-        <template #toolbar>
-          <el-button
-            v-permission="['peanut.article.category.add']"
-            type="primary"
-            :icon="Plus"
-            style="margin-bottom: 16px"
-            @click="openAdd"
-          >
-            {{ $t('articleCate.button.add') }}
-          </el-button>
-          <el-button
-            v-if="canRecycleList"
-            style="margin-bottom: 16px"
-            @click="recycleVisible = true"
-            >回收站</el-button
-          >
+        <template v-if="canRecycleList" #toolbar>
+          <TableActionsMenu :label="$t('articleCate.tableActions')" placement="bottom">
+            <el-dropdown-item @click="recycleVisible = true">
+              {{ $t('articleCate.recycle.title') }}
+            </el-dropdown-item>
+          </TableActionsMenu>
         </template>
         <template #columns>
           <el-table-column
@@ -155,7 +159,7 @@
         :title="
           form.id ? $t('articleCate.modal.edit') : $t('articleCate.modal.add')
         "
-        width="520px"
+        width="min(520px, calc(100vw - 32px))"
       >
         <el-alert
           v-if="submitError"
@@ -202,7 +206,7 @@
         </template>
       </el-dialog>
     </el-card>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
@@ -211,8 +215,10 @@
   import { useRoute } from 'vue-router';
   import { ElMessage, type FormRules } from 'element-plus';
   import { Plus } from '@element-plus/icons-vue';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { getTabKey } from '@peanut-admin/ui-vue/tabs';
   import { registerTenantDisposer, useAsyncAction } from '@peanut-admin/vue';
+  import TableActionsMenu from '@/components/crud/TableActionsMenu.vue';
   import CrudDetailDrawer from '@/components/crud/CrudDetailDrawer.vue';
   import CrudRecycleDrawer from '@/components/crud/CrudRecycleDrawer.vue';
   import CrudPage from '@/components/crud/CrudPage.vue';

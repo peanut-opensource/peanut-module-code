@@ -1,4 +1,6 @@
 export default {
+  'recharge.tableActions': 'Table actions',
+  'recharge.page.description': 'Review top-up orders, payment status, and credits.',
   'menu.finance.recharge': 'Recharge Records',
   'recharge.alert': 'Notice: user recharge records',
 

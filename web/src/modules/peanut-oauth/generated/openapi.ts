@@ -4,63 +4,63 @@ import type { Client, ClientOptions } from 'openapi-fetch';
 import type { paths } from '@/generated/openapi';
 
 export interface ModuleApiOperations {
-  getOAuthWebPageConfig: paths['/adminapi/peanut.oauth.web-page.config']['get'];
-  replaceOAuthWebPageConfig: paths['/adminapi/peanut.oauth.web-page.save']['post'];
-  getOAuthMiniProgramConfig: paths['/adminapi/peanut.oauth.mini-program.config']['get'];
-  replaceOAuthMiniProgramConfig: paths['/adminapi/peanut.oauth.mini-program.save']['post'];
-  getOAuthOfficialAccountConfig: paths['/adminapi/peanut.oauth.official-account.config']['get'];
-  replaceOAuthOfficialAccountConfig: paths['/adminapi/peanut.oauth.official-account.save']['post'];
-  getOAuthOfficialAccountMenu: paths['/adminapi/peanut.oauth.official-account.menu.detail']['get'];
-  saveOAuthOfficialAccountMenu: paths['/adminapi/peanut.oauth.official-account.menu.save']['post'];
-  publishOAuthOfficialAccountMenu: paths['/adminapi/peanut.oauth.official-account.menu.publish']['post'];
-  listOAuthOfficialAccountReplies: paths['/adminapi/peanut.oauth.official-account.reply.list']['get'];
-  getOAuthOfficialAccountReply: paths['/adminapi/peanut.oauth.official-account.reply.detail']['get'];
-  createOAuthOfficialAccountReply: paths['/adminapi/peanut.oauth.official-account.reply.add']['post'];
-  updateOAuthOfficialAccountReply: paths['/adminapi/peanut.oauth.official-account.reply.edit']['post'];
-  deleteOAuthOfficialAccountReply: paths['/adminapi/peanut.oauth.official-account.reply.delete']['post'];
-  updateOAuthOfficialAccountReplyStatus: paths['/adminapi/peanut.oauth.official-account.reply.update-status']['post'];
-  getOAuthOpenPlatformConfig: paths['/adminapi/peanut.oauth.open-platform.config']['get'];
-  replaceOAuthOpenPlatformConfig: paths['/adminapi/peanut.oauth.open-platform.save']['post'];
-  beginWechatOAuth: paths['/api/oauth/wechat/begin']['post'];
-  completeWechatOAuthCallback: paths['/api/oauth/wechat/callback']['post'];
-  loginWithWechatMiniProgram: paths['/api/oauth/wechat/mini-program']['post'];
-  completeWechatOAuthProfile: paths['/api/oauth/wechat/complete']['post'];
-  redirectWechatOAuthToPc: paths['/api/oauth/wechat/redirect/pc']['get'];
-  redirectWechatOAuthToOfficialAccount: paths['/api/oauth/wechat/redirect/official-account']['get'];
-  bindWechatIdentity: paths['/api/oauth/wechat/bind']['post'];
-  verifyWechatOfficialAccountCallback: paths['/api/wechat/official-account/callback/{binding}']['get'];
-  receiveWechatOfficialAccountMessage: paths['/api/wechat/official-account/callback/{binding}']['post'];
+  getOAuthWebPageConfig: paths['/adminapi/v1/oauth/web-page/get-config']['get'];
+  replaceOAuthWebPageConfig: paths['/adminapi/v1/oauth/web-page/set-config']['post'];
+  getOAuthMiniProgramConfig: paths['/adminapi/v1/oauth/mini-program/get-config']['get'];
+  replaceOAuthMiniProgramConfig: paths['/adminapi/v1/oauth/mini-program/set-config']['post'];
+  getOAuthOfficialAccountConfig: paths['/adminapi/v1/oauth/official-account/get-config']['get'];
+  replaceOAuthOfficialAccountConfig: paths['/adminapi/v1/oauth/official-account/set-config']['post'];
+  getOAuthOfficialAccountMenu: paths['/adminapi/v1/oauth/official-account-menu/detail']['get'];
+  saveOAuthOfficialAccountMenu: paths['/adminapi/v1/oauth/official-account-menu/save']['post'];
+  publishOAuthOfficialAccountMenu: paths['/adminapi/v1/oauth/official-account-menu/save-and-publish']['post'];
+  listOAuthOfficialAccountReplies: paths['/adminapi/v1/oauth/official-account-reply/lists']['get'];
+  getOAuthOfficialAccountReply: paths['/adminapi/v1/oauth/official-account-reply/detail']['get'];
+  createOAuthOfficialAccountReply: paths['/adminapi/v1/oauth/official-account-reply/add']['post'];
+  updateOAuthOfficialAccountReply: paths['/adminapi/v1/oauth/official-account-reply/edit']['post'];
+  deleteOAuthOfficialAccountReply: paths['/adminapi/v1/oauth/official-account-reply/delete']['post'];
+  updateOAuthOfficialAccountReplyStatus: paths['/adminapi/v1/oauth/official-account-reply/update-status']['post'];
+  getOAuthOpenPlatformConfig: paths['/adminapi/v1/oauth/open-platform/get-config']['get'];
+  replaceOAuthOpenPlatformConfig: paths['/adminapi/v1/oauth/open-platform/set-config']['post'];
+  beginWechatOAuth: paths['/api/v1/oauth/member-o-auth/begin']['post'];
+  completeWechatOAuthCallback: paths['/api/v1/oauth/wechat/callback']['post'];
+  loginWithWechatMiniProgram: paths['/api/v1/oauth/member-o-auth/mini-program']['post'];
+  completeWechatOAuthProfile: paths['/api/v1/oauth/member-o-auth/complete']['post'];
+  redirectWechatOAuthToPc: paths['/api/v1/oauth/member-o-auth/redirect-pc']['get'];
+  redirectWechatOAuthToOfficialAccount: paths['/api/v1/oauth/member-o-auth/redirect-official-account']['get'];
+  bindWechatIdentity: paths['/api/v1/oauth/member-o-auth/bind']['post'];
+  verifyWechatOfficialAccountCallback: paths['/api/v1/wechat/official-account/callback/{binding}']['get'];
+  receiveWechatOfficialAccountMessage: paths['/api/v1/wechat/official-account/callback/{binding}']['post'];
 }
 
 export function createModuleApi(client: Client<paths>) {
   const pathClient = wrapAsPathBasedClient(client);
   return {
-    getOAuthWebPageConfig: pathClient['/adminapi/peanut.oauth.web-page.config'].GET,
-    replaceOAuthWebPageConfig: pathClient['/adminapi/peanut.oauth.web-page.save'].POST,
-    getOAuthMiniProgramConfig: pathClient['/adminapi/peanut.oauth.mini-program.config'].GET,
-    replaceOAuthMiniProgramConfig: pathClient['/adminapi/peanut.oauth.mini-program.save'].POST,
-    getOAuthOfficialAccountConfig: pathClient['/adminapi/peanut.oauth.official-account.config'].GET,
-    replaceOAuthOfficialAccountConfig: pathClient['/adminapi/peanut.oauth.official-account.save'].POST,
-    getOAuthOfficialAccountMenu: pathClient['/adminapi/peanut.oauth.official-account.menu.detail'].GET,
-    saveOAuthOfficialAccountMenu: pathClient['/adminapi/peanut.oauth.official-account.menu.save'].POST,
-    publishOAuthOfficialAccountMenu: pathClient['/adminapi/peanut.oauth.official-account.menu.publish'].POST,
-    listOAuthOfficialAccountReplies: pathClient['/adminapi/peanut.oauth.official-account.reply.list'].GET,
-    getOAuthOfficialAccountReply: pathClient['/adminapi/peanut.oauth.official-account.reply.detail'].GET,
-    createOAuthOfficialAccountReply: pathClient['/adminapi/peanut.oauth.official-account.reply.add'].POST,
-    updateOAuthOfficialAccountReply: pathClient['/adminapi/peanut.oauth.official-account.reply.edit'].POST,
-    deleteOAuthOfficialAccountReply: pathClient['/adminapi/peanut.oauth.official-account.reply.delete'].POST,
-    updateOAuthOfficialAccountReplyStatus: pathClient['/adminapi/peanut.oauth.official-account.reply.update-status'].POST,
-    getOAuthOpenPlatformConfig: pathClient['/adminapi/peanut.oauth.open-platform.config'].GET,
-    replaceOAuthOpenPlatformConfig: pathClient['/adminapi/peanut.oauth.open-platform.save'].POST,
-    beginWechatOAuth: pathClient['/api/oauth/wechat/begin'].POST,
-    completeWechatOAuthCallback: pathClient['/api/oauth/wechat/callback'].POST,
-    loginWithWechatMiniProgram: pathClient['/api/oauth/wechat/mini-program'].POST,
-    completeWechatOAuthProfile: pathClient['/api/oauth/wechat/complete'].POST,
-    redirectWechatOAuthToPc: pathClient['/api/oauth/wechat/redirect/pc'].GET,
-    redirectWechatOAuthToOfficialAccount: pathClient['/api/oauth/wechat/redirect/official-account'].GET,
-    bindWechatIdentity: pathClient['/api/oauth/wechat/bind'].POST,
-    verifyWechatOfficialAccountCallback: pathClient['/api/wechat/official-account/callback/{binding}'].GET,
-    receiveWechatOfficialAccountMessage: pathClient['/api/wechat/official-account/callback/{binding}'].POST,
+    getOAuthWebPageConfig: pathClient['/adminapi/v1/oauth/web-page/get-config'].GET,
+    replaceOAuthWebPageConfig: pathClient['/adminapi/v1/oauth/web-page/set-config'].POST,
+    getOAuthMiniProgramConfig: pathClient['/adminapi/v1/oauth/mini-program/get-config'].GET,
+    replaceOAuthMiniProgramConfig: pathClient['/adminapi/v1/oauth/mini-program/set-config'].POST,
+    getOAuthOfficialAccountConfig: pathClient['/adminapi/v1/oauth/official-account/get-config'].GET,
+    replaceOAuthOfficialAccountConfig: pathClient['/adminapi/v1/oauth/official-account/set-config'].POST,
+    getOAuthOfficialAccountMenu: pathClient['/adminapi/v1/oauth/official-account-menu/detail'].GET,
+    saveOAuthOfficialAccountMenu: pathClient['/adminapi/v1/oauth/official-account-menu/save'].POST,
+    publishOAuthOfficialAccountMenu: pathClient['/adminapi/v1/oauth/official-account-menu/save-and-publish'].POST,
+    listOAuthOfficialAccountReplies: pathClient['/adminapi/v1/oauth/official-account-reply/lists'].GET,
+    getOAuthOfficialAccountReply: pathClient['/adminapi/v1/oauth/official-account-reply/detail'].GET,
+    createOAuthOfficialAccountReply: pathClient['/adminapi/v1/oauth/official-account-reply/add'].POST,
+    updateOAuthOfficialAccountReply: pathClient['/adminapi/v1/oauth/official-account-reply/edit'].POST,
+    deleteOAuthOfficialAccountReply: pathClient['/adminapi/v1/oauth/official-account-reply/delete'].POST,
+    updateOAuthOfficialAccountReplyStatus: pathClient['/adminapi/v1/oauth/official-account-reply/update-status'].POST,
+    getOAuthOpenPlatformConfig: pathClient['/adminapi/v1/oauth/open-platform/get-config'].GET,
+    replaceOAuthOpenPlatformConfig: pathClient['/adminapi/v1/oauth/open-platform/set-config'].POST,
+    beginWechatOAuth: pathClient['/api/v1/oauth/member-o-auth/begin'].POST,
+    completeWechatOAuthCallback: pathClient['/api/v1/oauth/wechat/callback'].POST,
+    loginWithWechatMiniProgram: pathClient['/api/v1/oauth/member-o-auth/mini-program'].POST,
+    completeWechatOAuthProfile: pathClient['/api/v1/oauth/member-o-auth/complete'].POST,
+    redirectWechatOAuthToPc: pathClient['/api/v1/oauth/member-o-auth/redirect-pc'].GET,
+    redirectWechatOAuthToOfficialAccount: pathClient['/api/v1/oauth/member-o-auth/redirect-official-account'].GET,
+    bindWechatIdentity: pathClient['/api/v1/oauth/member-o-auth/bind'].POST,
+    verifyWechatOfficialAccountCallback: pathClient['/api/v1/wechat/official-account/callback/{binding}'].GET,
+    receiveWechatOfficialAccountMessage: pathClient['/api/v1/wechat/official-account/callback/{binding}'].POST,
   };
 }
 

@@ -93,14 +93,14 @@ $textForbidden = [
 
 return [
     'paths' => [
-        '/adminapi/peanut.oauth.web-page.config' => ['get' => $operation(
+        '/adminapi/v1/oauth/web-page/get-config' => ['get' => $operation(
             'getOAuthWebPageConfig',
             '查询 H5 网页渠道配置',
             'OAuthWebPageConfigResponse',
             'tenant_admin',
             statuses: [401, 403, 503],
         )],
-        '/adminapi/peanut.oauth.web-page.save' => ['post' => $operation(
+        '/adminapi/v1/oauth/web-page/set-config' => ['post' => $operation(
             'replaceOAuthWebPageConfig',
             '保存 H5 网页渠道配置',
             'OAuthMutationResponse',
@@ -108,14 +108,14 @@ return [
             requestSchema: 'OAuthWebPageConfigRequest',
             statuses: [400, 401, 403, 422, 503],
         )],
-        '/adminapi/peanut.oauth.mini-program.config' => ['get' => $operation(
+        '/adminapi/v1/oauth/mini-program/get-config' => ['get' => $operation(
             'getOAuthMiniProgramConfig',
             '查询微信小程序配置',
             'OAuthMiniProgramConfigResponse',
             'tenant_admin',
             statuses: [401, 403, 503],
         )],
-        '/adminapi/peanut.oauth.mini-program.save' => ['post' => $operation(
+        '/adminapi/v1/oauth/mini-program/set-config' => ['post' => $operation(
             'replaceOAuthMiniProgramConfig',
             '保存微信小程序配置',
             'OAuthMutationResponse',
@@ -124,14 +124,14 @@ return [
             errors: ['OAUTH_APP_SECRET_REQUIRED'],
             statuses: [400, 401, 403, 422, 503],
         )],
-        '/adminapi/peanut.oauth.official-account.config' => ['get' => $operation(
+        '/adminapi/v1/oauth/official-account/get-config' => ['get' => $operation(
             'getOAuthOfficialAccountConfig',
             '查询微信公众号配置',
             'OAuthOfficialAccountConfigResponse',
             'tenant_admin',
             statuses: [401, 403, 503],
         )],
-        '/adminapi/peanut.oauth.official-account.save' => ['post' => $operation(
+        '/adminapi/v1/oauth/official-account/set-config' => ['post' => $operation(
             'replaceOAuthOfficialAccountConfig',
             '保存微信公众号配置',
             'OAuthMutationResponse',
@@ -140,14 +140,14 @@ return [
             errors: ['OAUTH_APP_SECRET_REQUIRED'],
             statuses: [400, 401, 403, 422, 503],
         )],
-        '/adminapi/peanut.oauth.official-account.menu.detail' => ['get' => $operation(
+        '/adminapi/v1/oauth/official-account-menu/detail' => ['get' => $operation(
             'getOAuthOfficialAccountMenu',
             '查询微信公众号菜单',
             'OAuthMenuResponse',
             'tenant_admin',
             statuses: [401, 403, 503],
         )],
-        '/adminapi/peanut.oauth.official-account.menu.save' => ['post' => $operation(
+        '/adminapi/v1/oauth/official-account-menu/save' => ['post' => $operation(
             'saveOAuthOfficialAccountMenu',
             '保存微信公众号菜单',
             'OAuthMutationResponse',
@@ -155,7 +155,7 @@ return [
             requestSchema: 'OAuthMenuRequest',
             statuses: [400, 401, 403, 422, 503],
         )],
-        '/adminapi/peanut.oauth.official-account.menu.publish' => ['post' => $operation(
+        '/adminapi/v1/oauth/official-account-menu/save-and-publish' => ['post' => $operation(
             'publishOAuthOfficialAccountMenu',
             '保存并发布微信公众号菜单',
             'OAuthMutationResponse',
@@ -163,7 +163,7 @@ return [
             requestSchema: 'OAuthMenuRequest',
             statuses: [400, 401, 403, 422, 500, 503],
         )],
-        '/adminapi/peanut.oauth.official-account.reply.list' => ['get' => $operation(
+        '/adminapi/v1/oauth/official-account-reply/lists' => ['get' => $operation(
             'listOAuthOfficialAccountReplies',
             '查询微信公众号自动回复',
             'OAuthReplyPageResponse',
@@ -177,7 +177,7 @@ return [
             ],
             statuses: [400, 401, 403, 422, 503],
         )],
-        '/adminapi/peanut.oauth.official-account.reply.detail' => ['get' => $operation(
+        '/adminapi/v1/oauth/official-account-reply/detail' => ['get' => $operation(
             'getOAuthOfficialAccountReply',
             '查询微信公众号自动回复详情',
             'OAuthReplyDetailResponse',
@@ -186,7 +186,7 @@ return [
             errors: ['ADMIN_RESOURCE_NOT_FOUND'],
             statuses: [400, 401, 403, 404, 422, 503],
         )],
-        '/adminapi/peanut.oauth.official-account.reply.add' => ['post' => $operation(
+        '/adminapi/v1/oauth/official-account-reply/add' => ['post' => $operation(
             'createOAuthOfficialAccountReply',
             '创建微信公众号自动回复',
             'OAuthMutationResponse',
@@ -194,7 +194,7 @@ return [
             requestSchema: 'OAuthReplyCreateRequest',
             statuses: [400, 401, 403, 409, 422, 503],
         )],
-        '/adminapi/peanut.oauth.official-account.reply.edit' => ['post' => $operation(
+        '/adminapi/v1/oauth/official-account-reply/edit' => ['post' => $operation(
             'updateOAuthOfficialAccountReply',
             '更新微信公众号自动回复',
             'OAuthMutationResponse',
@@ -203,7 +203,7 @@ return [
             errors: ['OAUTH_REPLY_NOT_FOUND'],
             statuses: [400, 401, 403, 404, 409, 422, 503],
         )],
-        '/adminapi/peanut.oauth.official-account.reply.delete' => ['post' => $operation(
+        '/adminapi/v1/oauth/official-account-reply/delete' => ['post' => $operation(
             'deleteOAuthOfficialAccountReply',
             '删除微信公众号自动回复',
             'OAuthMutationResponse',
@@ -212,7 +212,7 @@ return [
             errors: ['OAUTH_REPLY_NOT_FOUND'],
             statuses: [400, 401, 403, 404, 422, 503],
         )],
-        '/adminapi/peanut.oauth.official-account.reply.update-status' => ['post' => $operation(
+        '/adminapi/v1/oauth/official-account-reply/update-status' => ['post' => $operation(
             'updateOAuthOfficialAccountReplyStatus',
             '更新微信公众号自动回复状态',
             'OAuthMutationResponse',
@@ -221,14 +221,14 @@ return [
             errors: ['OAUTH_REPLY_NOT_FOUND'],
             statuses: [400, 401, 403, 404, 409, 422, 503],
         )],
-        '/adminapi/peanut.oauth.open-platform.config' => ['get' => $operation(
+        '/adminapi/v1/oauth/open-platform/get-config' => ['get' => $operation(
             'getOAuthOpenPlatformConfig',
             '查询微信开放平台配置',
             'OAuthOpenPlatformConfigResponse',
             'tenant_admin',
             statuses: [401, 403, 503],
         )],
-        '/adminapi/peanut.oauth.open-platform.save' => ['post' => $operation(
+        '/adminapi/v1/oauth/open-platform/set-config' => ['post' => $operation(
             'replaceOAuthOpenPlatformConfig',
             '保存微信开放平台配置',
             'OAuthMutationResponse',
@@ -238,7 +238,7 @@ return [
             statuses: [400, 401, 403, 422, 503],
         )],
 
-        '/api/oauth/wechat/begin' => ['post' => $operation(
+        '/api/v1/oauth/member-o-auth/begin' => ['post' => $operation(
             'beginWechatOAuth',
             '发起微信浏览器授权',
             'OAuthAuthorizationResponse',
@@ -247,7 +247,7 @@ return [
             errors: ['OAUTH_SCENE_UNSUPPORTED', 'OAUTH_RETURN_PATH_INVALID'],
             statuses: [400, 403, 409, 422, 500, 503],
         )],
-        '/api/oauth/wechat/callback' => ['post' => $operation(
+        '/api/v1/oauth/wechat/callback' => ['post' => $operation(
             'completeWechatOAuthCallback',
             '处理微信浏览器授权回调',
             'OAuthLoginResponse',
@@ -260,7 +260,7 @@ return [
             ],
             statuses: [400, 403, 404, 409, 422, 500, 503],
         )],
-        '/api/oauth/wechat/mini-program' => ['post' => $operation(
+        '/api/v1/oauth/member-o-auth/mini-program' => ['post' => $operation(
             'loginWithWechatMiniProgram',
             '微信小程序登录',
             'OAuthLoginResponse',
@@ -272,7 +272,7 @@ return [
             ],
             statuses: [400, 403, 404, 409, 422, 500, 503],
         )],
-        '/api/oauth/wechat/complete' => ['post' => $operation(
+        '/api/v1/oauth/member-o-auth/complete' => ['post' => $operation(
             'completeWechatOAuthProfile',
             '补全微信登录资料',
             'OAuthLoginResponse',
@@ -284,17 +284,17 @@ return [
             ],
             statuses: [400, 403, 404, 409, 422, 500, 503],
         )],
-        '/api/oauth/wechat/redirect/pc' => ['get' => [
+        '/api/v1/oauth/member-o-auth/redirect-pc' => ['get' => [
             'tags' => ['OAuth'], 'operationId' => 'redirectWechatOAuthToPc',
             'summary' => '重定向微信授权结果到 PC 客户端', 'parameters' => $redirectQuery,
             'responses' => ['302' => $redirectResponse], 'x-peanut-audience' => 'public_external_callback',
         ]],
-        '/api/oauth/wechat/redirect/official-account' => ['get' => [
+        '/api/v1/oauth/member-o-auth/redirect-official-account' => ['get' => [
             'tags' => ['OAuth'], 'operationId' => 'redirectWechatOAuthToOfficialAccount',
             'summary' => '重定向微信授权结果到公众号 H5 客户端', 'parameters' => $redirectQuery,
             'responses' => ['302' => $redirectResponse], 'x-peanut-audience' => 'public_external_callback',
         ]],
-        '/api/oauth/wechat/bind' => ['post' => $operation(
+        '/api/v1/oauth/member-o-auth/bind' => ['post' => $operation(
             'bindWechatIdentity',
             '绑定当前会员的微信身份',
             'OAuthMutationResponse',
@@ -306,7 +306,7 @@ return [
             ],
             statuses: [400, 401, 403, 404, 409, 422, 503],
         )],
-        '/api/wechat/official-account/callback/{binding}' => [
+        '/api/v1/wechat/official-account/callback/{binding}' => [
             'get' => [
                 'tags' => ['OAuth'], 'operationId' => 'verifyWechatOfficialAccountCallback',
                 'summary' => '验证微信公众号回调地址',

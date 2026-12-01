@@ -15,18 +15,18 @@ if (($peanutRouteApplication ?? null) !== 'adminapi') {
 }
 
 Route::group(function (): void {
-    Route::get('peanut.task.list', [CrontabController::class, 'lists']);
-    Route::get('peanut.task.detail', [CrontabController::class, 'detail']);
-    Route::get('peanut.task.expression', [CrontabController::class, 'expression']);
-    Route::post('peanut.task.add', [CrontabController::class, 'add']);
-    Route::post('peanut.task.edit', [CrontabController::class, 'edit']);
-    Route::post('peanut.task.delete', [CrontabController::class, 'delete']);
-    Route::post('peanut.task.operate', [CrontabController::class, 'operate']);
-    Route::get('api/v1/tasks/jobs', [TaskJobController::class, 'index'])
+    Route::get('v1/task/crontab/lists', [CrontabController::class, 'lists'])->option(['peanut_permission' => 'peanut.task.list']);
+    Route::get('v1/task/crontab/detail', [CrontabController::class, 'detail'])->option(['peanut_permission' => 'peanut.task.detail']);
+    Route::get('v1/task/crontab/expression', [CrontabController::class, 'expression'])->option(['peanut_permission' => 'peanut.task.expression']);
+    Route::post('v1/task/crontab/add', [CrontabController::class, 'add'])->option(['peanut_permission' => 'peanut.task.add']);
+    Route::post('v1/task/crontab/edit', [CrontabController::class, 'edit'])->option(['peanut_permission' => 'peanut.task.edit']);
+    Route::post('v1/task/crontab/delete', [CrontabController::class, 'delete'])->option(['peanut_permission' => 'peanut.task.delete']);
+    Route::post('v1/task/crontab/operate', [CrontabController::class, 'operate'])->option(['peanut_permission' => 'peanut.task.operate']);
+    Route::get('v1/task/task-job/index', [TaskJobController::class, 'index'])
         ->option(['peanut_permission' => 'peanut.task.jobs.read']);
-    Route::post('api/v1/tasks/jobs/:jobKey/cancel', [TaskJobController::class, 'cancel'])
+    Route::post('v1/task/task-job/cancel/:jobKey', [TaskJobController::class, 'cancel'])
         ->option(['peanut_permission' => 'peanut.task.jobs.manage']);
-    Route::post('api/v1/tasks/jobs/:jobKey/retry', [TaskJobController::class, 'retry'])
+    Route::post('v1/task/task-job/retry/:jobKey', [TaskJobController::class, 'retry'])
         ->option(['peanut_permission' => 'peanut.task.jobs.manage']);
 })->middleware(LoginMiddleware::class)
     ->middleware(OfficialModuleMiddleware::class, 'peanut.task', 'http.admin')

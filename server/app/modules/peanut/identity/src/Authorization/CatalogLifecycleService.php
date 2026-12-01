@@ -6,6 +6,7 @@ namespace PeanutAdmin\Modules\Identity\Authorization;
 
 use PeanutAdmin\Kernel\Module\ManifestDocument;
 use PeanutAdmin\Kernel\Module\ModuleException;
+use PeanutAdmin\Modules\Identity\Menu\MenuRemovalReferences;
 use think\facade\Db;
 
 /**
@@ -277,11 +278,13 @@ final readonly class CatalogLifecycleService
         $blockers = $this->crossModuleBlockers($moduleKeys, $permissions, $purge);
         $this->append($removed, 'pa_system_api', 'soft_retire', $this->activeIds('pa_system_api', $moduleKeys));
         if ($purge) {
+            $menus = $this->menuRemovalRows($moduleKeys);
+            $blockers = [...$blockers, ...$this->menuRemovalBlockers($menus)];
             foreach ([
                 ['pa_role_permission', $this->roleBindingIds($permissions, false)],
                 ['pa_platform_role_permission', $this->roleBindingIds($permissions, true)],
                 ['pa_permission_api', $this->foreignIds('pa_permission_api', 'permission_id', $permissions)],
-                ['pa_system_menu', $this->ids('pa_system_menu', $moduleKeys)],
+                ['pa_system_menu', array_column($menus, 'id')],
                 ['pa_permission', $permissions],
             ] as [$table, $ids]) {
                 $this->append($removed, $table, 'delete', $ids);
@@ -335,16 +338,54 @@ final readonly class CatalogLifecycleService
                     'status' => 'retired', 'retired_at' => $this->now(), 'updated_at' => $this->now(),
                 ]);
             }
+            $menus = $this->menuRemovalRows($moduleKeys, true);
+            $blockers = $this->menuRemovalBlockers($menus, true);
+            if ($blockers !== []) {
+                throw new ModuleException($blockers[0]['code'], 'Menu bindings or role selections still reference this module; retire the module to preserve them.');
+            }
             $permissions = $this->ids('pa_permission', $moduleKeys);
             $this->deleteByForeignIds('pa_role_permission', 'permission_id', $permissions);
             $this->deleteByForeignIds('pa_platform_role_permission', 'permission_id', $permissions);
-            $this->deleteByIds('pa_system_menu', $this->ids('pa_system_menu', $moduleKeys));
+            $this->deleteByIds('pa_system_menu', array_column($menus, 'id'));
             $this->deleteByForeignIds('pa_permission_api', 'permission_id', $permissions);
             $this->deleteByIds('pa_permission', $permissions);
             if ($invalidate) {
                 app(ModuleAuthorizationCatalogSynchronizer::class)->invalidateTenantAuthorization($moduleKeys);
             }
         });
+    }
+
+    /** @return list<array{id:int|string,key:string,scope:string}> */
+    private function menuRemovalRows(array $moduleKeys, bool $lock = false): array
+    {
+        return $moduleKeys === [] ? [] : Db::name('system_menu')->whereIn('module_key', $moduleKeys)
+            ->field('id,key,scope')->order('id')->lock($lock)->select()->toArray();
+    }
+
+    /** @return list<array{code:string,identifiers:list<string>}> */
+    private function menuRemovalBlockers(array $menus, bool $lock = false): array
+    {
+        $platformKeys = array_column(array_filter($menus, static fn(array $row): bool => $row['scope'] === 'platform'), 'key');
+        $references = MenuRemovalReferences::read(array_column($menus, 'id'), $platformKeys, $lock);
+        $blockers = [];
+        foreach ([
+            'menu_api_binding_state' => 'MODULE_CATALOG_MENU_API_CONFIGURATION_REFERENCE',
+            'menu_api_binding' => 'MODULE_CATALOG_MENU_API_BINDING_REFERENCE',
+            'tenant_role_node' => 'MODULE_CATALOG_TENANT_ROLE_NODE_REFERENCE',
+            'tenant_node_capability' => 'MODULE_CATALOG_TENANT_NODE_CAPABILITY_REFERENCE',
+            'platform_role_node' => 'MODULE_CATALOG_PLATFORM_ROLE_NODE_REFERENCE',
+        ] as $table => $code) {
+            if (($references[$table] ?? []) === []) {
+                continue;
+            }
+            $ids = array_map(static function (array $row): string {
+                return implode(';', array_map(static fn(string $field, mixed $value): string =>
+                    $field . '=' . $value, array_keys($row), array_values($row)));
+            }, $references[$table]);
+            sort($ids, SORT_STRING);
+            $blockers[] = ['code' => $code, 'identifiers' => $ids];
+        }
+        return $blockers;
     }
 
     /** @return list<string> */

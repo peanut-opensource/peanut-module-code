@@ -1,4 +1,5 @@
 export default {
+  'pay.page.description': '配置微信支付、支付宝商户信息和充值选项。',
   'menu.appSetting.pay': '支付配置',
 
   'pay.tab.wechat': '微信支付',

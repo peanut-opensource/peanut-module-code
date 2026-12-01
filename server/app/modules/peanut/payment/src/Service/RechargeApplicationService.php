@@ -269,7 +269,7 @@ final class RechargeApplicationService implements RechargeCommands, RechargeQuer
             default => throw BusinessException::invalid('PAYMENT_CHANNEL_UNSUPPORTED', '支付渠道不受支持'),
         };
         $notifyUrl = rtrim($notifyUrl, '/')
-            . '/api/payment/notify/' . $channel . '/' . (string) $grant['callback_key'];
+            . '/api/v1/payment/notify/' . $channel . '/' . (string) $grant['callback_key'];
         $request = new PrepayRequest(
             (string) $paymentAttempt->merchant_order_sn,
             (int) $paymentAttempt->amount_cents,

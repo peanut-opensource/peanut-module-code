@@ -42,7 +42,7 @@ onBeforeUnmount(runtime.dispose);
 ## 输入、输出与生命周期
 
 - `transport.list(status, page, pageSize, signal)` 返回 HTTP 状态、headers 和未知
-  JSON；现有 SDK transport 调用 `/adminapi/api/v1/tasks/jobs`。
+  JSON；现有 SDK transport 调用 `/adminapi/v1/task/task-job/index`。
   `parseTaskList` 校验后提供脱敏 `TaskJob[]`、页码、页大小与总数；页面每页 20 条。
 - `runtime.load()` 刷新当前页；`setStatus(status)` 切换状态并回到第一页；
   `setPage(page)` 加载指定的正整数页。页面提供总数和前后翻页，加载或操作期间禁用翻页，

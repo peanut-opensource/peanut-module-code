@@ -48,36 +48,36 @@ export function getCrontabList(
   params: CrontabListParams,
   signal?: AbortSignal
 ) {
-  return axios.get<ListRes<CrontabRecord>>('/adminapi/peanut.task.list', {
+  return axios.get<ListRes<CrontabRecord>>('/adminapi/v1/task/crontab/lists', {
     params,
     signal,
   });
 }
 
 export function getCrontabDetail(id: number) {
-  return axios.get<CrontabRecord>('/adminapi/peanut.task.detail', {
+  return axios.get<CrontabRecord>('/adminapi/v1/task/crontab/detail', {
     params: { id },
   });
 }
 
 export function getCrontabExpression(expression: string) {
-  return axios.get<ExpressionItem[]>('/adminapi/peanut.task.expression', {
+  return axios.get<ExpressionItem[]>('/adminapi/v1/task/crontab/expression', {
     params: { expression },
   });
 }
 
 export function addCrontab(data: CrontabForm) {
-  return axios.post('/adminapi/peanut.task.add', data);
+  return axios.post('/adminapi/v1/task/crontab/add', data);
 }
 
 export function editCrontab(data: CrontabForm) {
-  return axios.post('/adminapi/peanut.task.edit', data);
+  return axios.post('/adminapi/v1/task/crontab/edit', data);
 }
 
 export function deleteCrontab(id: number) {
-  return axios.post('/adminapi/peanut.task.delete', { id });
+  return axios.post('/adminapi/v1/task/crontab/delete', { id });
 }
 
 export function operateCrontab(id: number, operate: 'start' | 'stop') {
-  return axios.post('/adminapi/peanut.task.operate', { id, operate });
+  return axios.post('/adminapi/v1/task/crontab/operate', { id, operate });
 }

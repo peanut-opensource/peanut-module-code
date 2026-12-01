@@ -40,7 +40,7 @@ final readonly class AdminDirectoryQuery
         if ($admission === null) {
             return $read();
         }
-        return Cache::remember('identity:tenant-profile:v1:' . $context->tenantId . ':'
+        return Cache::remember('rebuildable:tenant:' . $context->tenantId . ':identity:tenant-profile:v1:'
             . $admission['record']->tenantRevision, $read, 300);
     }
 
@@ -137,7 +137,7 @@ final readonly class AdminDirectoryQuery
         sort($memberIds, SORT_NUMERIC);
         $admission = TenantAuthService::authenticatedRead($context);
         foreach (array_chunk($memberIds, 500) as $chunk) {
-            $key = 'identity:member-names:v1:' . $context->tenantId . ':'
+            $key = 'rebuildable:tenant:' . $context->tenantId . ':identity:member-names:v1:'
                 . $context->tenantAuthorizationRevision . ':' . hash('sha256', implode(',', $chunk));
             $batch = $admission === null ? null : Cache::get($key);
             if ($batch === null) {

@@ -12,9 +12,9 @@
 
 审计在原生事务中只读取当前源数据。期望修订核对角色行；API 目录以及权限与 API 的绑定有独立变化路径。结果用于审计，后续执行应重新读取相应目录与绑定并复核等价性，写入仍按现有入口的授权与修订要求执行。
 
-## 首次安装与菜单编号
+## 首次安装
 
-`4.0.0-rc.53` 在既有 `ReserveCustomMenuIds` 之前增加 `20261107005900_initialize_menu_allocation_metadata.php`：通过同一个原生 PDO 连接执行 `SHOW CREATE TABLE pa_system_menu`，打开新建空表的真实自增元数据。它不插入占位菜单、不修改已有 ID，也不更换会话级元数据缓存设置。原有编号保留迁移及初始结构字节保持不变。原生迁移运行器仍按未执行版本逐条执行；已有更高版本账本不代替这条新增迁移。安装是否完成以真实迁移账本和安装回执为准。
+初始基线创建 Identity 声明的表，包含 API 目录、菜单与 API 绑定、角色节点、套餐菜单和多许可证结构。平台授权初始状态由安装流程在内置操作员与目录准备完成后启用直接授权。账号、默认租户和角色由原生安装入口初始化。
 
 ## 租户所有者角色管理
 
@@ -55,25 +55,25 @@ final readonly class RecipientLookup
 
 设备凭据由 Identity 维护，安装业务由调用模块维护。公开合同为 `DeviceCredentialEnrollment`、`DeviceCredentialBindings`、`DeviceCredentialBindingQueries`、`DeviceCredentialRevocations` 及其三个 DTO；以 `module.json` 导出和 `ModuleProvider` 绑定为准，不跨模块读取 `pa_device_credential`。
 
-- 登记：`POST /adminapi/api/v1/identity/device-credentials`，Ed25519 持有证明及固定签名编码见 `resources/device-credential-contract.json`。撤销：`POST /adminapi/api/v1/identity/device-credentials/{key}/revoke`，携带原命令、期望版本和原因。路由、OpenAPI 与独立的登记／安装绑定／撤销权限沿原生目录装配。
-- 仅当前可信 `admin-web` 上下文可操作，使用宿主 `AdminAuthorizationQuery` 的现行决策，保留 API 权限包重绑的准入结果及直接调用的独立授权。安装模块仍须检查自己的业务权限。
+- 登记：`POST /adminapi/v1/identity/device-credential/enroll`，Ed25519 持有证明及固定签名编码见 `resources/device-credential-contract.json`。撤销：`POST /adminapi/v1/identity/device-credential/revoke/{key}`，携带原命令、期望版本和原因。路由、OpenAPI 与独立的登记／安装绑定／撤销权限沿原生目录装配。
+- 仅当前可信 `admin-web` 上下文可操作，使用宿主 `AdminAuthorizationQuery` 的现行决策；菜单/操作到 API 的直接关联和角色节点授权不降低安装模块自身的业务权限检查。
 - `bindInstallation` 和 `lockActiveInstallationBinding` 需要调用方事务；锁定同租户凭据，保留 CAS、设备及客户端关联校验。同安装重入不重复写入，已绑定凭据不能再绑定另一安装。登记和撤销根入口拥有独立事务；`revokeInTransaction` 参与调用方事务。
 - 授权后的历史恢复保留首次登记／撤销完整结果；撤销不删除安装关联和原始依据。已撤销凭据拒绝当前绑定查询及新绑定；旧撤销缺少永久命令依据时返回 `pending`，不补造成功事实。
-- 沿用原迁移 `20261119010001_create_device_credentials.php` / `CreateDeviceCredentials` 和 `20261121010001_enable_device_credential_revocation.php` / `EnableDeviceCredentialRevocation`、表结构及索引身份，不重建或回填既有 DCS 凭据。已执行原迁移的实例由原生迁移记录识别；升级前核对记录，不单独重放建表 SQL。两条迁移均禁止自动向下删除历史。
+- 设备凭据与撤销记录由 Identity 初始基线提供。
 
 定向用例位于 `server/tests/Modules/PeanutIdentity/integration/`，使用进程内 SQLite 和合成上下文；不连接登记开发库。它们验证原生服务、事务回滚、恢复和路由合同，不能替代 MySQL 迁移、真实并发锁、HTTP 登录或 DCS 业务／Cloud 验收。本模块宿主还需具有覆盖 credential、fingerprint、publickey 的操作日志脱敏策略。
 
 ## 会话与角色
 
 - [`TenantSessionAccess`](src/Contract/TenantSessionAccess.php)：`revalidateSession` 接收服务端持有的租户、账号、成员、会话键、客户端键、请求 ID，返回重新核验的 `TenantContext`；不得用客户端参数合成身份。`ownedSessions` 返回当前成员自有会话摘要，`revokeOwnedSession` 仅撤销自有会话并事务记录审计、失效令牌。失效身份、未知目标及冲突通过 [`TenantSessionAccessException`](src/Contract/TenantSessionAccessException.php) 区分；调用方按自己的边界处理。
-- [`RoleAdminService`](src/Authorization/Application/RoleAdminService.php)：角色查询、创建、修改、归档和权限包替换，使用明确租户或可信上下文。它不是 HTTP 权限中间件；入口仍须验证自己的权限。`replacePermissions` 接收角色 ID、权限键数组及读取到的整数修订，事务检查租户、角色、修订和可分配目录，更新授权修订及审计。所有者权限固定，过期修订和不可分配权限均拒绝。
-- 真实角色消费者是宿主 `app/adminapi/controller/auth/RolePermissionController` 与 Web `src/views/system/role/index.vue`，前端正式请求入口为 `web/src/api/system/role.ts` 的 `getRolePermissions`、`getRolePermissionCatalog` 和 `replaceRolePermissions`。HTTP 读取快照含 `role_id/key/revision/permission_keys`；写入携带原 `expected_revision`，不从菜单显示反推授权。目录分页按当前租户已开通模块过滤；页面搜索保留原已选项，固定所有者只读。
+- [`RoleAdminService`](src/Authorization/Application/RoleAdminService.php)：角色查询、创建、修改、归档和节点授权，使用明确租户或可信上下文。它不是 HTTP 权限中间件；入口仍须验证自己的权限。角色写入以角色 ID、读取修订和可授权菜单节点为边界，事务检查租户、角色、修订、套餐范围与目录，更新授权修订及审计。所有者的固定保护、过期修订和不可分配节点均拒绝。
+- 真实角色消费者按当前租户内部成员 ID 读取其角色，再从角色节点投影菜单与 API；角色目录只返回当前套餐范围且所属模块已在实例部署启用的节点。写入携带读取到的修订，不从菜单显示反推授权；固定所有者只读。具体 HTTP/SDK 路径以生成 OpenAPI 和实例实际采用版本为准。
 
-完整身份、组织、权限包和数据 Scope 合同见[身份与组织](../../../../../docs/architecture/identity-organization-access.md)，HTTP/SDK 合同见 [API 与 SDK](../../../../../docs/public/api-and-sdk.md)。本说明只定位现有复用入口；源码存在不代表下游已更新或已通过业务验收。
+完整身份、组织、菜单/API 节点与数据 Scope 合同见[身份与组织](../../../../../docs/architecture/identity-organization-access.md)，HTTP/SDK 合同见 [API 与 SDK](../../../../../docs/public/api-and-sdk.md)。未迁移实例的权限包接口仅保留为历史兼容边界；源码存在不代表下游已更新或已通过业务验收。
 
 ## 自定义管理台的角色预设
 
-管理台可以更换目录、角色和授权表单的布局，仍使用上述 DTO/正式请求入口。成员选择读取 `TenantMemberSummary`；角色预设只产生待审阅的权限键集合，不能从菜单可见性、角色名称或前端开关生成实际授权。宿主现有 API 的组合示例：
+管理台可以更换目录、角色和授权表单的布局，仍使用上述 DTO/正式请求入口。成员选择读取 `TenantMemberSummary`；角色预设只产生待审阅的菜单节点集合，不能从菜单可见性、角色名称或前端开关生成实际授权。未迁移实例的旧权限键示例只服务其历史接口，不能用于新角色授权。
 
 ```ts
 import {
@@ -94,4 +94,4 @@ async function applyPreset(roleId: number, permissionKeys: string[]) {
 
 这是宿主源码 API 入口，不是 Identity 独立前端包导出。界面先通过 `getRolePermissionCatalog` 分页读取当前可分配目录，并让管理员确认预设；不要在替换外壳时自动执行示例写入。若编辑表单已持有读取快照，直接提交该快照的 revision，不在保存前重新读取以掩盖并发修改。HTTP revision 是字符串，PHP `RoleAdminService` 接收经入口校验的整数，不自行宽松转换用户输入。
 
-拒绝例：固定所有者的权限替换返回 `TENANT_OWNER_PERMISSIONS_FIXED`；预设含已退休、平台或不可用模块的权限返回 `PERMISSION_NOT_ASSIGNABLE`。保留错误及草稿，不能过滤掉被拒绝的键后悄悄保存。过期修订按冲突处理，重新读取并由管理员确认；不能无条件重放写入。目录、角色、权限包和 Scope 的服务端校验与审计保持原入口，外观定制不新增授权来源。
+拒绝例：固定所有者的角色节点替换返回 `TENANT_OWNER_PERMISSIONS_FIXED`；预设含已退休、平台、超出套餐或不可用模块的节点返回 `PERMISSION_NOT_ASSIGNABLE`。保留错误及草稿，不能过滤掉被拒绝的节点后悄悄保存。过期修订按冲突处理，重新读取并由管理员确认；不能无条件重放写入。目录、角色、节点/API 关系和 Scope 的服务端校验与审计保持原入口，外观定制不新增授权来源。

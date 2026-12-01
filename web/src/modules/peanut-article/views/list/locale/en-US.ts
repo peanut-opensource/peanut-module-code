@@ -1,4 +1,12 @@
 export default {
+  'article.tableActions': 'Table actions',
+  'article.results.export': 'Export',
+  'article.results.refresh': 'Refresh',
+  'article.recycle.title': 'Recycle bin',
+  'article.recycle.back': 'Back to articles',
+  'article.recycle.description': 'Review deleted articles and restore or permanently delete them when permitted.',
+  'article.edit.page.description': 'Edit article content, category, and display information.',
+  'article.page.description': 'Find articles by title, category, or status and manage publication and deleted records.',
   'menu.article.list': 'Article',
   'article.form.title': 'Title',
   'article.form.title.placeholder': 'Please enter title',

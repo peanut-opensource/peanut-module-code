@@ -6,6 +6,7 @@ import {
   ArticleHtmlMigrationRejected,
   type ArticleHtmlMigrationInput,
 } from '../../api';
+
 vi.mock('axios', () => ({
   default: { get: vi.fn(), post: vi.fn(), defaults: {} },
 }));
@@ -41,17 +42,17 @@ const input: ArticleHtmlMigrationInput = {
 beforeEach(() => vi.clearAllMocks());
 describe('Article HTML migration response boundary', () => {
   it('uses the explicit GET preview and POST migration endpoints', async () => {
-    const signal = new AbortController().signal;
+    const { signal } = new AbortController();
     vi.mocked(axios.get).mockResolvedValue({ data: preview });
     vi.mocked(axios.post).mockResolvedValue({ data: result });
     expect((await previewArticleHtml(7, signal)).data).toEqual(preview);
     expect((await migrateArticleHtml(input, signal)).data).toEqual(result);
     expect(axios.get).toHaveBeenCalledWith(
-      '/adminapi/peanut.article.document.html-preview',
+      '/adminapi/v1/article/document/html-preview',
       { params: { id: 7 }, signal }
     );
     expect(axios.post).toHaveBeenCalledWith(
-      '/adminapi/peanut.article.document.html-migrate',
+      '/adminapi/v1/article/document/html-migrate',
       input,
       expect.objectContaining({ signal })
     );

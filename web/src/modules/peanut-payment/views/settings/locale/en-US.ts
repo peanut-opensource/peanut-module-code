@@ -1,4 +1,5 @@
 export default {
+  'pay.page.description': 'Configure payment providers, merchant credentials, and top-up options.',
   'menu.appSetting.pay': 'Payment Config',
 
   'pay.tab.wechat': 'WeChat Pay',

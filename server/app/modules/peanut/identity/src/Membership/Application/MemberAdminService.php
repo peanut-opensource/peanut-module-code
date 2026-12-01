@@ -8,6 +8,8 @@ use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
 use PeanutAdmin\Modules\Identity\Audit\AuditService;
+use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeGrantStore;
+use PeanutAdmin\Modules\Identity\Authorization\TenantSystemRoles;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
 use PeanutAdmin\Kernel\Authorization\Application\PageRequest;
@@ -52,9 +54,6 @@ final readonly class MemberAdminService
         array $jobIds = [],
     ): array {
         $this->assertRoleIdsLimit($roleIds);
-        if ($roleIds === []) {
-            throw AdminAccessException::invalid('ADMIN_ROLE_REQUIRED', 'An administrator role is required.');
-        }
         $jobIds = $this->normalizeJobIds($jobIds);
 
         return $this->transaction(function () use (
@@ -67,7 +66,11 @@ final readonly class MemberAdminService
             $enabled,
             $jobIds,
         ): array {
-            $member = $this->createPendingInTransaction($actor, $email, $displayName, $initialPassword);
+            $direct = (new TenantRoleNodeGrantStore())->source($actor->tenantId, true) === 'direct';
+            if ($roleIds === [] && !$direct) {
+                throw AdminAccessException::invalid('ADMIN_ROLE_REQUIRED', 'An administrator role is required.');
+            }
+            $member = $this->createPendingInTransaction($actor, $email, $displayName, $initialPassword, $roleIds === []);
             if ($primaryDepartmentId !== null) {
                 $member = $this->updateInTransaction(
                     $actor,
@@ -79,7 +82,7 @@ final readonly class MemberAdminService
             }
 
             $this->replaceJobsInTransaction($actor, (int) $member['id'], $jobIds);
-            return $this->configureAdministratorInTransaction($actor, $member, $roleIds, $enabled);
+            return $this->configureAdministratorInTransaction($actor, $member, $roleIds === [] ? $member['role_ids'] : $roleIds, $enabled);
         });
     }
 
@@ -264,6 +267,7 @@ final readonly class MemberAdminService
         string $email,
         string $displayName,
         ?string $initialPassword,
+        bool $defaultRole = true,
     ): array {
         try {
             $identifier = EmailAddress::fromString($email)->value();
@@ -320,6 +324,7 @@ final readonly class MemberAdminService
             ]);
         } else {
             $memberId = (int) $existing['id'];
+            $this->assertProtectedRoleChanges($actor, $this->memberRoleIds($actor->tenantId, $memberId));
             TenantMember::where('tenant_id', $actor->tenantId)->where('id', $memberId)->update([
                 'display_name' => $displayName,
                 'status' => 'pending',
@@ -333,6 +338,10 @@ final readonly class MemberAdminService
             ]);
             MemberRole::where('tenant_id', $actor->tenantId)
                 ->where('tenant_member_id', $memberId)->delete();
+        }
+        if ($defaultRole && (new TenantRoleNodeGrantStore())->source($actor->tenantId) === 'direct') {
+            TenantSystemRoles::assign($actor->tenantId, $memberId,
+                TenantSystemRoles::id($actor->tenantId, TenantSystemRoles::MEMBER), $now, $actor->memberId);
         }
         $this->bumpTenantAuthorization($actor->tenantId, $now);
         $this->recordAudit($actor, 'tenant.member.pending-created', 'core.member.create', $memberId);
@@ -434,6 +443,67 @@ final readonly class MemberAdminService
         ));
     }
 
+    /** @return array{items:list<array{id:int,name:string,revision:int}>,total:int} */
+    public function superAdminRecoveryCandidates(TenantContext $actor, PageRequest $page, string $search): array
+    {
+        $this->assertRecoveryOwner($actor);
+        $query = TenantMember::where('tenant_id', $actor->tenantId)->where('status', 'active');
+        if ($search !== '') {
+            $query->where(static function ($candidate) use ($search): void {
+                $candidate->whereLike('display_name', '%' . $search . '%');
+                if (ctype_digit($search)) {
+                    $candidate->whereOr('id', (int) $search);
+                }
+            });
+        }
+        $total = (int) (clone $query)->count();
+        $rows = $query->order('display_name,id')->limit($page->offset(), $page->pageSize)
+            ->field('id,display_name,authorization_revision')->select()->toArray();
+        return ['items' => array_map(static fn(array $row): array => [
+            'id' => (int) $row['id'], 'name' => $row['display_name'], 'revision' => (int) $row['authorization_revision'],
+        ], $rows), 'total' => $total];
+    }
+
+    /** Restore exactly one system administrator membership through the fixed Owner path. */
+    public function recoverSuperAdmin(TenantContext $actor, int $memberId, int $expectedRevision, string $reason): void
+    {
+        $reason = trim($reason);
+        if ($reason === '' || mb_strlen($reason) > 500) {
+            throw AdminAccessException::invalid('MEMBER_RECOVERY_REASON_REQUIRED', 'A change reason of at most 500 characters is required.');
+        }
+        Db::transaction(function () use ($actor, $memberId, $expectedRevision, $reason): void {
+            $this->requireTenantStatus($actor->tenantId, 'active', true);
+            $this->assertRecoveryOwner($actor);
+            $member = $this->requireMember($actor->tenantId, $memberId, true);
+            if ($member['status'] !== 'active') {
+                throw AdminAccessException::conflict('MEMBER_RECOVERY_TARGET_INACTIVE', 'The selected tenant member must be active.');
+            }
+            if ((int) $member['authorization_revision'] !== $expectedRevision) {
+                throw AdminAccessException::revisionMismatch();
+            }
+            $adminRoleId = TenantSystemRoles::id($actor->tenantId, TenantSystemRoles::SUPER_ADMIN);
+            if (MemberRole::where('tenant_id', $actor->tenantId)->where('tenant_member_id', $memberId)
+                ->where('role_id', $adminRoleId)->value('role_id') !== null) {
+                return;
+            }
+            $now = $this->now();
+            TenantSystemRoles::assign($actor->tenantId, $memberId, $adminRoleId, $now, $actor->memberId);
+            TenantMember::where('tenant_id', $actor->tenantId)->where('id', $memberId)
+                ->where('authorization_revision', $expectedRevision)->inc('authorization_revision')->update(['updated_at' => $now]);
+            $this->bumpTenantAuthorization($actor->tenantId, $now);
+            $this->audit->tenantMember($actor, 'tenant.member.super-admin-recovered', 'core.member.super-admin.recover',
+                'member', (string) $memberId, ['change_reason' => $reason, 'role_id' => (string) $adminRoleId]);
+        });
+    }
+
+    private function assertRecoveryOwner(TenantContext $actor): void
+    {
+        if ((new TenantRoleNodeGrantStore())->source($actor->tenantId) !== 'direct'
+            || !$this->actorHasSystemRole($actor, [TenantSystemRoles::OWNER])) {
+            throw new AdminAccessException('MEMBER_RECOVERY_OWNER_REQUIRED', 403, 'An active tenant owner must restore the administrator.');
+        }
+    }
+
     /** @param list<int> $roleIds */
     private function assertRoleIdsLimit(array $roleIds): void
     {
@@ -471,10 +541,16 @@ final readonly class MemberAdminService
         if (!$keepsOwner) {
             $this->assertOwnerRemovalAllowed($actor->tenantId, $memberId);
         }
-        $oldRoleIds = array_map('intval', MemberRole::where('tenant_id', $actor->tenantId)->where('tenant_member_id', $memberId)->order('role_id')->column('role_id'));
-        MemberRole::where('tenant_id', $actor->tenantId)->where('tenant_member_id', $memberId)->delete();
+        $oldRoleIds = $this->memberRoleIds($actor->tenantId, $memberId);
+        $added = array_values(array_diff($roleIds, $oldRoleIds));
+        $removed = array_values(array_diff($oldRoleIds, $roleIds));
+        $this->assertProtectedRoleChanges($actor, [...$added, ...$removed]);
+        if ($removed !== []) {
+            MemberRole::where('tenant_id', $actor->tenantId)->where('tenant_member_id', $memberId)
+                ->whereIn('role_id', $removed)->delete();
+        }
         $now = $this->now();
-        if ($roleIds !== []) {
+        if ($added !== []) {
             MemberRole::insertAll(array_map(
                 static fn(int $roleId): array => [
                     'tenant_id' => $actor->tenantId,
@@ -483,7 +559,7 @@ final readonly class MemberAdminService
                     'assigned_by_member_id' => $actor->memberId,
                     'assigned_at' => $now,
                 ],
-                $roleIds,
+                $added,
             ));
         }
         if (TenantMember::where('tenant_id', $actor->tenantId)->where('id', $memberId)
@@ -495,7 +571,7 @@ final readonly class MemberAdminService
         }
         $this->bumpTenantAuthorization($actor->tenantId, $now);
         $this->recordAudit($actor, 'tenant.member.roles-replaced', 'core.member.role.assign', $memberId);
-        if (array_diff($oldRoleIds, $roleIds) !== []) {
+        if ($removed !== []) {
             $this->audit->recordRevocation(
                 $actor,
                 $actor->tenantId,
@@ -509,6 +585,39 @@ final readonly class MemberAdminService
         }
 
         return $this->get($actor->tenantId, $memberId);
+    }
+
+    /** @param list<string> $keys */
+    private function actorHasSystemRole(TenantContext $actor, array $keys): bool
+    {
+        return MemberRole::alias('assignment')
+            ->join('tenant_member member', 'member.id = assignment.tenant_member_id AND member.tenant_id = assignment.tenant_id')
+            ->join('role role', 'role.id = assignment.role_id AND role.tenant_id = assignment.tenant_id')
+            ->join('tenant tenant', "tenant.id = assignment.tenant_id AND tenant.status = 'active'")
+            ->where('assignment.tenant_id', $actor->tenantId)->where('assignment.tenant_member_id', $actor->memberId)
+            ->where('member.account_id', $actor->accountId)->where('member.status', 'active')
+            ->where('role.status', 'active')->where('role.is_builtin', 1)->whereIn('role.key', $keys)
+            ->value('role.id') !== null;
+    }
+
+    /** @return list<int> */
+    private function memberRoleIds(int $tenantId, int $memberId): array
+    {
+        return array_map('intval', MemberRole::where('tenant_id', $tenantId)->where('tenant_member_id', $memberId)
+            ->order('role_id')->column('role_id'));
+    }
+
+    /** @param list<int> $changedRoleIds Roles added, removed, activated or deactivated. */
+    private function assertProtectedRoleChanges(TenantContext $actor, array $changedRoleIds): void
+    {
+        if ($changedRoleIds === [] || (new TenantRoleNodeGrantStore())->source($actor->tenantId) !== 'direct') {
+            return;
+        }
+        $superAdmin = Role::where('tenant_id', $actor->tenantId)->whereIn('id', $changedRoleIds)
+            ->where('key', TenantSystemRoles::SUPER_ADMIN)->where('is_builtin', 1)->value('id') !== null;
+        if ($superAdmin && !$this->actorHasSystemRole($actor, [TenantSystemRoles::OWNER, TenantSystemRoles::SUPER_ADMIN])) {
+            throw new AdminAccessException('MEMBER_SUPER_ADMIN_ASSIGNMENT_FORBIDDEN', 403, 'Only a tenant owner or super administrator may change this assignment.');
+        }
     }
 
     /** @param list<string> $fromStatuses
@@ -554,6 +663,7 @@ final readonly class MemberAdminService
         if (in_array($nextStatus, ['suspended', 'left'], true)) {
             $this->assertOwnerRemovalAllowed($actor->tenantId, $memberId);
         }
+        $this->assertProtectedRoleChanges($actor, $this->memberRoleIds($actor->tenantId, $memberId));
         $now = $this->now();
         $data = [
             'status' => $nextStatus,

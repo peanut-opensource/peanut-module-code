@@ -8,6 +8,10 @@ use DateTimeImmutable;
 use DateTimeZone;
 use PeanutAdmin\Modules\Identity\Audit\AuditService;
 use PeanutAdmin\Kernel\Auth\TenantContext;
+use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
+use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeAuthorization;
+use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeGrantStore;
+use PeanutAdmin\Modules\Identity\Authorization\TenantSystemRoles;
 use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
 use PeanutAdmin\Modules\Identity\Persistence\Model\Permission;
 use PeanutAdmin\Modules\Identity\Persistence\Model\Role;
@@ -19,7 +23,12 @@ use think\facade\Db;
 
 final readonly class RoleAdminService
 {
-    public function __construct(private AuditService $audit, private TenantEntitlementService $entitlements) {}
+    public function __construct(
+        private AuditService $audit,
+        private TenantEntitlementService $entitlements,
+        private TenantRoleNodeGrantStore $nodeStore = new TenantRoleNodeGrantStore(),
+        private ?TenantRoleNodeAuthorization $nodeAuthorization = null,
+    ) {}
 
     /** @return array{items: list<array<string, mixed>>, total: int} */
     public function list(int $tenantId, \PeanutAdmin\Kernel\Authorization\Application\PageRequest $page): array
@@ -47,6 +56,9 @@ final readonly class RoleAdminService
     /** @return array{items: list<array<string, mixed>>, total: int} */
     public function permissionCatalog(int $tenantId, \PeanutAdmin\Kernel\Authorization\Application\PageRequest $page, string $search = ''): array
     {
+        if ($this->nodeStore->source($tenantId) === 'direct') {
+            throw AdminAccessException::conflict('TENANT_LEGACY_AUTHORIZATION_CLOSED', 'This tenant uses direct role node assignments.');
+        }
         $query = $this->assignablePermissionQuery($tenantId);
         if ($search !== '') {
             $query->whereLike('key|name', '%' . $search . '%');
@@ -77,6 +89,9 @@ final readonly class RoleAdminService
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
+            if ($this->nodeStore->source($actor->tenantId, true) === 'direct') {
+                $this->nodeStore->initialize($actor->tenantId, $roleId);
+            }
             $this->bumpTenant($actor->tenantId, $now);
             $this->recordAudit($actor, 'tenant.role.created', 'core.role.create', $roleId);
 
@@ -96,6 +111,7 @@ final readonly class RoleAdminService
             $this->lockTenant($actor->tenantId, false);
             $role = $this->requireRole($actor->tenantId, $roleId, true);
             $this->assertRevision($role, $expectedRevision);
+            $this->assertSystemRoleEditable($role);
             $now = $this->now();
             if (Role::where('tenant_id', $actor->tenantId)->where('id', $roleId)
                 ->where('authorization_revision', $expectedRevision)->update([
@@ -163,6 +179,9 @@ final readonly class RoleAdminService
 
         return $this->transaction(function () use ($actor, $roleId, $permissionKeys, $expectedRevision): array {
             $this->lockTenant($actor->tenantId, false);
+            if ($this->nodeStore->source($actor->tenantId, true) !== 'legacy') {
+                throw AdminAccessException::conflict('TENANT_LEGACY_AUTHORIZATION_CLOSED', 'This tenant uses direct role node assignments.');
+            }
             $role = $this->requireRole($actor->tenantId, $roleId, true);
             $this->assertRevision($role, $expectedRevision);
             if ((int) $role['is_builtin'] === 1 && $role['key'] === 'core.tenant-owner') {
@@ -171,6 +190,7 @@ final readonly class RoleAdminService
                     'Tenant owner core permissions are fixed by the release catalog.',
                 );
             }
+            $this->assertSystemRoleEditable($role);
             $permissions = $this->assignablePermissions($actor->tenantId, $permissionKeys);
             if (count($permissions) !== count($permissionKeys)) {
                 throw \PeanutAdmin\Kernel\Authorization\Application\AdminAccessException::invalid(
@@ -220,6 +240,152 @@ final readonly class RoleAdminService
 
             return $this->get($actor->tenantId, $roleId);
         });
+    }
+
+    public function nodes(TenantContext $actor, int $roleId): array
+    {
+        $role = $this->requireRole($actor->tenantId, $roleId, false);
+        return $this->nodeView($actor, $role);
+    }
+
+    public function platformNodes(int $tenantId, int $roleId): array
+    {
+        $role = $this->requireRole($tenantId, $roleId, false);
+        return $this->nodeView($tenantId, $role);
+    }
+
+    /** @param list<string> $nodeKeys @param list<string>|null $apiIds */
+    public function replaceNodes(
+        TenantContext $actor,
+        int $roleId,
+        array $nodeKeys,
+        int $expectedRevision,
+        string $changeReason,
+        ?array $apiIds = null,
+    ): array {
+        $tenantId = $actor->tenantId;
+        $changeReason = trim($changeReason);
+        if (!array_is_list($nodeKeys) || count($nodeKeys) > 1000
+            || array_filter($nodeKeys, static fn($key): bool => !is_string($key) || $key === '' || strlen($key) > 160) !== []
+            || count(array_unique($nodeKeys)) !== count($nodeKeys) || $changeReason === '' || mb_strlen($changeReason) > 500) {
+            throw AdminAccessException::invalid('TENANT_ROLE_NODES_INVALID', 'Distinct node keys and a reason are required.');
+        }
+        if ($apiIds !== null && (!array_is_list($apiIds) || count($apiIds) > 1000
+            || array_filter($apiIds, static fn($id): bool => !is_string($id) || preg_match('/^[a-f0-9]{64}$/D', $id) !== 1) !== []
+            || count(array_unique($apiIds)) !== count($apiIds))) {
+            throw AdminAccessException::invalid('TENANT_ROLE_APIS_INVALID', 'Distinct registered API identifiers are required.');
+        }
+
+        $authority = $this->nodeAuthority();
+
+        return $this->transaction(function () use ($actor, $tenantId, $roleId, $nodeKeys, $expectedRevision, $changeReason, $apiIds, $authority): array {
+            $authority->lockTenantAuthorizationSources($tenantId);
+            if ($this->nodeStore->source($tenantId, true) !== 'direct') {
+                throw AdminAccessException::conflict('TENANT_DIRECT_AUTHORIZATION_INACTIVE', 'The direct role source has not been selected.');
+            }
+            if (!$authority->canRecoverAuthorization($actor)
+                && $authority->grantedOperations($actor, ['core.role.permission.assign']) === []) {
+                throw new AdminAccessException('TENANT_ROLE_NODE_WRITE_FORBIDDEN', 403, 'Role assignment capability is required.');
+            }
+            $role = $this->requireRole($tenantId, $roleId, true);
+            $this->assertRevision($role, $expectedRevision);
+            if ($role['status'] !== 'active') {
+                throw AdminAccessException::conflict('TENANT_ROLE_NOT_ACTIVE', 'Only an active role can be assigned nodes.');
+            }
+            if ((int) $role['is_builtin'] === 1 && $role['key'] === TenantSystemRoles::OWNER) {
+                throw AdminAccessException::conflict('TENANT_OWNER_PERMISSIONS_FIXED', 'Tenant owner nodes are fixed by the release catalog.');
+            }
+            $this->assertSystemRoleEditable($role);
+
+            $before = $this->nodeStore->nodeKeys($tenantId, $roleId);
+            $previousApis = $this->nodeStore->apiIds($tenantId, $roleId);
+            $nextApis = $apiIds ?? $previousApis;
+            $addedApis = array_values(array_diff($nextApis, $previousApis));
+            $apiOptions = $authority->standaloneApiOptions($actor, $addedApis);
+            foreach ($addedApis as $id) {
+                if (!($apiOptions[$id]['assignable'] ?? false)) {
+                    throw AdminAccessException::invalid('TENANT_ROLE_API_NOT_ASSIGNABLE', 'A selected independent API is outside the administrator’s assignable scope.');
+                }
+            }
+            $added = array_values(array_diff($nodeKeys, $before));
+            $removed = array_values(array_diff($before, $nodeKeys));
+            $oldNodeIds = $removed === [] ? [] : $this->nodeStore->nodeIds($tenantId, $roleId, $before);
+            $assignable = $authority->roleAssignableNodes($actor, $added, true);
+            foreach ($added as $key) {
+                if (!($assignable[$key]['assignable'] ?? false)) {
+                    throw AdminAccessException::invalid('TENANT_ROLE_NODE_NOT_ASSIGNABLE', 'A selected node is outside the tenant administrator’s assignable scope.');
+                }
+            }
+            $nodeIds = $this->nodeStore->nodeIds($tenantId, $roleId, array_values(array_intersect($before, $nodeKeys)));
+            $nodeIds = [...$nodeIds, ...array_column($assignable, 'id')];
+            $this->nodeStore->replace($tenantId, $roleId, $nodeIds);
+            if ($apiIds !== null) {
+                $this->nodeStore->replaceApis($tenantId, $roleId, $nextApis);
+            }
+            $now = $this->now();
+            if (Role::where('tenant_id', $tenantId)->where('id', $roleId)
+                ->where('authorization_revision', $expectedRevision)->update([
+                    'authorization_revision' => new Raw('authorization_revision + 1'), 'updated_at' => $now,
+                ]) !== 1) {
+                throw AdminAccessException::revisionMismatch();
+            }
+            $this->bumpTenant($tenantId, $now);
+            $after = $this->nodeStore->nodeKeys($tenantId, $roleId);
+            $this->audit->tenantMember($actor, 'tenant.role.nodes-replaced', 'core.role.permission.assign',
+                'role', (string) $roleId, ['before' => $before, 'after' => $after, 'api_ids_before' => $previousApis,
+                    'api_ids_after' => $nextApis, 'change_reason' => $changeReason]);
+            if ($removed !== []) {
+                sort($oldNodeIds, SORT_NUMERIC);
+                sort($nodeIds, SORT_NUMERIC);
+                $this->recordRoleRevocations(
+                    $actor, $roleId, 'role_nodes_removed',
+                    ['authorization_revision' => $expectedRevision, 'node_ids' => $oldNodeIds],
+                    ['authorization_revision' => $expectedRevision + 1, 'node_ids' => $nodeIds],
+                );
+            }
+            if (array_diff($previousApis, $nextApis) !== []) {
+                sort($nextApis, SORT_STRING);
+                $this->recordRoleRevocations(
+                    $actor, $roleId, 'role_apis_removed',
+                    ['authorization_revision' => $expectedRevision, 'api_ids' => $previousApis],
+                    ['authorization_revision' => $expectedRevision + 1, 'api_ids' => $nextApis],
+                );
+            }
+            $role['authorization_revision'] = $expectedRevision + 1;
+
+            return $this->nodeView($actor, $role);
+        });
+    }
+
+    private function nodeView(TenantContext|int $actor, array $role): array
+    {
+        $tenantId = $actor instanceof TenantContext ? $actor->tenantId : $actor;
+        $mode = $this->nodeStore->source($tenantId);
+        $nodeKeys = $mode === 'direct' ? $this->nodeStore->nodeKeys($tenantId, (int) $role['id']) : [];
+        $options = $mode === 'direct' ? $this->nodeAuthority()->roleAssignableNodes($actor) : [];
+        foreach ($options as &$node) {
+            unset($node['id']);
+        }
+        unset($node);
+        return [
+            'role_id' => (string) $role['id'], 'key' => $role['key'], 'mode' => $mode,
+            'revision' => (string) $role['authorization_revision'], 'node_keys' => $nodeKeys, 'nodes' => array_values($options),
+            'api_ids' => $mode === 'direct' ? $this->nodeStore->apiIds($tenantId, (int) $role['id']) : [],
+            'api_options' => $mode === 'direct' ? array_values($this->nodeAuthority()->standaloneApiOptions($actor)) : [],
+        ];
+    }
+
+    private function nodeAuthority(): TenantRoleNodeAuthorization
+    {
+        return $this->nodeAuthorization ?? app(TenantRoleNodeAuthorization::class);
+    }
+
+    private function assertSystemRoleEditable(array $role): void
+    {
+        if ((int) $role['is_builtin'] === 1
+            && ($role['key'] === TenantSystemRoles::OWNER || isset(TenantSystemRoles::DEFINITIONS[$role['key']]))) {
+            throw AdminAccessException::conflict('BUILTIN_ROLE_IMMUTABLE', 'The system role authorization is maintained by the tenant catalog.');
+        }
     }
 
     /** @return array<string, mixed> */
@@ -272,11 +438,13 @@ final readonly class RoleAdminService
         }
         $roleIds = array_map('intval', array_column($rows, 'id'));
         $permissionKeys = [];
-        foreach (RolePermission::alias('role_permission')
-            ->join('permission permission', 'permission.id = role_permission.permission_id')
-            ->where('role_permission.tenant_id', $tenantId)->whereIn('role_permission.role_id', $roleIds)
-            ->field(['role_permission.role_id', 'permission.key'])->order('permission.key')->select()->toArray() as $permission) {
-            $permissionKeys[(int) $permission['role_id']][] = (string) $permission['key'];
+        if ($this->nodeStore->source($tenantId) === 'legacy') {
+            foreach (RolePermission::alias('role_permission')
+                ->join('permission permission', 'permission.id = role_permission.permission_id')
+                ->where('role_permission.tenant_id', $tenantId)->whereIn('role_permission.role_id', $roleIds)
+                ->field(['role_permission.role_id', 'permission.key'])->order('permission.key')->select()->toArray() as $permission) {
+                $permissionKeys[(int) $permission['role_id']][] = (string) $permission['key'];
+            }
         }
         foreach ($rows as &$row) {
             $row = [
@@ -317,13 +485,14 @@ final readonly class RoleAdminService
 
     private function recordRoleRevocations(TenantContext $actor, int $roleId, string $reason, array $before, array $after): void
     {
+        $tenantId = $actor->tenantId;
         $cursor = 0;
         do {
-            $members = \PeanutAdmin\Modules\Identity\Persistence\Model\MemberRole::where('tenant_id', $actor->tenantId)
+            $members = \PeanutAdmin\Modules\Identity\Persistence\Model\MemberRole::where('tenant_id', $tenantId)
                 ->where('role_id', $roleId)->where('tenant_member_id', '>', $cursor)->order('tenant_member_id')->limit(100)->column('tenant_member_id');
             foreach ($members as $memberId) {
                 $cursor = (int) $memberId;
-                $this->audit->recordRevocation($actor, $actor->tenantId, $cursor, 'role', (string) $roleId, $reason, $before, $after);
+                $this->audit->recordRevocation($actor, $tenantId, $cursor, 'role', (string) $roleId, $reason, $before, $after);
             }
         } while (count($members) === 100);
     }

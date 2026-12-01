@@ -8,28 +8,28 @@ if (($peanutRouteApplication ?? null) !== 'adminapi') {
     return;
 }
 Route::group(function (): void {
-    Route::post('peanut.document.suggestion.create', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionSuggestionController::class,'createSuggestion']);
-    Route::post('peanut.document.suggestion.accept', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionSuggestionController::class,'acceptSuggestion']);
-    Route::post('peanut.document.suggestion.reject', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionSuggestionController::class,'rejectSuggestion']);
-    Route::get('peanut.document.changes', [DocumentController::class,'changes']);
-    Route::get('peanut.document.comments', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionCommentController::class,'threads']);
-    Route::get('peanut.document.comment.thread', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionCommentController::class,'thread']);
-    Route::post('peanut.document.comment.create', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionCommentController::class,'createThread']);
-    Route::post('peanut.document.comment.reply', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionCommentController::class,'reply']);
-    Route::post('peanut.document.comment.resolve', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionCommentController::class,'resolve']);
-    Route::post('peanut.document.comment.reopen', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionCommentController::class,'reopen']);
-    Route::get('peanut.document.detail', [DocumentController::class,'detail']);
-    Route::get('peanut.document.versions', [DocumentController::class,'versions']);
-    Route::get('peanut.document.capabilities', [DocumentController::class,'capabilities']);
-    Route::get('peanut.document.operation', [DocumentController::class,'operation']);
-    Route::get('peanut.document.target', [DocumentController::class,'target']);
-    Route::post('peanut.document.target.cancel', [DocumentController::class,'cancelTarget']);
-    Route::post('peanut.document.solo.save', [DocumentController::class,'soloSave']);
-    Route::post('peanut.document.resource.bind', [DocumentController::class,'bindResource']);
-    Route::post('peanut.document.version.create', [DocumentController::class,'createVersion']);
-    Route::post('peanut.document.version.restore', [DocumentController::class,'restoreVersion']);
-    Route::post('peanut.document.archive', [DocumentController::class,'archive']);
-    Route::post('peanut.document.restore', [DocumentController::class,'restore']);
+    Route::post('v1/document/document-revision-suggestion/create-suggestion', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionSuggestionController::class,'createSuggestion'])->option(['peanut_permission' => 'peanut.document.suggestion.create']);
+    Route::post('v1/document/document-revision-suggestion/accept-suggestion', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionSuggestionController::class,'acceptSuggestion'])->option(['peanut_permission' => 'peanut.document.suggestion.accept']);
+    Route::post('v1/document/document-revision-suggestion/reject-suggestion', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionSuggestionController::class,'rejectSuggestion'])->option(['peanut_permission' => 'peanut.document.suggestion.reject']);
+    Route::get('v1/document/document/changes', [DocumentController::class,'changes'])->option(['peanut_permission' => 'peanut.document.changes']);
+    Route::get('v1/document/document-revision-comment/threads', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionCommentController::class,'threads'])->option(['peanut_authenticated_module' => 'peanut.document']);
+    Route::get('v1/document/document-revision-comment/thread', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionCommentController::class,'thread'])->option(['peanut_authenticated_module' => 'peanut.document']);
+    Route::post('v1/document/document-revision-comment/create-thread', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionCommentController::class,'createThread'])->option(['peanut_authenticated_module' => 'peanut.document']);
+    Route::post('v1/document/document-revision-comment/reply', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionCommentController::class,'reply'])->option(['peanut_authenticated_module' => 'peanut.document']);
+    Route::post('v1/document/document-revision-comment/resolve', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionCommentController::class,'resolve'])->option(['peanut_authenticated_module' => 'peanut.document']);
+    Route::post('v1/document/document-revision-comment/reopen', [\PeanutAdmin\Modules\Document\Controller\DocumentRevisionCommentController::class,'reopen'])->option(['peanut_authenticated_module' => 'peanut.document']);
+    Route::get('v1/document/document/detail', [DocumentController::class,'detail'])->option(['peanut_authenticated_module' => 'peanut.document']);
+    Route::get('v1/document/document/versions', [DocumentController::class,'versions'])->option(['peanut_authenticated_module' => 'peanut.document']);
+    Route::get('v1/document/document/capabilities', [DocumentController::class,'capabilities'])->option(['peanut_authenticated_module' => 'peanut.document']);
+    Route::get('v1/document/document/operation', [DocumentController::class,'operation'])->option(['peanut_authenticated_module' => 'peanut.document']);
+    Route::get('v1/document/document/target', [DocumentController::class,'target'])->option(['peanut_authenticated_module' => 'peanut.document']);
+    Route::post('v1/document/document/cancel-target', [DocumentController::class,'cancelTarget'])->option(['peanut_authenticated_module' => 'peanut.document']);
+    Route::post('v1/document/document/solo-save', [DocumentController::class,'soloSave'])->option(['peanut_authenticated_module' => 'peanut.document']);
+    Route::post('v1/document/document/bind-resource', [DocumentController::class,'bindResource'])->option(['peanut_authenticated_module' => 'peanut.document']);
+    Route::post('v1/document/document/create-version', [DocumentController::class,'createVersion'])->option(['peanut_authenticated_module' => 'peanut.document']);
+    Route::post('v1/document/document/restore-version', [DocumentController::class,'restoreVersion'])->option(['peanut_authenticated_module' => 'peanut.document']);
+    Route::post('v1/document/document/archive', [DocumentController::class,'archive'])->option(['peanut_authenticated_module' => 'peanut.document']);
+    Route::post('v1/document/document/restore', [DocumentController::class,'restore'])->option(['peanut_authenticated_module' => 'peanut.document']);
 })->middleware([
     \app\adminapi\http\middleware\LoginMiddleware::class,
     [\app\common\infrastructure\module\OfficialModuleMiddleware::class,['peanut.document','http.admin']],

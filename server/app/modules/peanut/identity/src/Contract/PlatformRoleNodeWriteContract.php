@@ -12,10 +12,8 @@ use PeanutAdmin\Modules\Identity\Platform\Authorization\PlatformRoleDirectGrantS
 use think\facade\Db;
 
 /**
- * Source-only HTTP application contract, not a route or independent grant
- * writer. The future Code controller injects the current native
- * PlatformRoleNodeSource::authoritativeCandidate resolver; neither client
- * metadata nor a second host-owned authorization source is trusted.
+ * Platform role node read and write contract. The Code controller supplies
+ * the native node resolver while the module owns authorization and persistence.
  */
 final readonly class PlatformRoleNodeWriteContract
 {
@@ -24,6 +22,56 @@ final readonly class PlatformRoleNodeWriteContract
         private PlatformAccessAdminService $writer,
         private PlatformRoleDirectGrantStore $direct,
     ) {}
+
+    /** @param callable(array<string,mixed>):array<string,mixed> $trustedSource */
+    public function read(PlatformContext $actor, array $payload, callable $trustedSource): array
+    {
+        $this->assertPermissions($actor, false);
+        $this->fields($payload, ['role_id']);
+        $roleId = $this->positive($payload['role_id']);
+
+        return Db::transaction(function () use ($roleId, $trustedSource): array {
+            if ($this->direct->source() !== 'direct') {
+                throw AdminAccessException::conflict('PLATFORM_DIRECT_AUTHORIZATION_INACTIVE', 'The direct role source is not active.');
+            }
+            $role = Db::name('platform_role')->where('id', $roleId)->field('id,key,revision,status,is_builtin')->find();
+            if ($role === null) {
+                throw AdminAccessException::notFound();
+            }
+            $revision = (int) $role['revision'];
+            $fixed = $role['key'] === 'platform.bootstrap-owner' && (int) $role['is_builtin'] === 1;
+            if (!$fixed && Db::name('platform_role_direct_state')->where('platform_role_id', $roleId)
+                ->where('role_revision', $revision)->value('platform_role_id') === null) {
+                throw AdminAccessException::conflict('PLATFORM_DIRECT_ROLE_NOT_MIGRATED', 'Role direct authorization does not match its revision.');
+            }
+            $selected = Db::name('platform_role_node')->alias('node')
+                ->join('platform_role_direct_state state', 'state.platform_role_id = node.platform_role_id')
+                ->where('node.platform_role_id', $roleId)->where('state.role_revision', $revision)
+                ->order('node.node_key')->column('node.node_key');
+            $resolved = $trustedSource($this->candidate($roleId, $revision, []));
+            $nodes = $resolved['nodes'];
+            $labels = Db::name('system_menu')->where('scope', 'platform')->where('status', 'active')
+                ->whereIn('key', array_column($nodes, 'key'))->column('name', 'key');
+            foreach ($nodes as &$node) {
+                if (isset($labels[$node['key']])) {
+                    $node['label'] = $labels[$node['key']];
+                }
+            }
+            unset($node);
+            $apiIds = array_values(array_unique(array_merge([], ...array_column($nodes, 'api_ids'))));
+            $endpoints = $apiIds === [] ? [] : Db::name('system_api')->whereIn('id', $apiIds)
+                ->where('audience', 'platform')->field('id,method,path')->order('method,path')->select()->toArray();
+            return [
+                'role_id' => (string) $roleId,
+                'expected_revision' => (string) $revision,
+                'node_keys' => $selected,
+                'nodes' => $nodes,
+                'endpoints' => $endpoints,
+                'editable' => $role['status'] === 'active' && !$fixed,
+                'expected_catalog_sha256' => $this->direct->catalogDigest($resolved['nodes'], includeLegacy: false),
+            ];
+        });
+    }
 
     /**
      * Compute the revision and exact node/API + instance directory precondition.
@@ -47,6 +95,7 @@ final readonly class PlatformRoleNodeWriteContract
                 throw AdminAccessException::conflict('PLATFORM_ROLE_INACTIVE', 'A current active Platform role is required.');
             }
             $revision = (int) $row['revision'];
+            $mode = $this->direct->source();
             $request = $this->candidate($roleId, $revision, $keys);
             $resolved = $trustedSource($request);
             $this->direct->selectedNodes($resolved, $roleId, $revision, $keys);
@@ -54,22 +103,21 @@ final readonly class PlatformRoleNodeWriteContract
                 'role_id' => (string) $roleId,
                 'expected_revision' => (string) $revision,
                 'node_keys' => $keys,
-                'expected_catalog_sha256' => $this->direct->catalogDigest($resolved['nodes']),
-                'source_mode' => $this->direct->source(),
+                'expected_catalog_sha256' => $this->direct->catalogDigest($resolved['nodes'], includeLegacy: $mode === 'legacy'),
+                'source_mode' => $mode,
             ];
         });
     }
 
     /**
-     * Validate the future HTTP request without authorizing or publishing a
-     * route. The native writer repeats revision, catalog, actor and lock checks
-     * inside its own transaction and emits the native audited response.
+     * The native writer verifies the revision, directory and actor inside the
+     * audited transaction.
      *
      * @param array<string,mixed> $payload
      * @param callable(array<string,mixed>):array<string,mixed> $trustedSource
      * @return array<string,mixed>
      */
-    public function save(PlatformContext $actor, array $payload, callable $trustedSource): array
+    public function save(PlatformContext $actor, array $payload, callable $trustedSource, bool $requireDirect = false): array
     {
         $this->assertPermissions($actor, true);
         $this->direct->assertReady();
@@ -88,17 +136,26 @@ final readonly class PlatformRoleNodeWriteContract
             throw AdminAccessException::invalid('CHANGE_REASON_INVALID', 'A bounded change reason is required.');
         }
         return $this->writer->replaceRoleNodes(
-            $actor, $roleId, $nodeKeys, $revision, $digest, trim($reason), $trustedSource,
+            $actor, $roleId, $nodeKeys, $revision, $digest, trim($reason), $trustedSource, $requireDirect,
         );
     }
 
     private function assertPermissions(PlatformContext $actor, bool $write): void
     {
-        foreach (['platform.role.read', 'platform.permission.api.read', 'platform.operator.read'] as $permission) {
-            $this->authorization->assertAllowed($actor, $permission);
+        $required = ['platform.role.read', 'platform.permission.api.read', 'platform.operator.read'];
+        if ($this->direct->source() === 'direct') {
+            $facts = $this->direct->operatorGrantFacts($actor->operatorId, $actor->accountId);
+            if (array_diff($required, $facts['prerequisite_keys']) !== []
+                || ($write && !in_array('platform.role.permission.assign', $facts['permission_keys'], true))) {
+                throw new \PeanutAdmin\Kernel\Authorization\AuthorizationException();
+            }
+            return;
         }
         if ($write) {
-            $this->authorization->assertAllowed($actor, 'platform.role.permission.assign');
+            $required[] = 'platform.role.permission.assign';
+        }
+        foreach ($required as $permission) {
+            $this->authorization->assertAllowed($actor, $permission);
         }
     }
 

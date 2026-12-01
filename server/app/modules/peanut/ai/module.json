@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "key": "peanut.ai",
+  "name": "Peanut AI",
+  "description": "租户 AI 目录、凭据及异步生成任务",
+  "version": "1.0.1-rc.10",
+  "kernel_constraint": "^1.0",
+  "license": "Apache-2.0",
+  "php_package": "peanut-business/peanut-ai",
+  "web_package": "@peanut-admin/peanut-ai",
+  "dependencies": [
+    {
+      "module_key": "peanut.identity",
+      "version": "^4.0.0-rc.32"
+    },
+    {
+      "module_key": "peanut.settings",
+      "version": "^1.0"
+    },
+    {
+      "module_key": "peanut.task",
+      "version": "^1.0"
+    }
+  ],
+  "backend": {
+    "provider": "PeanutAdmin\\Modules\\Ai\\ModuleProvider",
+    "menus": "resources/menus.json",
+    "permissions": "resources/permissions.json",
+    "migrations": "database/migrations"
+  },
+  "frontend": {
+    "entry": "web/src/modules/peanut-ai/contribution.ts"
+  },
+  "database": {
+    "owned_tables": [
+      "pa_ai_catalog",
+      "pa_ai_task"
+    ]
+  },
+  "contracts": {
+    "exports": [
+      "PeanutAdmin\\Modules\\Ai\\Contract\\SubscriptionAdapter",
+      "PeanutAdmin\\Modules\\Ai\\Facade\\Ai"
+    ],
+    "events": []
+  },
+  "tenant": {
+    "enableable": true,
+    "disable_behavior": "reject_new_operations",
+    "requires": [
+      "peanut.identity",
+      "peanut.settings",
+      "peanut.task"
+    ]
+  }
+}

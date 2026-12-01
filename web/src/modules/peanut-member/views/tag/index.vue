@@ -1,8 +1,17 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.member', 'menu.member.tag']" />
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('menu.member.tag') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('memberTag.page.description') }}
+      </p>
+      <template #actions>
+        <el-button v-if="canAdd" type="primary" :icon="Plus" @click="handleAdd">
+          {{ $t('memberTag.operation.add') }}
+        </el-button>
+      </template>
+    </PageHeader>
     <el-card class="general-card">
-      <template #header>{{ $t('menu.member.tag') }}</template>
       <CrudPage
         :loading="loading"
         :data="renderData"
@@ -13,16 +22,6 @@
         row-key="id"
         border
       >
-        <template #toolbar>
-          <el-row v-if="canAdd">
-            <el-col :span="12">
-              <el-button type="primary" @click="handleAdd">
-                <template #icon><Plus /></template>
-                {{ $t('memberTag.operation.add') }}
-              </el-button>
-            </el-col>
-          </el-row>
-        </template>
         <template #columns>
           <el-table-column
             v-if="canEdit || canDelete"
@@ -98,11 +97,12 @@
         </el-button>
       </template>
     </el-dialog>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
   import { computed } from 'vue';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { useI18n } from 'vue-i18n';
   import { useRoute } from 'vue-router';
   import { Plus } from '@element-plus/icons-vue';

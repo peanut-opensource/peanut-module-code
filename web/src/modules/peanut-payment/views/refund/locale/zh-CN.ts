@@ -1,4 +1,5 @@
 export default {
+  'refund.page.description': '查看退款金额、处理状态和操作记录。',
   'menu.finance.refund': '退款记录',
   'refund.stat.total': '累计退款金额（元）',
   'refund.stat.ing': '退款中金额（元）',

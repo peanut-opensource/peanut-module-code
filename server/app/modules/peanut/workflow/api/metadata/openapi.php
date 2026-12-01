@@ -180,7 +180,7 @@ $workflowMaintenance = static function (string $name, array $body, string $descr
 };
 $workflowDiagnostics = $operation('getWorkflowTaskDiagnostics',
     $ref('WorkflowTaskDiagnostics'), $workflowInstanceScope);
-$workflowDiagnostics['description'] = 'Current Workflow diagnostics.read plus current Task jobs.read authorization; optional Task jobs.manage only determines available recovery actions.';
+$workflowDiagnostics['description'] = 'Current Workflow diagnostics.read plus current Task jobs.read authorization; the Task retry endpoint grant determines available recovery actions.';
 $workflowDiagnostics['responses']['422'] = ['$ref' => '#/components/responses/WorkflowRuntimeError'];
 // WorkflowDefinitionController::index returns tenant-scoped, DB-paginated summaries.
 // This existing public Admin API currently has no built-in Web page caller, but
@@ -204,83 +204,83 @@ $recover['requestBody'] = ['required' => true, 'content' => ['application/json' 
     'properties' => ['sequence_no' => $integer, 'outbox_key' => $text + ['nullable' => true],
         'expected_job_revision' => $integer + ['nullable' => true], 'strategy' => ['type' => 'string', 'enum' => ['retry_original', 'reauthorize']]]]]]];
 return ['paths' => [
-    '/adminapi/api/v1/workflow/definitions' => ['get' => $workflowDefinitionList],
-    '/adminapi/api/v1/workflow/definitions/{moduleKey}/{workflowKey}' => ['get' =>
+    '/adminapi/v1/workflow/workflow-definition/index' => ['get' => $workflowDefinitionList],
+    '/adminapi/v1/workflow/workflow-definition/detail/{moduleKey}/{workflowKey}' => ['get' =>
         $designerRead('getWorkflowDesignerDefinition', $ref('WorkflowDesignerDefinition'))],
-    '/adminapi/api/v1/workflow/definitions/{moduleKey}/{workflowKey}/scenario' => ['get' =>
+    '/adminapi/v1/workflow/workflow-definition/scenario/{moduleKey}/{workflowKey}' => ['get' =>
         $designerRead('getWorkflowDesignerScenario', $ref('WorkflowDesignerScenario'))],
     // WorkflowDesignerPage: save -> validate/preview -> publish -> activate/retire.
-    '/adminapi/api/v1/workflow/definitions/{moduleKey}/{workflowKey}/draft' => ['put' =>
+    '/adminapi/v1/workflow/workflow-definition/save-draft/{moduleKey}/{workflowKey}' => ['put' =>
         $designerWrite('saveWorkflowDesignerDraft', $ref('WorkflowDesignerSaveReceipt'),
             $designerDraft, true, $designerDefinitionParams)],
-    '/adminapi/api/v1/workflow/definitions/validate' => ['post' =>
+    '/adminapi/v1/workflow/workflow-definition/validate-graph' => ['post' =>
         $designerWrite('validateWorkflowDesignerGraph', $ref('WorkflowDesignerValidationReceipt'),
             $designerValidate, false)],
-    '/adminapi/api/v1/workflow/definitions/preview' => ['post' =>
+    '/adminapi/v1/workflow/workflow-definition/preview' => ['post' =>
         $designerWrite('previewWorkflowDesignerGraph', $ref('WorkflowDesignerPreviewReceipt'),
             $designerPreview, false)],
-    '/adminapi/api/v1/workflow/definitions/{moduleKey}/{workflowKey}/publish' => ['post' =>
+    '/adminapi/v1/workflow/workflow-definition/publish/{moduleKey}/{workflowKey}' => ['post' =>
         $designerWrite('publishWorkflowDesignerDefinition', $ref('WorkflowDesignerPublishReceipt'),
             $designerRevision, true, $designerDefinitionParams)],
-    '/adminapi/api/v1/workflow/definitions/{moduleKey}/{workflowKey}/activate' => ['post' =>
+    '/adminapi/v1/workflow/workflow-definition/activate/{moduleKey}/{workflowKey}' => ['post' =>
         $designerWrite('activateWorkflowDesignerDefinition', $ref('WorkflowDesignerStatusReceipt'),
             $designerActivation, true, $designerDefinitionParams)],
-    '/adminapi/api/v1/workflow/definitions/{moduleKey}/{workflowKey}/retire' => ['post' =>
+    '/adminapi/v1/workflow/workflow-definition/retire/{moduleKey}/{workflowKey}' => ['post' =>
         $designerWrite('retireWorkflowDesignerDefinition', $ref('WorkflowDesignerStatusReceipt'),
             $designerRevision, true, $designerDefinitionParams)],
-    '/adminapi/api/v1/workflow/definitions/{moduleKey}/{workflowKey}/summary' => ['get' => $operation('getWorkflowStartSummary', $ref('WorkflowStartSummary'), [
+    '/adminapi/v1/workflow/workflow/summary/{moduleKey}/{workflowKey}' => ['get' => $operation('getWorkflowStartSummary', $ref('WorkflowStartSummary'), [
         ['in' => 'path', 'name' => 'moduleKey', 'required' => true, 'schema' => $text],
         ['in' => 'path', 'name' => 'workflowKey', 'required' => true, 'schema' => $text],
         ['in' => 'query', 'name' => 'subject_type', 'required' => true, 'schema' => $text],
         ['in' => 'query', 'name' => 'subject_key', 'required' => true, 'schema' => $text],
     ])],
-    '/adminapi/api/v1/workflow/instances' => ['post' => $workflowStart],
-    '/adminapi/api/v1/workflow/inbox' => ['get' => $workflowInbox],
-    '/adminapi/api/v1/workflow/instances/{instanceKey}' => ['get' =>
+    '/adminapi/v1/workflow/workflow/start' => ['post' => $workflowStart],
+    '/adminapi/v1/workflow/workflow/inbox' => ['get' => $workflowInbox],
+    '/adminapi/v1/workflow/workflow/instance/{instanceKey}' => ['get' =>
         $operation('getWorkflowRuntimeInstance', $ref('WorkflowRuntimeInstance'), $instance)],
-    '/adminapi/api/v1/workflow/tasks/{workItemKey}/claim' => ['post' =>
+    '/adminapi/v1/workflow/workflow/claim/{workItemKey}' => ['post' =>
         $workflowTaskWrite('claimWorkflowTask', $taskPlain)],
-    '/adminapi/api/v1/workflow/tasks/{workItemKey}/release' => ['post' =>
+    '/adminapi/v1/workflow/workflow/release/{workItemKey}' => ['post' =>
         $workflowTaskWrite('releaseWorkflowTask', $taskPlain)],
-    '/adminapi/api/v1/workflow/tasks/{workItemKey}/decisions' => ['post' =>
+    '/adminapi/v1/workflow/workflow/decide/{workItemKey}' => ['post' =>
         $workflowTaskWrite('decideWorkflowTask', $taskDecision)],
-    '/adminapi/api/v1/workflow/tasks/{workItemKey}/completions' => ['post' =>
+    '/adminapi/v1/workflow/workflow/complete/{workItemKey}' => ['post' =>
         $workflowTaskWrite('completeWorkflowTask', $taskCompletion)],
-    '/adminapi/api/v1/workflow/tasks/{workItemKey}/return' => ['post' =>
+    '/adminapi/v1/workflow/workflow/return-task/{workItemKey}' => ['post' =>
         $workflowTaskWrite('returnWorkflowTask', $taskReturn)],
-    '/adminapi/api/v1/workflow/tasks/{workItemKey}/resubmit' => ['post' =>
+    '/adminapi/v1/workflow/workflow/resubmit/{workItemKey}' => ['post' =>
         $workflowTaskWrite('resubmitWorkflowTask', $taskResubmit)],
-    '/adminapi/api/v1/workflow/instances/{instanceKey}/diagnostics' => [
+    '/adminapi/v1/workflow/workflow/diagnostics/{instanceKey}' => [
         'get' => $workflowDiagnostics],
-    '/adminapi/api/v1/workflow/instances/{instanceKey}/reconcile' => ['post' =>
+    '/adminapi/v1/workflow/workflow/reconcile/{instanceKey}' => ['post' =>
         $workflowMaintenance('reconcileWorkflowServiceTask', $workflowReconcile,
-            'Requires current Workflow diagnostics.read, Task jobs.manage, terminal original Task and exact instance/node/job revisions; cannot infer Task state from UI.')],
-    '/adminapi/api/v1/workflow/instances/{instanceKey}/recover' => ['post' =>
+            'Requires current Workflow diagnostics.read, Task read access, terminal original Task and exact instance/node/job revisions; cannot infer Task state from UI.')],
+    '/adminapi/v1/workflow/workflow/recover/{instanceKey}' => ['post' =>
         $workflowMaintenance('recoverWorkflowServiceTask', $workflowRecover,
-            'Requires current Workflow diagnostics.retry, Task jobs.manage and authorized current business effect; recovery of dead original job is bound to the same frozen effect identity.')],
-    '/adminapi/api/v1/workflow/instances/{instanceKey}/withdraw' => ['post' =>
+            'Requires current Workflow diagnostics.retry, Task retry access and authorized current business effect; recovery of dead original job is bound to the same frozen effect identity.')],
+    '/adminapi/v1/workflow/workflow/withdraw/{instanceKey}' => ['post' =>
         $workflowMaintenance('withdrawWorkflowInstance', $workflowInstanceChange,
             'Only initiating member before substantive action, with current Workflow instance.withdraw authorization.')],
-    '/adminapi/api/v1/workflow/instances/{instanceKey}/terminate' => ['post' =>
+    '/adminapi/v1/workflow/workflow/terminate/{instanceKey}' => ['post' =>
         $workflowMaintenance('terminateWorkflowInstance', $workflowTerminate,
-            'Requires Workflow instance.terminate. Outstanding Task effects require current Task jobs.manage, cancelled terminal evidence and matching original Task revision.')],
-    '/adminapi/api/v1/workflow/instances/{instanceKey}/retry' => ['post' =>
+            'Requires Workflow instance.terminate. Outstanding Task effects require current Task read access, cancelled terminal evidence and matching original Task revision.')],
+    '/adminapi/v1/workflow/workflow/retry/{instanceKey}' => ['post' =>
         $workflowMaintenance('retryBlockedWorkflowInstance', $workflowInstanceChange,
             'Requires Workflow diagnostics.retry. Ordinary blocked node retry may not replace an existing Task job or resolve frozen assignee pools implicitly.')],
-    '/adminapi/api/v1/workflow/instances/{instanceKey}/reassign' => ['post' =>
+    '/adminapi/v1/workflow/workflow/reassign/{instanceKey}' => ['post' =>
         $workflowMaintenance('reassignWorkflowPendingItem', $workflowReassign,
             'Requires Workflow diagnostics.reassign and current eligible assignee in the same tenant; CAS on both instance and work-item revision.')],
-    '/adminapi/api/v1/workflow/instances/{instanceKey}/materials' => ['get' => $operation('getWorkflowFrozenMaterials', $ref('WorkflowFrozenMaterials'), $instance)],
-    '/adminapi/api/v1/workflow/instances/{instanceKey}/events' => ['get' => $operation('getWorkflowEvents', [
+    '/adminapi/v1/workflow/workflow/materials/{instanceKey}' => ['get' => $operation('getWorkflowFrozenMaterials', $ref('WorkflowFrozenMaterials'), $instance)],
+    '/adminapi/v1/workflow/workflow/events/{instanceKey}' => ['get' => $operation('getWorkflowEvents', [
         'type' => 'object', 'required' => ['items'], 'properties' => ['items' => ['type' => 'array', 'items' => $ref('WorkflowEvent')]],
     ], [...$instance, ['in' => 'query', 'name' => 'after_sequence', 'schema' => ['type' => 'integer', 'minimum' => 0]],
         ['in' => 'query', 'name' => 'page_size', 'schema' => $integer + ['maximum' => 100]]])],
-    '/adminapi/api/v1/workflow/instances/{instanceKey}/notifications' => ['get' => $operation('getWorkflowNotificationDiagnostics', [
+    '/adminapi/v1/workflow/workflow/notification-diagnostics/{instanceKey}' => ['get' => $operation('getWorkflowNotificationDiagnostics', [
         'type' => 'object', 'required' => ['items'], 'properties' => ['items' => ['type' => 'array', 'items' => $ref('WorkflowNotificationDiagnostic')]],
     ], [...$instance, ['in' => 'query', 'name' => 'page', 'schema' => $integer],
         ['in' => 'query', 'name' => 'page_size', 'schema' => $integer + ['maximum' => 100]]],
         ['page' => $integer, 'page_size' => $integer, 'total' => ['type' => 'integer', 'minimum' => 0]])],
-    '/adminapi/api/v1/workflow/instances/{instanceKey}/notifications/recover' => ['post' => $recover],
+    '/adminapi/v1/workflow/workflow/recover-notification/{instanceKey}' => ['post' => $recover],
 ], 'components' => ['schemas' => [
     // WorkflowQueries::definitionSummary + WorkflowJsonProjection::definition.
     'WorkflowDesignerGraphNode' => ['type' => 'object', 'additionalProperties' => false,

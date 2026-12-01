@@ -435,9 +435,10 @@ final readonly class WorkflowCommands
         foreach ($nodes as $node) {
             $job = $this->taskJobs->detail($taskContext, $node['task_job_key']);
             $actions = [];
-            if ($taskManage !== null && $taskManage->tenantContext === $c->tenantContext && $taskManage->resourceKey === 'peanut.task-job' && $taskManage->operation === 'manage' && in_array($job->status, ['dead', 'cancelled'], true) && $node['effect_receipt_json'] === null) {
+            if (in_array($job->status, ['dead', 'cancelled'], true) && $node['effect_receipt_json'] === null) {
                 $actions[] = 'reconcile';
-                if ($job->status === 'dead' && $instance['status'] === 'blocked' && $node['status'] === 'blocked') {
+                if ($taskManage !== null && $taskManage->tenantContext === $c->tenantContext && $taskManage->resourceKey === 'peanut.task-job' && $taskManage->operation === 'manage'
+                    && $job->status === 'dead' && $instance['status'] === 'blocked' && $node['status'] === 'blocked') {
                     try {
                         $this->authorize($c, $graph, $instance['subject_key'], 'retry', ['peanut.workflow.diagnostics.retry']);
                         $scenario = $this->scenario($c, $instance['module_key'], $instance['workflow_key'], $graph);
@@ -472,7 +473,7 @@ final readonly class WorkflowCommands
         WorkflowGraph::keys($r, $recover ? ['expected_revision', 'node_execution_key', 'expected_node_revision', 'expected_job_revision', 'strategy', 'comment'] : ['expected_revision', 'node_execution_key', 'expected_node_revision', 'expected_job_revision', 'comment']);
         $this->comment($r['comment'], true);
         if ($this->taskJobs === null || $this->tasks === null || $taskContext->tenantContext !== $c->tenantContext
-            || $taskContext->resourceKey !== 'peanut.task-job' || $taskContext->operation !== 'manage'
+            || $taskContext->resourceKey !== 'peanut.task-job' || ($recover ? $taskContext->operation !== 'manage' : !in_array($taskContext->operation, ['read', 'manage'], true))
             || ($recover && !in_array($r['strategy'], ['retry_original', 'reauthorize'], true))) {
             throw WorkflowException::assignmentDenied();
         }

@@ -1,4 +1,6 @@
 export default {
+  'importExport.tableActions': '表格操作',
+  'configurationTransfer.page.description': '导出当前配置，或预览并应用已有配置包。',
   'menu.system.configurationTransfer': '配置转移',
   'importExport.drafts.downloadTemplate': '下载导入模板',
   'importExport.drafts.title': '导入资讯草稿',
@@ -55,10 +57,12 @@ export default {
   'configurationTransfer.message.exported': '配置包已下载',
   'configurationTransfer.message.applied': '配置包已应用',
   'configurationTransfer.error.invalidJson': '配置包不是有效的 JSON 对象',
-  'configurationTransfer.error.applyUnconfirmed': '请先重新导出并预检当前状态，不要直接重复提交。',
+  'configurationTransfer.error.applyUnconfirmed':
+    '请先重新导出并预检当前状态，不要直接重复提交。',
   'configurationTransfer.error.requestFailed': '配置转移请求失败',
   'menu.system.importExportOperations': '导入导出任务',
   'importExport.title': '导入导出任务',
+  'importExport.taskList': '任务列表',
   'importExport.description': '查看当前租户的数据处理任务、进度和结果文件。',
   'importExport.refresh': '刷新',
   'importExport.createDescription':
@@ -82,9 +86,12 @@ export default {
   'importExport.error': '操作未能完成，请检查输入并重试。',
   'importExport.mappingInvalid':
     '列映射必须是非空 JSON 对象，键为 CSV 表头，值为目标字段字符串。',
-  'importExport.actionAccepted': '任务已由服务器受理；请在任务列表确认最终状态，受理不等于处理完成。',
-  'importExport.actionUnknown': '本次任务提交结果未确认；请先刷新并核对任务记录，不要直接重复提交。',
-  'importExport.actionRefreshFailed': '服务器已确认受理，但后续任务列表刷新失败；不要重复提交。',
+  'importExport.actionAccepted':
+    '任务已由服务器受理；请在任务列表确认最终状态，受理不等于处理完成。',
+  'importExport.actionUnknown':
+    '本次任务提交结果未确认；请先刷新并核对任务记录，不要直接重复提交。',
+  'importExport.actionRefreshFailed':
+    '服务器已确认受理，但后续任务列表刷新失败；不要重复提交。',
   'importExport.actionOperationKey': '操作编号',
   'importExport.actionTaskKey': '任务编号',
   'importExport.actionReviewed': '我已核对任务列表与目标状态，允许重新操作',
@@ -103,7 +110,8 @@ export default {
   'importExport.filePermissionRequired': '需要独立的文件原件下载权限',
   'importExport.previewErrors': '查看错误行',
   'importExport.previewTitle': '错误行定位',
-  'importExport.previewHint': '仅显示行号、字段和错误码；不显示原始数据。可下载完整报告。',
+  'importExport.previewHint':
+    '仅显示行号、字段和错误码；不显示原始数据。可下载完整报告。',
   'importExport.previewTruncated': '这里只显示前 20 条，请下载完整错误报告。',
   'importExport.rowNumber': 'CSV 行号（含表头）',
   'importExport.columnKey': '字段',

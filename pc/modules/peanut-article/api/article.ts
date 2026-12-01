@@ -84,7 +84,7 @@ export function getPcIndex<TDecoration>(client: ArticleRequestClient) {
       all?: Article[];
       article?: Article[];
       decorate?: TDecoration;
-    }>('api/pc/index', undefined, false)
+    }>('api/v1/article/consumer-article/pc-index', undefined, false)
     .then((data) => ({
       all: data.all?.map(publicArticle),
       article: data.article?.map(publicArticle),
@@ -93,7 +93,7 @@ export function getPcIndex<TDecoration>(client: ArticleRequestClient) {
 }
 
 export function getArticleCategories(client: ArticleRequestClient) {
-  return client.get<ArticleCategory[]>('api/article/cate', undefined, false);
+  return client.get<ArticleCategory[]>('api/v1/article/consumer-article/cate', undefined, false);
 }
 
 export function getArticles(
@@ -102,7 +102,7 @@ export function getArticles(
 ) {
   return client
     .get<PageData<Article>>(
-      'api/article/lists',
+      'api/v1/article/consumer-article/lists',
       {
         cid: params.cid,
         keyword: params.keyword,
@@ -117,7 +117,7 @@ export function getArticles(
 export function getArticleDetail(client: ArticleRequestClient, id: number) {
   return client
     .get<ArticleDetail & { collect?: boolean }>(
-      'api/article/detail',
+      'api/v1/article/consumer-article/detail',
       { id },
       false
     )
@@ -132,7 +132,7 @@ export async function getArticleCollectState(
   client: ArticleRequestClient,
   id: number
 ) {
-  const detail = await client.get<unknown>('api/article/detail', { id });
+  const detail = await client.get<unknown>('api/v1/article/consumer-article/detail', { id });
   if (
     typeof detail !== 'object' ||
     detail === null ||
@@ -166,11 +166,11 @@ export async function getArticleDetailOrNull(
 }
 
 export function addArticleCollect(client: ArticleRequestClient, id: number) {
-  return client.post('api/article/addCollect', { id });
+  return client.post('api/v1/article/consumer-article/add-collect', { id });
 }
 
 export function cancelArticleCollect(client: ArticleRequestClient, id: number) {
-  return client.post('api/article/cancelCollect', { id });
+  return client.post('api/v1/article/consumer-article/cancel-collect', { id });
 }
 
 export async function getArticleCollections(
@@ -179,7 +179,7 @@ export async function getArticleCollections(
   pageSize = 12
 ): Promise<PageData<ArticleCollectionItem>> {
   const page = await client.get<PageData<ArticleCollectionWireItem>>(
-    'api/article/collect',
+    'api/v1/article/consumer-article/collect',
     { page_no: pageNo, page_size: pageSize }
   );
   return {

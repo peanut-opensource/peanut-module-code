@@ -88,8 +88,9 @@ final class DemoAccountPolicy
         }
         $path = strtolower(trim($path, '/'));
         foreach ([
-            'menu/', 'core.menu.manage', 'role/', 'admin/add', 'admin/edit', 'admin/editself', 'admin/delete', 'admin/status',
-            'dept/', 'jobs/', 'config/', 'setting/', 'storage/setup', 'storage/change',
+            'auth/menu/', 'core.menu.manage', 'auth/role/', 'auth/data-policy/', 'auth/role-permission/',
+            'auth/admin/add', 'auth/admin/edit', 'auth/admin/delete', 'auth/admin/update-status',
+            'dept/', 'config/', 'setting/', 'storage/setup', 'storage/change',
             'decoration/',
         ] as $prefix) {
             if (str_starts_with($path, $prefix)) {

@@ -1,4 +1,7 @@
 export default {
+  'taskJobs.listActions': '列表操作',
+  'taskJobs.description': '查询后台作业状态、执行详情与处理结果。',
+  'systemCrontab.page.description': '配置计划任务并检查调度状态和最近执行时间。',
   'menu.system.crontab': '定时任务',
   'menu.system.taskJobs': '任务作业',
   'taskJobs.title': '任务作业',
@@ -31,10 +34,13 @@ export default {
   'taskJobs.error.requestId': '请求编号',
   'taskJobs.error.requestFailed': '任务作业请求失败（状态码 {status}）。',
   'taskJobs.error.serviceUnavailable': '无法连接任务作业服务。',
-  'taskJobs.feedback.cancelled': '取消已由服务器确认。当前作业状态以刷新后的结果为准。',
+  'taskJobs.feedback.cancelled':
+    '取消已由服务器确认。当前作业状态以刷新后的结果为准。',
   'taskJobs.feedback.retried': '重试已由服务器确认。请以最新作业状态为准。',
-  'taskJobs.feedback.refreshFailed': '操作已成功，但后续列表刷新失败；请手动重新加载，不要重复提交。',
-  'taskJobs.error.actionUnconfirmed': '操作结果未确认。请先手动刷新状态，再决定是否重试。',
+  'taskJobs.feedback.refreshFailed':
+    '操作已成功，但后续列表刷新失败；请手动重新加载，不要重复提交。',
+  'taskJobs.error.actionUnconfirmed':
+    '操作结果未确认。请先手动刷新状态，再决定是否重试。',
   'taskJobs.error.actionFailed': '无法完成任务作业操作。',
   'taskJobs.error.permissionDenied': '无权查看任务作业。',
   'taskJobs.confirm.cancel': '确定取消这项任务作业吗？',

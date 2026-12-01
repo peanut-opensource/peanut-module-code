@@ -11,7 +11,7 @@ use think\facade\Db;
 /** Bounded lifecycle projections for the trusted host; no grant of object access. */
 final readonly class WorkflowLifecycleQueries
 {
-    public function __construct(private TenantModuleStateQueries $modules, private \PeanutAdmin\Kernel\Module\ModuleAvailability $availability) {}
+    public function __construct(private \PeanutAdmin\Kernel\Module\ModuleAvailability $availability) {}
 
     public function assertAvailable(int $tenantId, bool $lock = false): void
     {
@@ -30,9 +30,6 @@ final readonly class WorkflowLifecycleQueries
     public function assertNewOperations(int $tenantId, bool $lock = false): void
     {
         $this->assertAvailable($tenantId, $lock);
-        if (!$this->modules->acceptsNewOperations($tenantId, 'peanut.workflow', $lock)) {
-            throw WorkflowException::blocked('Workflow is draining or disabled; new operations are stopped.');
-        }
     }
 
     public static function outstanding(?int $tenantId = null): int

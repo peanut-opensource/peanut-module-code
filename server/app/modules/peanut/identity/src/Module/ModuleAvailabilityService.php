@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Identity\Module;
 
+use app\common\execution\CurrentExecutionContext;
 use DateTimeImmutable;
 use PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries;
 use PeanutAdmin\Kernel\Tenancy\TenantScope;
@@ -12,7 +13,6 @@ final readonly class ModuleAvailabilityService implements \PeanutAdmin\Kernel\Mo
 {
     public function __construct(
         private \PeanutAdmin\Kernel\Module\CompiledModuleRegistry $registry,
-        private TenantEntitlementService $entitlements,
         private TenantModuleStateQueries $installations = new TenantModuleStateQueries(),
     ) {}
 
@@ -52,8 +52,13 @@ final readonly class ModuleAvailabilityService implements \PeanutAdmin\Kernel\Mo
         DateTimeImmutable $now,
         bool $lock = false,
     ): void {
-        if (!$this->entitlements->allowsModule($scope->tenantId(), $moduleKey, $now, $lock)) {
-            throw new \PeanutAdmin\Kernel\Module\ModuleException('MODULE_TENANT_NOT_EFFECTIVE', "Module {$moduleKey} is outside the tenant license entitlement.");
+        $tenantId = $scope->tenantId();
+        $current = app(CurrentExecutionContext::class)->current();
+        if ($current?->tenantId() !== null && $current->tenantId() !== $tenantId) {
+            throw new \DomainException('EXECUTION_TENANT_CONTEXT_MISMATCH');
+        }
+        if (!$this->installations->tenantIsActive($tenantId, $lock)) {
+            throw new \PeanutAdmin\Kernel\Module\ModuleException('CONTEXT_TENANT_REQUIRED', 'Tenant is not active.');
         }
     }
 }

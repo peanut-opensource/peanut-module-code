@@ -10,12 +10,12 @@ use think\facade\Route;
 if (($peanutRouteApplication ?? null) !== 'adminapi') {
     return;
 }
-Route::post('peanut.collaboration.transport', [TransportController::class,'resolve'])->middleware([
+Route::post('v1/collaboration/transport/resolve', [TransportController::class,'resolve'])->option(['peanut_permission' => 'peanut.collaboration.transport'])->middleware([
     \app\adminapi\http\middleware\LoginMiddleware::class,
     [\app\common\infrastructure\module\OfficialModuleMiddleware::class,['peanut.collaboration','http.admin']],
     \app\adminapi\http\middleware\AuthMiddleware::class,
 ]);
-Route::group('internal/collaboration/v1', function (): void {
+Route::group('v1/internal/collaboration/v1', function (): void {
     foreach (['authorize','check','load','store','receipt','references','target','recovery','revoke'] as $action) {
         Route::post($action, [InternalController::class,$action])->completeMatch();
     }

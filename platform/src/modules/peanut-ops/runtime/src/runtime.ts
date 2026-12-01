@@ -61,6 +61,7 @@ export interface OpsConsoleState {
   mutating: boolean;
   error: OpsConsoleError | null;
   logsError: OpsConsoleError | null;
+  maintenanceLoaded: boolean;
   maintenanceError: OpsConsoleError | null;
 }
 export interface OpsConsoleRuntimeOptions {
@@ -199,6 +200,7 @@ export const createOpsConsoleRuntime = (
     mutating: false,
     error: null,
     logsError: null,
+    maintenanceLoaded: false,
     maintenanceError: null,
   });
   const canReadMaintenance = options.canReadMaintenance ?? options.canRead;
@@ -238,6 +240,7 @@ export const createOpsConsoleRuntime = (
     state.loading = true;
     state.error = null;
     state.maintenanceError = null;
+    if (section !== 'overview') state.maintenanceLoaded = false;
     if (readsOverview && !options.canRead()) state.overview = null;
     if (section !== 'overview' && !canReadMaintenance())
       state.maintenance = null;
@@ -272,12 +275,13 @@ export const createOpsConsoleRuntime = (
           state.maintenanceError === null
             ? parseMaintenance(maintenanceResult.body)
             : null;
+        state.maintenanceLoaded = state.maintenanceError === null;
       }
     } catch {
       if (current === generation) {
-        if (section === 'maintenance')
+        if (readsMaintenance)
           state.maintenanceError = localError('OPS_STATUS_UNAVAILABLE');
-        else state.error = localError('OPS_STATUS_UNAVAILABLE');
+        if (readsOverview) state.error = localError('OPS_STATUS_UNAVAILABLE');
       }
     } finally {
       if (current === generation) state.loading = false;
@@ -397,6 +401,7 @@ export const createOpsConsoleRuntime = (
         return;
       }
       state.maintenance = parseMaintenance(result.body);
+      state.maintenanceLoaded = true;
     } catch {
       if (current === generation)
         state.maintenanceError = localError('OPS_INTERNAL_ERROR');
@@ -516,6 +521,7 @@ export const createOpsConsoleRuntime = (
       controllers.clear();
       state.overview = null;
       state.maintenance = null;
+      state.maintenanceLoaded = false;
       state.tasks = [];
       state.logs = [];
       state.logCursor = null;

@@ -1,4 +1,12 @@
 export default {
+  'article.tableActions': '表格操作',
+  'article.results.export': '导出',
+  'article.results.refresh': '刷新',
+  'article.recycle.title': '回收站',
+  'article.recycle.back': '返回文章',
+  'article.recycle.description': '查看已删除文章，并按权限恢复或永久删除。',
+  'article.edit.page.description': '编辑文章内容、设置分类与展示信息。',
+  'article.page.description': '按标题、分类和状态查找文章，并管理发布和回收记录。',
   'menu.article.list': '文章管理',
   'article.form.title': '标题',
   'article.form.title.placeholder': '请输入文章标题',

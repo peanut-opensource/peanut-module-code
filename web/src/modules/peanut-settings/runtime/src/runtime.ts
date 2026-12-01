@@ -57,7 +57,7 @@ export interface SettingsRuntimeState {
 
 export interface SettingsRuntime {
   readonly state: SettingsRuntimeState;
-  canManage: () => boolean;
+  canManage: (action: 'save' | 'unset') => boolean;
   load: () => Promise<void>;
   reload: (resourceKey: string) => Promise<void>;
   save: (resourceKey: string) => Promise<void>;
@@ -72,7 +72,7 @@ export interface SettingsRuntime {
 export interface SettingsRuntimeOptions {
   readonly transport: SettingsTransport;
   readonly canRead: () => boolean;
-  readonly canManage: () => boolean;
+  readonly canManage: (action: 'save' | 'unset') => boolean;
   readonly createIdempotencyKey?: () => string;
 }
 
@@ -428,7 +428,7 @@ export const createSettingsRuntime = (
 
   const save = async (key: string): Promise<void> => {
     const record = currentRecord(key);
-    if (!options.canManage()) {
+    if (!options.canManage('save')) {
       applyResourceValidationError(
         key,
         'You do not have permission to manage this setting.'
@@ -531,7 +531,7 @@ export const createSettingsRuntime = (
 
   const unset = async (key: string): Promise<void> => {
     const record = currentRecord(key);
-    if (!options.canManage()) {
+    if (!options.canManage('unset')) {
       applyResourceValidationError(
         key,
         'You do not have permission to manage this setting.'

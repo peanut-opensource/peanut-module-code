@@ -1,6 +1,12 @@
 <template>
-  <div class="container">
-    <el-card shadow="never">
+  <PageContent class="pa-page-stack">
+    <PageHeader>
+      <h1>{{ $t('menu.notice.channel') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('noticeChannel.page.description') }}
+      </p>
+    </PageHeader>
+    <el-card class="general-card" shadow="never">
       <!-- 短信渠道 -->
       <h3 class="section-title">
         {{ $t('notice.channel.sms') }}
@@ -108,10 +114,11 @@
         </el-tab-pane>
       </el-tabs>
     </el-card>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { reactive, ref, onMounted } from 'vue';
   import { useI18n } from 'vue-i18n';
   import { ElMessage } from 'element-plus';
@@ -183,10 +190,6 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    padding: 0 20px 20px;
-  }
-
   .section-title {
     margin: 0 0 16px;
     color: var(--el-text-color-primary);

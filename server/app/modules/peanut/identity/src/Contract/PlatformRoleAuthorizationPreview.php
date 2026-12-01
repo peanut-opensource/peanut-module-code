@@ -465,8 +465,7 @@ final readonly class PlatformRoleAuthorizationPreview
                 }
                 $current = $parent;
             }
-            if ($node['type'] === 'group' && $node['api_ids'] !== []) {
-                $unresolved[] = ['code' => 'group_cannot_grant_api', 'node_key' => $nodeKey];
+            if ($node['type'] === 'group' && $node['api_ids'] === []) {
                 continue;
             }
             $allAssignable = true;

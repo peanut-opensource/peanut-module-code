@@ -7,7 +7,7 @@ use Phinx\Db\Adapter\WrapperInterface;
 use Phinx\Migration\IrreversibleMigrationException;
 use think\migration\Migrator;
 
-/** Initial owned tables from the fixed application baseline; preserves existing data. */
+/** Installs the collaboration protocol schema. */
 final class InitialCollaborationSchema extends Migrator
 {
     /** @var array<string, string> */
@@ -38,7 +38,7 @@ CREATE TABLE `pa_collaboration_ticket` (
   `mode` varchar(8) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
   `issued_identity_json` json NOT NULL,
   `owner_reference_json` json NOT NULL,
-  `authorization_revision` varchar(255) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `authorization_revision` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `document_auth_revision` bigint unsigned NOT NULL,
   `issued_state_seq` bigint unsigned NOT NULL,
   `created_at` datetime(3) NOT NULL,
@@ -68,7 +68,7 @@ CREATE TABLE `pa_collaboration_room` (
   `service_instance_id` varchar(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `lease_epoch` bigint unsigned NOT NULL,
   `lease_expires_at` datetime(3) NOT NULL,
-  `status` varchar(16) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `status` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `accepted_through` bigint unsigned NOT NULL DEFAULT '0',
   `persisted_through` bigint unsigned NOT NULL DEFAULT '0',
   `persisted_state_seq` bigint unsigned NOT NULL,
@@ -95,23 +95,6 @@ CREATE TABLE `pa_collaboration_room` (
   CONSTRAINT `chk_collaboration_room_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'draining',_utf8mb4'recovery',_utf8mb4'closed')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
-        'pa_collaboration_runtime' => <<<'SQL'
-CREATE TABLE `pa_collaboration_runtime` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `instance_id` varchar(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `edition` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `config_revision` bigint unsigned NOT NULL,
-  `config_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `phase` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `drain_id` varchar(128) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
-  `plan_json` json DEFAULT NULL,
-  `receipt_json` json DEFAULT NULL,
-  `updated_at` datetime(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_collaboration_runtime_instance` (`instance_id`,`edition`),
-  CONSTRAINT `chk_collaboration_runtime_phase` CHECK ((`phase` in (_utf8mb4'prepared',_utf8mb4'active',_utf8mb4'draining',_utf8mb4'durably_drained',_utf8mb4'stopped')))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-SQL,
         'pa_collaboration_connection' => <<<'SQL'
 CREATE TABLE `pa_collaboration_connection` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -121,8 +104,8 @@ CREATE TABLE `pa_collaboration_connection` (
   `room_id` bigint unsigned NOT NULL,
   `lease_epoch` bigint unsigned NOT NULL,
   `mode` varchar(8) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
-  `status` varchar(16) COLLATE utf8mb4_0900_ai_ci NOT NULL,
-  `authorization_revision` varchar(255) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `status` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `authorization_revision` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `lease_expires_at` datetime(3) NOT NULL,
   `created_at` datetime(3) NOT NULL,
   `revoked_at` datetime(3) DEFAULT NULL,
@@ -220,8 +203,8 @@ CREATE TABLE `pa_collaboration_barrier` (
   `barrier_key` varchar(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `lease_epoch` bigint unsigned NOT NULL,
   `target_accepted_seq` bigint unsigned DEFAULT NULL,
-  `purpose` varchar(16) COLLATE utf8mb4_0900_ai_ci NOT NULL,
-  `status` varchar(16) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `purpose` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `status` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `input_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `committed_state_seq` bigint unsigned DEFAULT NULL,
   `committed_state_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,

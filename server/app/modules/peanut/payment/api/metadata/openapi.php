@@ -84,13 +84,13 @@ $page = [
 
 return [
     'paths' => [
-        '/adminapi/peanut.payment.settings.detail' => ['get' => $operation(
+        '/adminapi/v1/payment/pay-config/get-config' => ['get' => $operation(
             'getPaymentSettings',
             '查询支付渠道配置',
             'PaymentSettingsResponse',
             statuses: [401, 403],
         )],
-        '/adminapi/peanut.payment.settings.save' => ['post' => $operation(
+        '/adminapi/v1/payment/pay-config/set-config' => ['post' => $operation(
             'savePaymentSettings',
             '保存支付渠道配置',
             'PaymentMutationResponse',
@@ -101,13 +101,13 @@ return [
             ],
             statuses: [400, 401, 403, 422],
         )],
-        '/adminapi/peanut.payment.recharge-settings.detail' => ['get' => $operation(
+        '/adminapi/v1/payment/recharge-setting/config' => ['get' => $operation(
             'getPaymentRechargeSettings',
             '查询充值配置',
             'PaymentRechargeSettingsResponse',
             statuses: [401, 403],
         )],
-        '/adminapi/peanut.payment.recharge-settings.save' => ['post' => $operation(
+        '/adminapi/v1/payment/recharge-setting/save' => ['post' => $operation(
             'savePaymentRechargeSettings',
             '保存充值配置',
             'PaymentMutationResponse',
@@ -115,7 +115,7 @@ return [
             errors: ['RECHARGE_CHANNEL_DISABLED'],
             statuses: [400, 401, 403, 409, 422],
         )],
-        '/adminapi/peanut.payment.recharge.list' => ['get' => $operation(
+        '/adminapi/v1/payment/recharge/lists' => ['get' => $operation(
             'listPaymentRecharges',
             '查询充值订单',
             'PaymentAdminRechargeListResponse',
@@ -135,7 +135,7 @@ return [
             ],
             statuses: [401, 403, 422],
         )],
-        '/adminapi/peanut.payment.recharge.refund' => ['post' => $operation(
+        '/adminapi/v1/payment/recharge/refund' => ['post' => $operation(
             'refundPaymentRecharge',
             '发起充值退款',
             'PaymentMutationResponse',
@@ -155,7 +155,7 @@ return [
             [400, 401, 403, 404, 409, 422, 500],
             description: '渠道明确成功时退款记录进入成功；渠道明确失败时接口返回错误。若 gateway 报告 ERROR_RESULT_UNKNOWN，现实现保留 refund_status=0（退款中）并等待 refund:reconcile 收敛，但本接口仍返回成功消息；支付宝渠道受理后同样等待对账核对单笔金额。该消息不表示退款资金已到达终态。',
         )],
-        '/adminapi/peanut.payment.refund.retry' => ['post' => $operation(
+        '/adminapi/v1/payment/recharge/refund-again' => ['post' => $operation(
             'retryPaymentRefund',
             '重试失败退款',
             'PaymentMutationResponse',
@@ -168,13 +168,13 @@ return [
             statuses: [400, 401, 403, 404, 409, 422, 500],
             description: '重试会先把失败记录恢复为 refund_status=0（退款中）。若 gateway 报告 ERROR_RESULT_UNKNOWN，记录继续保持退款中并等待 refund:reconcile 收敛，但本接口仍返回成功消息；支付宝渠道受理后同样等待对账核对单笔金额。该消息不表示退款资金已到达终态。',
         )],
-        '/adminapi/peanut.payment.refund.stat' => ['get' => $operation(
+        '/adminapi/v1/payment/refund/stat' => ['get' => $operation(
             'getPaymentRefundStatistics',
             '查询退款统计',
             'PaymentRefundStatisticsResponse',
             statuses: [401, 403],
         )],
-        '/adminapi/peanut.payment.refund.list' => ['get' => $operation(
+        '/adminapi/v1/payment/refund/record' => ['get' => $operation(
             'listPaymentRefunds',
             '查询退款记录',
             'PaymentRefundListResponse',
@@ -193,7 +193,7 @@ return [
             errors: ['REFUND_EXPORT_UNSUPPORTED'],
             statuses: [400, 401, 403, 422],
         )],
-        '/adminapi/peanut.payment.refund.log' => ['get' => $operation(
+        '/adminapi/v1/payment/refund/log' => ['get' => $operation(
             'listPaymentRefundLogs',
             '查询退款操作日志',
             'PaymentRefundLogResponse',
@@ -201,7 +201,7 @@ return [
             statuses: [401, 403, 422],
         )],
 
-        '/api/payment/notify/wechat/{binding}' => ['post' => [
+        '/api/v1/payment/notify/wechat/{binding}' => ['post' => [
             'tags' => ['Payment'], 'operationId' => 'receiveWechatPaymentCallback',
             'summary' => '接收微信支付回调',
             'description' => '先用原始请求体和 Wechatpay-* 签名头完成绑定解析、验签和解密；仅 success 事件入账。已验签的 failed/pending（含未知渠道状态）不入账，但同样返回渠道确认。',
@@ -224,7 +224,7 @@ return [
                 'PAYMENT_CURRENCY_MISMATCH', 'PAYMENT_TENANT_INVALID',
             ],
         ]],
-        '/api/payment/notify/alipay/{binding}' => ['post' => [
+        '/api/v1/payment/notify/alipay/{binding}' => ['post' => [
             'tags' => ['Payment'], 'operationId' => 'receiveAlipayPaymentCallback',
             'summary' => '接收支付宝支付回调',
             'description' => '按 application/x-www-form-urlencoded 表单原值进行 RSA2 验签和绑定解析；仅 success 事件入账。已验签的 failed/pending（含未知渠道状态）不入账，但同样返回 success 文本。',
@@ -247,7 +247,7 @@ return [
             ],
         ]],
 
-        '/api/recharge/config' => ['get' => $operation(
+        '/api/v1/payment/member-recharge/config' => ['get' => $operation(
             'getMemberRechargeConfig',
             '查询会员充值配置',
             'PaymentMemberRechargeConfigResponse',
@@ -255,7 +255,7 @@ return [
             errors: ['MEMBER_NOT_FOUND'],
             statuses: [401, 403, 404, 422],
         )],
-        '/api/recharge/create' => ['post' => $operation(
+        '/api/v1/payment/member-recharge/create' => ['post' => $operation(
             'createMemberRecharge',
             '创建会员充值订单',
             'PaymentRechargeOrderResponse',
@@ -266,7 +266,7 @@ return [
             ],
             statuses: [400, 401, 403, 404, 409, 422],
         )],
-        '/api/recharge/prepay' => ['post' => $operation(
+        '/api/v1/payment/member-recharge/prepay' => ['post' => $operation(
             'prepayMemberRecharge',
             '创建充值预支付参数',
             'PaymentRechargePrepayResponse',
@@ -277,7 +277,7 @@ return [
             ],
             statuses: [400, 401, 403, 404, 409, 422, 500],
         )],
-        '/api/recharge/detail' => ['get' => $operation(
+        '/api/v1/payment/member-recharge/detail' => ['get' => $operation(
             'getMemberRecharge',
             '查询本人充值订单',
             'PaymentRechargeOrderResponse',
@@ -285,7 +285,7 @@ return [
             errors: ['RECHARGE_ORDER_NOT_FOUND'],
             statuses: [401, 403, 404, 422],
         )],
-        '/api/recharge/lists' => ['get' => $operation(
+        '/api/v1/payment/member-recharge/lists' => ['get' => $operation(
             'listMemberRecharges',
             '查询本人充值订单列表',
             'PaymentMemberRechargeListResponse',

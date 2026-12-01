@@ -13,6 +13,7 @@ use PeanutAdmin\Modules\Identity\Auth\SessionAuthenticationRecord;
 use PeanutAdmin\Modules\Identity\Auth\TenantAuthRepository;
 use PeanutAdmin\Modules\Identity\Auth\TenantChoice;
 use PeanutAdmin\Modules\Identity\Auth\TenantTokenPair;
+use PeanutAdmin\Modules\Identity\Auth\SessionLifetime;
 use PeanutAdmin\Kernel\Auth\ValidatedTenantSession;
 use PeanutAdmin\Modules\Identity\Identity\AccountStatus;
 use PeanutAdmin\Modules\Identity\Identity\CredentialStatus;
@@ -279,7 +280,7 @@ final class ThinkPhpTenantAuthRepository implements TenantAuthRepository
         if ((int) $principal['account_id'] !== (int) $accountId) {
             throw new DomainException('AUTH_SESSION_BINDING_CHANGED');
         }
-        $idleExpiresAt = min($now->modify('+8 hours'), $tokens->refreshExpiresAt);
+        $idleExpiresAt = SessionLifetime::idleExpiry($now, $tokens->accessExpiresAt, $tokens->refreshExpiresAt);
         $sessionId = (int) TenantSession::insertGetId([
             'session_key' => $sessionKey,
             'tenant_id' => $choice->tenantId,
@@ -292,7 +293,7 @@ final class ThinkPhpTenantAuthRepository implements TenantAuthRepository
             'issued_at' => $this->format($now),
             'last_seen_at' => $this->format($now),
             'idle_expires_at' => $this->format($idleExpiresAt),
-            'absolute_expires_at' => $this->format($tokens->refreshExpiresAt),
+            'absolute_expires_at' => $this->format(max($tokens->accessExpiresAt, $tokens->refreshExpiresAt)),
             'ip_address' => $ipAddress,
             'user_agent_hash' => $userAgentHash,
             'created_at' => $this->format($now),
@@ -387,7 +388,7 @@ final class ThinkPhpTenantAuthRepository implements TenantAuthRepository
         ]);
         TenantSession::where('id', $refresh->sessionId)->update([
             'last_seen_at' => $this->format($now),
-            'idle_expires_at' => $this->format(min($now->modify('+8 hours'), $refresh->absoluteExpiresAt)),
+            'idle_expires_at' => $this->format(SessionLifetime::idleExpiry($now, $tokens->accessExpiresAt, $tokens->refreshExpiresAt)),
             'updated_at' => $this->format($now),
         ]);
     }

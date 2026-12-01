@@ -1,104 +1,109 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.finance', 'menu.finance.recharge']" />
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('menu.finance.recharge') }}</h1>
+      <p class="pa-page-header__description">{{ $t('recharge.page.description') }}</p>
+    </PageHeader>
     <el-card class="general-card">
-      <template #header>{{ $t('menu.finance.recharge') }}</template>
       <el-alert type="warning" :closable="false" style="margin-bottom: 16px">
         {{ $t('recharge.alert') }}
       </el-alert>
 
-      <el-form :model="formModel" label-position="top">
-        <el-row :gutter="16">
-          <el-col :span="6">
-            <el-form-item prop="sn" :label="$t('recharge.form.sn')">
-              <el-input
-                v-model="formModel.sn"
-                clearable
-                :placeholder="$t('recharge.form.sn.placeholder')"
-                @keyup.enter="search"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item
-              prop="user_info"
-              :label="$t('recharge.form.userInfo')"
-            >
-              <el-input
-                v-model="formModel.user_info"
-                clearable
-                :placeholder="$t('recharge.form.userInfo.placeholder')"
-                @keyup.enter="search"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item prop="pay_way" :label="$t('recharge.form.payWay')">
-              <el-select
-                v-model="formModel.pay_way"
-                clearable
-                :placeholder="$t('recharge.form.payWay.placeholder')"
-                style="width: 100%"
-              >
-                <el-option
-                  v-for="item in payWayOptions"
-                  :key="item.value"
-                  :label="item.label"
-                  :value="item.value"
-                />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item
-              prop="pay_status"
-              :label="$t('recharge.form.payStatus')"
-            >
-              <el-select
-                v-model="formModel.pay_status"
-                clearable
-                :placeholder="$t('recharge.form.payStatus.placeholder')"
-                style="width: 100%"
-              >
-                <el-option
-                  v-for="item in payStatusOptions"
-                  :key="item.value"
-                  :label="item.label"
-                  :value="item.value"
-                />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item prop="timeRange" :label="$t('recharge.form.time')">
-              <el-date-picker
-                v-model="formModel.timeRange"
-                type="datetimerange"
-                value-format="YYYY-MM-DD HH:mm:ss"
-                clearable
-                style="width: 100%"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12" class="filter-actions">
-            <el-space>
-              <el-button type="primary" :icon="Search" @click="search">{{
-                $t('recharge.form.search')
-              }}</el-button>
-              <el-button :icon="Refresh" @click="reset">{{
-                $t('recharge.form.reset')
-              }}</el-button>
-              <el-button :icon="Download" @click="openExport">{{
-                $t('recharge.form.export')
-              }}</el-button>
-            </el-space>
-          </el-col>
-        </el-row>
+      <el-form
+        class="pa-page-filters pa-page-query"
+        :model="formModel"
+        label-position="left"
+        @submit.prevent="search"
+      >
+        <el-form-item prop="sn" :label="$t('recharge.form.sn')">
+          <el-input
+            v-model="formModel.sn"
+            clearable
+            :placeholder="$t('recharge.form.sn.placeholder')"
+            @keyup.enter="search"
+          />
+        </el-form-item>
+        <el-form-item
+          prop="user_info"
+          :label="$t('recharge.form.userInfo')"
+        >
+          <el-input
+            v-model="formModel.user_info"
+            clearable
+            :placeholder="$t('recharge.form.userInfo.placeholder')"
+            @keyup.enter="search"
+          />
+        </el-form-item>
+        <el-form-item prop="pay_way" :label="$t('recharge.form.payWay')">
+          <el-select
+            v-model="formModel.pay_way"
+            clearable
+            :placeholder="$t('recharge.form.payWay.placeholder')"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="item in payWayOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item
+          prop="pay_status"
+          :label="$t('recharge.form.payStatus')"
+        >
+          <el-select
+            v-model="formModel.pay_status"
+            clearable
+            :placeholder="$t('recharge.form.payStatus.placeholder')"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="item in payStatusOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item class="pa-page-filter-range" prop="timeRange" :label="$t('recharge.form.time')">
+          <el-date-picker
+            v-model="formModel.timeRange"
+            type="datetimerange"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            clearable
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item class="pa-page-filters__actions">
+          <el-space>
+            <el-button type="primary" :icon="Search" @click="search">
+              {{ $t('recharge.form.search') }}
+            </el-button>
+            <el-button :icon="Refresh" @click="reset">
+              {{ $t('recharge.form.reset') }}
+            </el-button>
+          </el-space>
+        </el-form-item>
       </el-form>
-
-      <el-divider style="margin-top: 0" />
-      <el-table v-loading="loading" row-key="id" :data="renderData" border>
-        <el-table-column :label="$t('recharge.columns.user')" width="180">
+      <TableResultsToolbar>
+        <template #actions>
+          <TableActionsMenu :label="$t('recharge.tableActions')" placement="bottom">
+            <el-dropdown-item :icon="Download" @click="openExport">
+              {{ $t('recharge.form.export') }}
+            </el-dropdown-item>
+          </TableActionsMenu>
+        </template>
+      </TableResultsToolbar>
+      <el-table
+        v-loading="loading"
+        class="pa-page-table"
+        row-key="id"
+        :data="renderData"
+        border
+      >
+        <el-table-column :label="$t('recharge.columns.user')" width="145">
           <template #default="{ row }"
             ><el-space
               ><el-avatar :size="40" :src="row.avatar">{{
@@ -111,19 +116,20 @@
         <el-table-column
           prop="sn"
           :label="$t('recharge.columns.sn')"
-          width="210"
+          min-width="165"
+          show-overflow-tooltip
         />
         <el-table-column
           prop="order_amount"
           :label="$t('recharge.columns.orderAmount')"
-          width="120"
+          width="104"
         />
         <el-table-column
           prop="pay_way_text"
           :label="$t('recharge.columns.payWay')"
-          width="110"
+          width="96"
         />
-        <el-table-column :label="$t('recharge.columns.payStatus')" width="110">
+        <el-table-column :label="$t('recharge.columns.payStatus')" width="96">
           <template #default="{ row }"
             ><span :class="{ 'pay-unpaid': row.pay_status === 0 }">{{
               row.pay_status_text
@@ -133,16 +139,16 @@
         <el-table-column
           prop="create_time"
           :label="$t('recharge.columns.createTime')"
-          width="180"
+          width="165"
         />
         <el-table-column
           prop="pay_time"
           :label="$t('recharge.columns.payTime')"
-          width="180"
+          width="165"
         />
         <el-table-column
           :label="$t('recharge.columns.operations')"
-          width="120"
+          width="100"
           fixed="right"
         >
           <template #default="{ row }">
@@ -159,6 +165,7 @@
             >
           </template>
         </el-table-column>
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
       <div class="pagination-wrapper">
         <el-pagination
@@ -233,21 +240,26 @@
         <el-button @click="exportVisible = false">取消</el-button>
         <el-button
           type="primary"
-          :disabled="exportInfoLoading || exportInfo.count <= 0 || exportLoading"
+          :disabled="
+            exportInfoLoading || exportInfo.count <= 0 || exportLoading
+          "
           :loading="exportLoading"
           @click="handleExport"
           >{{ $t('recharge.export.confirm') }}</el-button
         >
       </template>
     </el-dialog>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { computed, reactive, ref } from 'vue';
   import { ElMessage, ElMessageBox } from 'element-plus';
   import { Download, Refresh, Search } from '@element-plus/icons-vue';
   import { useI18n } from 'vue-i18n';
+  import TableActionsMenu from '@/components/crud/TableActionsMenu.vue';
+  import TableResultsToolbar from '@/components/crud/TableResultsToolbar.vue';
   import useLoading from '@/hooks/loading';
   import {
     exportRecharge,
@@ -453,19 +465,8 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    padding: 0 20px 20px 20px;
-  }
-
   .pay-unpaid {
     color: var(--el-color-danger);
-  }
-
-  .filter-actions {
-    display: flex;
-    align-items: flex-end;
-    justify-content: flex-end;
-    padding-bottom: 18px;
   }
 
   .pagination-wrapper {

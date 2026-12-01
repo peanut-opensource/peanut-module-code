@@ -49,7 +49,7 @@ export function beginWechatPc(
   returnPath: string
 ): Promise<OAuthBeginResult> {
   return client.post<OAuthBeginResult>(
-    'api/oauth/wechat/begin',
+    'api/v1/oauth/member-o-auth/begin',
     {
       scene: 'open_pc',
       return_path: returnPath,
@@ -64,7 +64,7 @@ export function callbackWechatPc(
   state: string
 ): Promise<OAuthCallbackResult> {
   return client.post<OAuthCallbackResult>(
-    'api/oauth/wechat/callback',
+    'api/v1/oauth/wechat/callback',
     {
       scene: 'open_pc',
       code,
@@ -87,7 +87,7 @@ export function completeWechat(
   payload: OAuthCompletePayload
 ): Promise<OAuthCompletedResult> {
   return client.post<OAuthCompletedResult>(
-    'api/oauth/wechat/complete',
+    'api/v1/oauth/member-o-auth/complete',
     payload,
     false
   );

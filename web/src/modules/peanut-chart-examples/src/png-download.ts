@@ -4,7 +4,7 @@
  * embedded browser this produced no download event although canvas was ready.
  * Match other working exports: use an object URL and a connected anchor.
  */
-export function downloadChartPng(
+export default function downloadChartPng(
   chart: { getDataURL(options: { type: 'png'; pixelRatio: number }): string },
   documentRef: Document = document,
   urlApi: Pick<typeof URL, 'createObjectURL' | 'revokeObjectURL'> = URL

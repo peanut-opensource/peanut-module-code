@@ -48,12 +48,10 @@
   defineOptions({ inheritAttrs: false });
   const props = defineProps<DocumentViewerOptions>();
   const surfaceProps = computed(() => {
-    const {
-      comments: _comments,
-      suggestions: _suggestions,
-      suggestionsReadOnly: _suggestionsReadOnly,
-      ...surface
-    } = props;
+    const surface: DocumentViewerOptions = { ...props };
+    delete surface.comments;
+    delete surface.suggestions;
+    delete surface.suggestionsReadOnly;
     return surface;
   });
   const emit = defineEmits<{

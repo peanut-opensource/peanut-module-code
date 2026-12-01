@@ -1,4 +1,5 @@
 export default {
+  'refund.page.description': 'Review refund amounts, processing status, and activity.',
   'menu.finance.refund': 'Refund Records',
   'refund.stat.total': 'Total Refunded (¥)',
   'refund.stat.ing': 'Refunding (¥)',

@@ -59,7 +59,7 @@ $pageParameters = [
 
 $memberContract = [
     'paths' => [
-        '/adminapi/peanut.member.list' => ['get' => $operation(
+        '/adminapi/v1/member/member/lists' => ['get' => $operation(
             'listAdminMembers',
             '查询会员列表或导出结果',
             'MemberAdminListResponse',
@@ -82,7 +82,7 @@ $memberContract = [
             errors: ['MEMBER_EXPORT_EMPTY', 'MEMBER_EXPORT_LIMIT_EXCEEDED', 'MEMBER_EXPORT_RANGE_EMPTY'],
             statuses: [400, 403],
         )],
-        '/adminapi/peanut.member.detail' => ['get' => $operation(
+        '/adminapi/v1/member/member/detail' => ['get' => $operation(
             'getAdminMember',
             '查询会员详情',
             'MemberAdminDetailResponse',
@@ -91,7 +91,7 @@ $memberContract = [
             errors: ['MEMBER_NOT_FOUND'],
             statuses: [403, 404],
         )],
-        '/adminapi/peanut.member.add' => ['post' => $operation(
+        '/adminapi/v1/member/member/add' => ['post' => $operation(
             'createAdminMember',
             '创建会员',
             'MemberMutationResponse',
@@ -100,7 +100,7 @@ $memberContract = [
             errors: ['MEMBER_TAG_SELECTION_INVALID'],
             statuses: [400, 403],
         )],
-        '/adminapi/peanut.member.edit' => ['post' => $operation(
+        '/adminapi/v1/member/member/edit' => ['post' => $operation(
             'updateAdminMemberField',
             '更新会员字段',
             'MemberMutationResponse',
@@ -109,7 +109,7 @@ $memberContract = [
             errors: ['MEMBER_NOT_FOUND'],
             statuses: [400, 403, 404, 409],
         )],
-        '/adminapi/peanut.member.update-status' => ['post' => $operation(
+        '/adminapi/v1/member/member/update-status' => ['post' => $operation(
             'updateAdminMemberStatus',
             '更新会员状态',
             'MemberMutationResponse',
@@ -118,7 +118,7 @@ $memberContract = [
             errors: ['MEMBER_NOT_FOUND'],
             statuses: [400, 403, 404],
         )],
-        '/adminapi/peanut.member.balance.adjust' => ['post' => $operation(
+        '/adminapi/v1/member/member/adjust-money' => ['post' => $operation(
             'adjustAdminMemberBalance',
             '调整会员余额',
             'MemberMutationResponse',
@@ -135,7 +135,7 @@ $memberContract = [
             ],
             [400, 403, 404, 409],
         )],
-        '/adminapi/peanut.member.tag.add' => ['post' => $operation(
+        '/adminapi/v1/member/member-tag/add' => ['post' => $operation(
             'createMemberTag',
             '创建会员标签',
             'MemberMutationResponse',
@@ -144,14 +144,14 @@ $memberContract = [
             errors: ['MEMBER_TAG_NAME_EXISTS'],
             statuses: [403, 409, 422],
         )],
-        '/adminapi/peanut.member.tag.list' => ['get' => $operation(
+        '/adminapi/v1/member/member-tag/lists' => ['get' => $operation(
             'listMemberTags',
             '查询会员标签',
             'MemberTagListResponse',
             'tenant_admin',
             statuses: [403],
         )],
-        '/adminapi/peanut.member.tag.edit' => ['post' => $operation(
+        '/adminapi/v1/member/member-tag/edit' => ['post' => $operation(
             'updateMemberTag',
             '更新会员标签',
             'MemberMutationResponse',
@@ -160,7 +160,7 @@ $memberContract = [
             errors: ['MEMBER_TAG_NAME_EXISTS', 'MEMBER_TAG_NOT_FOUND'],
             statuses: [403, 404, 409, 422],
         )],
-        '/adminapi/peanut.member.tag.delete' => ['post' => $operation(
+        '/adminapi/v1/member/member-tag/delete' => ['post' => $operation(
             'deleteMemberTag',
             '删除会员标签',
             'MemberMutationResponse',
@@ -169,7 +169,7 @@ $memberContract = [
             errors: ['MEMBER_TAG_NOT_FOUND'],
             statuses: [403, 404, 422],
         )],
-        '/adminapi/peanut.member.account-log.list' => ['get' => $operation(
+        '/adminapi/v1/member/account-log/lists' => ['get' => $operation(
             'listAdminMemberBalanceLogs',
             '查询会员余额流水',
             'MemberAdminBalanceLogPageResponse',
@@ -187,14 +187,14 @@ $memberContract = [
             errors: ['MEMBER_BALANCE_LOG_EXPORT_UNSUPPORTED'],
             statuses: [400, 403],
         )],
-        '/adminapi/peanut.member.account-log.change-types' => ['get' => $operation(
+        '/adminapi/v1/member/account-log/get-um-change-type' => ['get' => $operation(
             'getMemberBalanceChangeTypes',
             '查询会员余额变动类型',
             'MemberChangeTypesResponse',
             'tenant_admin',
             statuses: [403],
         )],
-        '/api/login/register' => ['post' => $operation(
+        '/api/v1/member/member-login/register' => ['post' => $operation(
             'registerMember',
             '注册会员账号',
             'MemberMutationResponse',
@@ -203,7 +203,7 @@ $memberContract = [
             errors: ['MEMBER_CREDENTIALS_REQUIRED', 'MEMBER_LOGIN_WAY_DISABLED'],
             statuses: [400, 403],
         )],
-        '/api/login/account' => ['post' => $operation(
+        '/api/v1/member/member-login/account' => ['post' => $operation(
             'loginMemberWithAccount',
             '会员账号密码登录',
             'MemberLoginResponse',
@@ -212,7 +212,7 @@ $memberContract = [
             errors: ['MEMBER_CREDENTIALS_REQUIRED', 'MEMBER_LOGIN_WAY_DISABLED'],
             statuses: [400, 401, 403],
         )],
-        '/api/login/mobile' => ['x-peanut-required-modules' => ['peanut.notification'], 'post' => $operation(
+        '/api/v1/member/member-login/mobile' => ['x-peanut-required-modules' => ['peanut.notification'], 'post' => $operation(
             'loginMemberWithMobileCode',
             '会员手机验证码登录',
             'MemberLoginResponse',
@@ -224,7 +224,7 @@ $memberContract = [
             ],
             statuses: [400, 403, 429],
         )],
-        '/api/login/resetPassword' => ['x-peanut-required-modules' => ['peanut.notification'], 'post' => $operation(
+        '/api/v1/member/member-login/reset-password' => ['x-peanut-required-modules' => ['peanut.notification'], 'post' => $operation(
             'resetMemberPassword',
             '通过手机验证码重置会员密码',
             'MemberMutationResponse',
@@ -233,21 +233,21 @@ $memberContract = [
             errors: ['MEMBER_PASSWORD_RESET_INVALID', 'MEMBER_VERIFICATION_REJECTED', 'MEMBER_VERIFICATION_RATE_LIMITED'],
             statuses: [400, 403, 404, 429],
         )],
-        '/api/user/center' => ['get' => $operation(
+        '/api/v1/member/member-self/center' => ['get' => $operation(
             'getMemberCenter',
             '查询会员中心',
             'MemberCenterResponse',
             'member',
             statuses: [403, 404],
         )],
-        '/api/user/info' => ['get' => $operation(
+        '/api/v1/member/member-self/info' => ['get' => $operation(
             'getMemberProfile',
             '查询会员资料',
             'MemberProfileResponse',
             'member',
             statuses: [403, 404],
         )],
-        '/api/user/setInfo' => ['post' => $operation(
+        '/api/v1/member/member-self/set-info' => ['post' => $operation(
             'updateMemberProfileField',
             '更新会员本人资料字段',
             'MemberMutationResponse',
@@ -256,7 +256,7 @@ $memberContract = [
             errors: ['MEMBER_PROFILE_FIELD_UNSUPPORTED', 'MEMBER_PROFILE_VALUE_INVALID', 'MEMBER_PROFILE_SELF_FORBIDDEN', 'MEMBER_NOT_FOUND'],
             statuses: [400, 403, 404],
         )],
-        '/api/user/changePassword' => ['post' => $operation(
+        '/api/v1/member/member-self/change-password' => ['post' => $operation(
             'changeMemberPassword',
             '修改会员密码',
             'MemberMutationResponse',
@@ -265,7 +265,7 @@ $memberContract = [
             errors: ['MEMBER_PASSWORD_CHANGE_INVALID'],
             statuses: [400, 403],
         )],
-        '/api/user/bindMobile' => ['x-peanut-required-modules' => ['peanut.notification'], 'post' => $operation(
+        '/api/v1/member/member-self/bind-mobile' => ['x-peanut-required-modules' => ['peanut.notification'], 'post' => $operation(
             'bindMemberMobile',
             '绑定或变更会员手机',
             'MemberMutationResponse',
@@ -274,7 +274,7 @@ $memberContract = [
             errors: ['MEMBER_MOBILE_INVALID', 'MEMBER_NOT_FOUND', 'MEMBER_VERIFICATION_REJECTED'],
             statuses: [400, 403, 404],
         )],
-        '/api/account_log/lists' => ['get' => $operation(
+        '/api/v1/member/member-account-log/lists' => ['get' => $operation(
             'listCurrentMemberBalanceLogs',
             '查询当前会员余额流水',
             'MemberSelfBalanceLogPageResponse',

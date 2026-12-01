@@ -1,15 +1,12 @@
 <template>
   <PageContent class="pa-page-stack">
-    <FocusRegion
-      v-slot="{ active, enter }"
-      :exit-label="$t('article.edit.exitFocus')"
-    >
-      <div
-        class="article-edit-surface pa-page-stack"
-        :class="{ 'article-edit-surface-focused': active }"
-      >
+    <FocusRegion :exit-label="$t('article.edit.exitFocus')">
+      <template #header="{ active, enter }">
         <PageHeader>
           <h1>{{ $t('article.modal.edit') }}</h1>
+          <p class="pa-page-header__description">
+            {{ $t('article.edit.page.description') }}
+          </p>
           <template #actions>
             <el-button :disabled="form?.locked" @click="returnToList">
               {{ $t('article.edit.back') }}
@@ -28,33 +25,40 @@
             </el-button>
           </template>
         </PageHeader>
-        <p v-if="state === 'loading'" role="status">
-          {{ $t('article.edit.loading') }}
-        </p>
-        <el-alert
-          v-else-if="errorMessage"
-          :title="errorMessage"
-          type="error"
-          :closable="false"
+      </template>
+      <template #default="{ active }">
+        <div
+          class="article-edit-surface pa-page-stack"
+          :class="{ 'article-edit-surface-focused': active }"
         >
-          <el-button
-            v-if="state === 'requestFailed'"
-            link
-            type="primary"
-            @click="retry"
+          <p v-if="state === 'loading'" role="status">
+            {{ $t('article.edit.loading') }}
+          </p>
+          <el-alert
+            v-else-if="errorMessage"
+            :title="errorMessage"
+            type="error"
+            :closable="false"
           >
-            {{ $t('article.edit.retry') }}
-          </el-button>
-        </el-alert>
-        <ArticleForm
-          v-if="article"
-          :key="contextKey"
-          ref="form"
-          :article="article"
-          :context-key="contextKey"
-          :cate-options="cateOptions"
-        />
-      </div>
+            <el-button
+              v-if="state === 'requestFailed'"
+              link
+              type="primary"
+              @click="retry"
+            >
+              {{ $t('article.edit.retry') }}
+            </el-button>
+          </el-alert>
+          <ArticleForm
+            v-if="article"
+            :key="contextKey"
+            ref="form"
+            :article="article"
+            :context-key="contextKey"
+            :cate-options="cateOptions"
+          />
+        </div>
+      </template>
     </FocusRegion>
   </PageContent>
 </template>
@@ -102,6 +106,7 @@
       user.tenantName,
       user.role,
       user.permissions,
+      canEditArticle(user.permissions),
     ])
   );
   const article = shallowRef<ArticleRecord>();

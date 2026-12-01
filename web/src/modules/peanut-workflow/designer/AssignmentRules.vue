@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import type { AssignmentKind, AssignmentRule } from '../types';
   import { ASSIGNMENT_LABELS } from '../types';
+
   const props = defineProps<{ modelValue: AssignmentRule[]; label: string }>();
   const emit = defineEmits<{
     (event: 'update:modelValue', value: AssignmentRule[]): void;
@@ -45,6 +46,7 @@
     );
   }
 </script>
+
 <template>
   <fieldset class="assignment-rules nodrag nopan nowheel">
     <legend>{{ label }}</legend>
@@ -95,6 +97,7 @@
     >
   </fieldset>
 </template>
+
 <style scoped>
   .assignment-rules {
     border: 1px solid var(--el-border-color);

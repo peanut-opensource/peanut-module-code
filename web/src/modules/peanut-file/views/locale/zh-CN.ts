@@ -1,4 +1,6 @@
 export default {
+  'systemFile.search.action': '查询文件',
+  'systemFile.page.description': '按类型、分类和来源查找文件，管理上传与可见性。',
   'menu.system.file': '素材库',
 
   'systemFile.tab.image': '图片',

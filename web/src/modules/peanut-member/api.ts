@@ -141,7 +141,7 @@ export interface MemberExportResult {
 }
 
 export function getMemberList(params?: MemberListParams, signal?: AbortSignal) {
-  return axios.get<MemberListResult>('/adminapi/peanut.member.list', {
+  return axios.get<MemberListResult>('/adminapi/v1/member/member/lists', {
     params,
     signal,
   });
@@ -151,28 +151,28 @@ export function getMemberExportInfo(
   params: MemberListParams,
   signal?: AbortSignal
 ) {
-  return axios.get<MemberExportInfo>('/adminapi/peanut.member.list', {
+  return axios.get<MemberExportInfo>('/adminapi/v1/member/member/lists', {
     params: { ...params, export: 1 },
     signal,
   });
 }
 
 export function exportMembers(params: MemberListParams, signal?: AbortSignal) {
-  return axios.get<MemberExportResult>('/adminapi/peanut.member.list', {
+  return axios.get<MemberExportResult>('/adminapi/v1/member/member/lists', {
     params: { ...params, export: 2 },
     signal,
   });
 }
 
 export function getMemberDetail(id: number, signal?: AbortSignal) {
-  return axios.get<MemberDetail>('/adminapi/peanut.member.detail', {
+  return axios.get<MemberDetail>('/adminapi/v1/member/member/detail', {
     params: { id },
     signal,
   });
 }
 
 export function addMember(data: MemberForm) {
-  return axios.post('/adminapi/peanut.member.add', data);
+  return axios.post('/adminapi/v1/member/member/add', data);
 }
 
 export function updateMemberField(data: {
@@ -180,11 +180,11 @@ export function updateMemberField(data: {
   field: MemberEditableField;
   value: string | number;
 }) {
-  return axios.post('/adminapi/peanut.member.edit', data);
+  return axios.post('/adminapi/v1/member/member/edit', data);
 }
 
 export function updateMemberStatus(id: number, status: number) {
-  return axios.post('/adminapi/peanut.member.update-status', { id, status });
+  return axios.post('/adminapi/v1/member/member/update-status', { id, status });
 }
 
 export function adjustMemberMoney(
@@ -196,33 +196,33 @@ export function adjustMemberMoney(
   },
   idempotencyKey = crypto.randomUUID()
 ) {
-  return axios.post('/adminapi/peanut.member.balance.adjust', data, {
+  return axios.post('/adminapi/v1/member/member/adjust-money', data, {
     headers: { 'Idempotency-Key': idempotencyKey },
   });
 }
 
 // 标签
 export function getMemberTagList(signal?: AbortSignal) {
-  return axios.get<MemberTagRecord[]>('/adminapi/peanut.member.tag.list', {
+  return axios.get<MemberTagRecord[]>('/adminapi/v1/member/member-tag/lists', {
     signal,
   });
 }
 
 export function addMemberTag(data: MemberTagForm, signal?: AbortSignal) {
-  return axios.post('/adminapi/peanut.member.tag.add', data, { signal });
+  return axios.post('/adminapi/v1/member/member-tag/add', data, { signal });
 }
 
 export function editMemberTag(data: MemberTagForm, signal?: AbortSignal) {
-  return axios.post('/adminapi/peanut.member.tag.edit', data, { signal });
+  return axios.post('/adminapi/v1/member/member-tag/edit', data, { signal });
 }
 
 export function deleteMemberTag(id: number, signal?: AbortSignal) {
-  return axios.post('/adminapi/peanut.member.tag.delete', { id }, { signal });
+  return axios.post('/adminapi/v1/member/member-tag/delete', { id }, { signal });
 }
 
 export function getAccountLogList(params: AccountLogParams) {
   return axios.get<AccountLogListRes>(
-    '/adminapi/peanut.member.account-log.list',
+    '/adminapi/v1/member/account-log/lists',
     {
       params,
     }
@@ -231,6 +231,6 @@ export function getAccountLogList(params: AccountLogParams) {
 
 export function getUmChangeType() {
   return axios.get<AccountLogChangeTypeMap>(
-    '/adminapi/peanut.member.account-log.change-types'
+    '/adminapi/v1/member/account-log/get-um-change-type'
   );
 }

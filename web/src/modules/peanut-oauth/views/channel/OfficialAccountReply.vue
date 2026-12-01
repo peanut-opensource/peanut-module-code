@@ -84,10 +84,10 @@
             width="100"
             ><template #default="{ row }">
               <el-switch
-                :model-value="row.status === 1"
                 v-permission="[
                   'peanut.oauth.official-account.reply.update-status',
                 ]"
+                :model-value="row.status === 1"
                 @change="(value: boolean) => handleStatus(row, value)"
               />
               <span v-if="!hasStatusPermission">{{
@@ -235,8 +235,8 @@
       >
       <el-form-item prop="content" :label="$t('channel.reply.content')">
         <el-input
-          type="textarea"
           v-model="form.content"
+          type="textarea"
           :maxlength="5000"
           show-word-limit
           :autosize="{ minRows: 4, maxRows: 10 }"
@@ -518,6 +518,10 @@
   };
 </script>
 
+<script lang="ts">
+  export default { name: 'OfficialAccountReply' };
+</script>
+
 <style scoped>
   .channel-panel {
     min-height: 180px;
@@ -534,7 +538,3 @@
     margin-top: 16px;
   }
 </style>
-
-<script lang="ts">
-  export default { name: 'OfficialAccountReply' };
-</script>

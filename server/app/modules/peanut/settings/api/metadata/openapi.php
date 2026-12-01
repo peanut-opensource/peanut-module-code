@@ -16,14 +16,14 @@ $ifMatch = ['name' => 'If-Match', 'in' => 'header', 'required' => false, 'schema
 
 return [
     'paths' => [
-        '/adminapi/api/v1/settings' => ['get' => [
+        '/adminapi/v1/settings/settings/index' => ['get' => [
             'tags' => ['Settings'], 'operationId' => 'listModuleSettings',
             'responses' => [
                 '200' => ['description' => 'Tenant-visible setting definitions and effective values.', 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/SettingsListResponse']]]],
                 '401' => $error, '403' => $error, '422' => $error, '503' => $error,
             ],
         ]],
-        '/adminapi/api/v1/settings/{moduleKey}/{settingKey}' => [
+        '/adminapi/v1/settings/settings/replace/{moduleKey}/{settingKey}' => [
             'put' => [
                 'tags' => ['Settings'], 'operationId' => 'replaceModuleSetting',
                 'description' => 'Create requires If-None-Match: *; replacement requires a strong If-Match. Exactly one precondition is accepted.',
@@ -40,6 +40,8 @@ return [
                     '401' => $error, '403' => $error, '404' => $error, '409' => $error, '412' => $error, '422' => $error, '428' => $error, '503' => $error,
                 ],
             ],
+        ],
+        '/adminapi/v1/settings/settings/unset/{moduleKey}/{settingKey}' => [
             'delete' => [
                 'tags' => ['Settings'], 'operationId' => 'unsetModuleSetting',
                 'parameters' => [$moduleKey, $settingKey, $idempotency, array_replace($ifMatch, ['required' => true])],

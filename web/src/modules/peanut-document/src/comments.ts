@@ -1,3 +1,5 @@
+import randomUuid from '@/utils/random-uuid';
+import type { RichTextDocumentValue } from '@/modules/peanut-rich-text/src/document';
 import type {
   DocumentCommentScope,
   DocumentCommentSource,
@@ -13,7 +15,6 @@ import type {
   DocumentCommentPending,
   DocumentRevisionSuggestion,
 } from './comment-contracts';
-import type { RichTextDocumentValue } from '../../peanut-rich-text/src/document';
 import { DocumentCommentRejection } from './comment-rejection';
 
 export { DocumentCommentRejection } from './comment-rejection';
@@ -378,7 +379,7 @@ export class RevisionCommentSession {
 
   constructor(
     transport: DocumentCommentTransport,
-    requestId: () => string = () => globalThis.crypto.randomUUID()
+    requestId: () => string = () => randomUuid()
   ) {
     this.transport = transport;
     this.requestId = requestId;
@@ -642,7 +643,7 @@ export class RevisionCommentSession {
       if (Array.isArray(value)) return value.map(clean);
       if (value && typeof value === 'object') {
         const result: Record<string, unknown> = {};
-        for (const [key, raw] of Object.entries(value)) {
+        Object.entries(value).forEach(([key, raw]) => {
           if (key === 'attrs') {
             const attributes = Object.fromEntries(
               Object.entries(raw as object).filter(
@@ -651,7 +652,7 @@ export class RevisionCommentSession {
             );
             if (Object.keys(attributes).length) result[key] = clean(attributes);
           } else result[key] = clean(raw);
-        }
+        });
         return result;
       }
       return value;

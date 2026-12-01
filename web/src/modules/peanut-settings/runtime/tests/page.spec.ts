@@ -8,6 +8,7 @@ import {
 } from '@peanut-admin/ui-vue';
 import { describe, expect, it, vi } from 'vitest';
 import { createI18n } from 'vue-i18n';
+import { routeLocationKey, START_LOCATION } from 'vue-router';
 import enUS from '../../locale/en-US';
 import { nextTick, defineComponent, inject, type Component } from 'vue';
 // Keep the actual component identity without recursively instantiating Vue's
@@ -21,7 +22,10 @@ import contribution from '../../contribution';
 import RuntimePage from '../../RuntimePage.vue';
 import type { SettingsRuntime } from '../src/runtime';
 vi.mock('@/hooks/permission', () => ({ hasPermission: () => false }));
-vi.mock('@/utils/auth', () => ({ getToken: () => null }));
+vi.mock('@/utils/auth', () => ({
+  getToken: () => null,
+  getSessionSnapshot: () => ({ generation: 0, token: null }),
+}));
 vi.mock('@/router/routes/base', () => ({ DEFAULT_LAYOUT: {} }));
 import { createSettingsRuntime, settingsRuntimeKey } from '../src/runtime';
 import type {
@@ -592,7 +596,10 @@ describe('settings page runtime', () => {
 
     expect(list).toHaveBeenCalledTimes(2);
     expect(runtime.state.records[0]?.revision).toBe('3');
-    expect(runtime.state.collectionEtag).toBe('"settings-collection-2"');
+    expect(runtime.state.etags['example.target/daily-limit']).toBe(
+      '"setting-3"'
+    );
+    expect(runtime.state.collectionEtag).toBe('"settings-collection-1"');
     expect(
       runtime.state.conflicts['example.target/daily-limit']
     ).toBeUndefined();
@@ -628,10 +635,13 @@ describe('settings page runtime', () => {
     await expect(
       reloadRuntime.reload('example.target/daily-limit')
     ).resolves.toBeUndefined();
-    expect(reloadRuntime.state.errors.page).toMatchObject({
+    expect(
+      reloadRuntime.state.errors['example.target/daily-limit']
+    ).toMatchObject({
       kind: 'transport',
       status: null,
     });
+    expect(reloadRuntime.state.errors.page).toBeUndefined();
 
     for (const operation of ['save', 'unset'] as const) {
       const transport = createTransport();
@@ -871,7 +881,12 @@ it('the adopted settings host provides a per-page runtime and disposes it on unm
     },
   });
   const wrapper = mount(RuntimePage, {
-    global: { stubs: { SettingsPage: child } },
+    global: {
+      provide: {
+        [routeLocationKey]: { ...START_LOCATION, path: '/system/settings' },
+      },
+      stubs: { SettingsPage: child },
+    },
   });
   const runtime = observed.runtime;
   if (!runtime) throw new Error('SETTINGS_RUNTIME_NOT_PROVIDED');
@@ -1017,14 +1032,14 @@ describe('settings module page', () => {
     });
     const dispose = vi.spyOn(runtime, 'dispose');
 
-    expect(contribution.moduleKey).toBe('official.settings');
+    expect(contribution.moduleKey).toBe('peanut.settings');
     expect(contribution.routes[0]).toMatchObject({
       name: 'officialSettingsRoot',
       path: '/system',
       meta: {
         requiresAuth: true,
-        tenantModuleKey: 'official.settings',
-        requiredPermissions: 'official.settings.read',
+        tenantModuleKey: 'peanut.settings',
+        requiredPermissions: 'peanut.settings.read',
       },
       children: [
         {
@@ -1032,8 +1047,8 @@ describe('settings module page', () => {
           path: 'settings',
           meta: {
             requiresAuth: true,
-            tenantModuleKey: 'official.settings',
-            requiredPermissions: 'official.settings.read',
+            tenantModuleKey: 'peanut.settings',
+            requiredPermissions: 'peanut.settings.read',
           },
         },
       ],

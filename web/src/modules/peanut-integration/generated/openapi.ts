@@ -4,35 +4,35 @@ import type { Client, ClientOptions } from 'openapi-fetch';
 import type { paths } from '@/generated/openapi';
 
 export interface ModuleApiOperations {
-  listIntegrationMachines: paths['/adminapi/api/v1/integration-security/machine-identities']['get'];
-  createIntegrationMachine: paths['/adminapi/api/v1/integration-security/machine-identities']['post'];
-  rotateIntegrationMachine: paths['/adminapi/api/v1/integration-security/machine-identities/{identityKey}/rotate']['post'];
-  revokeIntegrationMachine: paths['/adminapi/api/v1/integration-security/machine-identities/{identityKey}']['delete'];
-  listIntegrationWebhooks: paths['/adminapi/api/v1/integration-security/webhooks']['get'];
-  createIntegrationWebhook: paths['/adminapi/api/v1/integration-security/webhooks']['post'];
-  rotateIntegrationWebhookSecret: paths['/adminapi/api/v1/integration-security/webhooks/{endpointKey}/rotate-secret']['post'];
-  disableIntegrationWebhook: paths['/adminapi/api/v1/integration-security/webhooks/{endpointKey}']['delete'];
-  listIntegrationDeliveries: paths['/adminapi/api/v1/integration-security/deliveries']['get'];
-  listIntegrationDeliveryAttempts: paths['/adminapi/api/v1/integration-security/deliveries/{deliveryKey}/attempts']['get'];
-  listIntegrationSessions: paths['/adminapi/api/v1/integration-security/sessions']['get'];
-  revokeIntegrationSession: paths['/adminapi/api/v1/integration-security/sessions/{sessionKey}/revoke']['post'];
+  listIntegrationMachines: paths['/adminapi/v1/integration/machine-identity/index']['get'];
+  createIntegrationMachine: paths['/adminapi/v1/integration/machine-identity/create']['post'];
+  rotateIntegrationMachine: paths['/adminapi/v1/integration/machine-identity/rotate/{identityKey}']['post'];
+  revokeIntegrationMachine: paths['/adminapi/v1/integration/machine-identity/revoke/{identityKey}']['delete'];
+  listIntegrationWebhooks: paths['/adminapi/v1/integration/webhook/index']['get'];
+  createIntegrationWebhook: paths['/adminapi/v1/integration/webhook/create']['post'];
+  rotateIntegrationWebhookSecret: paths['/adminapi/v1/integration/webhook/rotate-secret/{endpointKey}']['post'];
+  disableIntegrationWebhook: paths['/adminapi/v1/integration/webhook/disable/{endpointKey}']['delete'];
+  listIntegrationDeliveries: paths['/adminapi/v1/integration/webhook-delivery/index']['get'];
+  listIntegrationDeliveryAttempts: paths['/adminapi/v1/integration/webhook-delivery/attempts/{deliveryKey}']['get'];
+  listIntegrationSessions: paths['/adminapi/v1/integration/session-security/index']['get'];
+  revokeIntegrationSession: paths['/adminapi/v1/integration/session-security/revoke/{sessionKey}']['post'];
 }
 
 export function createModuleApi(client: Client<paths>) {
   const pathClient = wrapAsPathBasedClient(client);
   return {
-    listIntegrationMachines: pathClient['/adminapi/api/v1/integration-security/machine-identities'].GET,
-    createIntegrationMachine: pathClient['/adminapi/api/v1/integration-security/machine-identities'].POST,
-    rotateIntegrationMachine: pathClient['/adminapi/api/v1/integration-security/machine-identities/{identityKey}/rotate'].POST,
-    revokeIntegrationMachine: pathClient['/adminapi/api/v1/integration-security/machine-identities/{identityKey}'].DELETE,
-    listIntegrationWebhooks: pathClient['/adminapi/api/v1/integration-security/webhooks'].GET,
-    createIntegrationWebhook: pathClient['/adminapi/api/v1/integration-security/webhooks'].POST,
-    rotateIntegrationWebhookSecret: pathClient['/adminapi/api/v1/integration-security/webhooks/{endpointKey}/rotate-secret'].POST,
-    disableIntegrationWebhook: pathClient['/adminapi/api/v1/integration-security/webhooks/{endpointKey}'].DELETE,
-    listIntegrationDeliveries: pathClient['/adminapi/api/v1/integration-security/deliveries'].GET,
-    listIntegrationDeliveryAttempts: pathClient['/adminapi/api/v1/integration-security/deliveries/{deliveryKey}/attempts'].GET,
-    listIntegrationSessions: pathClient['/adminapi/api/v1/integration-security/sessions'].GET,
-    revokeIntegrationSession: pathClient['/adminapi/api/v1/integration-security/sessions/{sessionKey}/revoke'].POST,
+    listIntegrationMachines: pathClient['/adminapi/v1/integration/machine-identity/index'].GET,
+    createIntegrationMachine: pathClient['/adminapi/v1/integration/machine-identity/create'].POST,
+    rotateIntegrationMachine: pathClient['/adminapi/v1/integration/machine-identity/rotate/{identityKey}'].POST,
+    revokeIntegrationMachine: pathClient['/adminapi/v1/integration/machine-identity/revoke/{identityKey}'].DELETE,
+    listIntegrationWebhooks: pathClient['/adminapi/v1/integration/webhook/index'].GET,
+    createIntegrationWebhook: pathClient['/adminapi/v1/integration/webhook/create'].POST,
+    rotateIntegrationWebhookSecret: pathClient['/adminapi/v1/integration/webhook/rotate-secret/{endpointKey}'].POST,
+    disableIntegrationWebhook: pathClient['/adminapi/v1/integration/webhook/disable/{endpointKey}'].DELETE,
+    listIntegrationDeliveries: pathClient['/adminapi/v1/integration/webhook-delivery/index'].GET,
+    listIntegrationDeliveryAttempts: pathClient['/adminapi/v1/integration/webhook-delivery/attempts/{deliveryKey}'].GET,
+    listIntegrationSessions: pathClient['/adminapi/v1/integration/session-security/index'].GET,
+    revokeIntegrationSession: pathClient['/adminapi/v1/integration/session-security/revoke/{sessionKey}'].POST,
   };
 }
 

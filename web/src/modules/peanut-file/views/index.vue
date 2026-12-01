@@ -1,18 +1,43 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.system', 'menu.system.file']" />
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('menu.system.file') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('systemFile.page.description') }}
+      </p>
+      <template #actions>
+        <el-space wrap>
+          <el-button
+            v-if="canListVisibility"
+            @click="openVisibility(false)"
+          >
+            可见性任务
+          </el-button>
+          <el-button @click="$router.push({ name: 'peanut.file.assets' })">
+            {{ $t('systemFile.op.assetSelector') }}
+          </el-button>
+          <el-upload
+            v-permission="[uploadPermission]"
+            :http-request="
+              (options: UploadRequestOptions) =>
+                uploadFile(activeType, options)
+            "
+            :data="{ cid: String(currentCid === '' ? 0 : currentCid) }"
+            :show-file-list="false"
+            :accept="acceptMap[activeType]"
+            @success="onUploadSuccess"
+          >
+            <template #trigger>
+              <el-button type="primary">
+                <template #icon><icon-upload /></template>
+                {{ $t('systemFile.op.upload') }}
+              </el-button>
+            </template>
+          </el-upload>
+        </el-space>
+      </template>
+    </PageHeader>
     <el-card class="general-card">
-      <template #header>{{ $t('menu.system.file') }}</template>
-      <div class="asset-selector-link">
-        <el-button
-          v-permission="['peanut.file.visibility.change']"
-          @click="openVisibility(false)"
-          >可见性任务</el-button
-        >
-        <el-button @click="$router.push({ name: 'peanut.file.assets' })">
-          {{ $t('systemFile.op.assetSelector') }}
-        </el-button>
-      </div>
       <el-tabs
         v-model="activeType"
         type="card"
@@ -123,26 +148,8 @@
         </el-col>
         <!-- 右侧文件区 -->
         <el-col :span="canReadCategories ? 20 : 24">
-          <div class="toolbar">
-            <el-space>
-              <el-upload
-                v-permission="[uploadPermission]"
-                :http-request="
-                  (options: UploadRequestOptions) =>
-                    uploadFile(activeType, options)
-                "
-                :data="{ cid: String(currentCid === '' ? 0 : currentCid) }"
-                :show-file-list="false"
-                :accept="acceptMap[activeType]"
-                @success="onUploadSuccess"
-              >
-                <template #trigger>
-                  <el-button type="primary">
-                    <template #icon><icon-upload /></template>
-                    {{ $t('systemFile.op.upload') }}
-                  </el-button>
-                </template>
-              </el-upload>
+          <div class="pa-page-query">
+            <el-space wrap>
               <el-input
                 v-model="searchName"
                 clearable
@@ -162,12 +169,20 @@
                 <el-option :value="0" :label="$t('systemFile.source.admin')" />
                 <el-option :value="1" :label="$t('systemFile.source.user')" />
               </el-select>
-              <el-button @click="() => fetchFiles(1)">
-                <template #icon><Search /></template>
-              </el-button>
+              <el-button
+                type="primary"
+                :icon="Search"
+                :aria-label="$t('systemFile.search.action')"
+                @click="fetchFiles(1)"
+              />
             </el-space>
-            <el-space v-if="checkedIds.length">
-              <span class="selected-tip">
+          </div>
+          <div
+            v-if="checkedIds.length"
+            class="pa-page-results-toolbar pa-page-results-toolbar--standalone"
+          >
+            <el-space wrap class="pa-page-results-actions pa-page-results-actions--right">
+              <span class="pa-page-results-hint">
                 {{ $t('systemFile.op.selected', { n: checkedIds.length }) }}
               </span>
               <el-button
@@ -178,7 +193,7 @@
                 {{ $t('systemFile.op.move') }}
               </el-button>
               <el-button
-                v-permission="['peanut.file.visibility.change']"
+                v-if="canCreateVisibility"
                 size="small"
                 @click="openVisibility(true)"
                 >设为私有</el-button
@@ -199,7 +214,7 @@
             </el-space>
           </div>
 
-          <div v-loading="loading" style="width: 100%">
+          <div v-loading="loading" class="file-results">
             <el-alert
               v-if="fileError"
               :title="$t('systemFile.error.files')"
@@ -403,11 +418,12 @@
         ></template
       >
     </el-dialog>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
   import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { useRoute } from 'vue-router';
   import { useI18n } from 'vue-i18n';
   import { ElMessage } from 'element-plus';
@@ -415,7 +431,7 @@
   import { Delete, Plus, Search } from '@element-plus/icons-vue';
   import useLoading from '@/hooks/loading';
   import useCrudModal from '@/hooks/useCrudModal';
-  import { hasPermission } from '@/hooks/permission';
+  import { hasMenuAction, hasPermission } from '@/hooks/permission';
   import { useUserStore } from '@/store';
   import { getSessionSnapshot, isLogin } from '@/utils/auth';
   import createLockedContentToolRegistry from '@/modules/peanut-content-tools/src/contributions';
@@ -533,7 +549,21 @@
   const checkedIds = ref<number[]>([]);
   const visibilityVisible = ref(false);
   const visibilityKeys = ref<string[]>([]);
+  const canListVisibility = computed(() =>
+    hasMenuAction(
+      'peanut.file.library.visibility-list', route.path, 'peanut.file.visibility.change'
+    )
+  );
+  const canCreateVisibility = computed(() =>
+    hasMenuAction(
+      'peanut.file.library.visibility-preview', route.path, 'peanut.file.visibility.change'
+    ) &&
+    hasMenuAction(
+      'peanut.file.library.visibility-create', route.path, 'peanut.file.visibility.change'
+    )
+  );
   const openVisibility = (selection: boolean) => {
+    if (selection ? !canCreateVisibility.value : !canListVisibility.value) return;
     visibilityKeys.value = selection
       ? renderData.value
           .filter((item) => checkedIds.value.includes(item.id))
@@ -836,18 +866,8 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    padding: 0 20px 20px 20px;
-  }
-
   .body {
     margin-top: 8px;
-  }
-
-  .asset-selector-link {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 8px;
   }
 
   .cate-panel {
@@ -916,16 +936,8 @@
     }
   }
 
-  .toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 16px;
-  }
-
-  .selected-tip {
-    color: var(--color-text-3);
-    font-size: 12px;
+  .file-results {
+    width: 100%;
   }
 
   .grid {

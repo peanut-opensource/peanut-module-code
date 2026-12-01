@@ -1,12 +1,12 @@
 <template>
-  <PageContent class="chart-examples">
+  <PageContent class="chart-examples pa-page-stack">
     <PageHeader>
       <h1>图表示例</h1>
       <p class="pa-page-header__description">
         静态演示数据，不代表业务统计。示例可独立安装和卸载。
       </p>
     </PageHeader>
-    <el-space class="chart-examples__controls" wrap>
+    <el-space wrap>
       <el-switch v-model="loading" active-text="加载状态" />
       <el-switch v-model="dark" active-text="深色主题" />
       <el-button :disabled="!lineChartReady || loading" @click="resetZoom"
@@ -48,7 +48,7 @@
   import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { Chart, type EChartsOption } from '@peanut-admin/peanut-chart/charts';
   import { useAppStore } from '@/store';
-  import { downloadChartPng } from '../src/png-download';
+  import downloadChartPng from '../src/png-download';
 
   const app = useAppStore();
   const dark = computed({
@@ -212,9 +212,6 @@
 </script>
 
 <style scoped>
-  .chart-examples__controls {
-    margin: 16px 0;
-  }
   .chart-examples__card {
     margin-bottom: 16px;
   }

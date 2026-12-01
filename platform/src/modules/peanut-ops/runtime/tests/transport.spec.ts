@@ -33,7 +33,7 @@ describe('ops-console transport', () => {
       signal
     );
     expect(requests[0]?.url).toBe(
-      'https://admin.example/api/platform/v1/ops/tasks/restore'
+      'https://admin.example/platformapi/v1/platform-ops/restore'
     );
     expect(requests[0]?.headers.get('Idempotency-Key')).toBe(
       'restore-request-0001'

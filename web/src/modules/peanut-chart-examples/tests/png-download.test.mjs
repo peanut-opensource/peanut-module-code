@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { downloadChartPng } from '../src/png-download.ts';
+import downloadChartPng from '../src/png-download.ts';
 
 describe('ChartExamples PNG download', () => {
   it('converts the ECharts PNG into a Blob object URL and clicks an attached anchor', async () => {

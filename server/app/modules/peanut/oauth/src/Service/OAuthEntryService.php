@@ -7,7 +7,7 @@ namespace PeanutAdmin\Modules\OAuth\Service;
 use app\common\exception\BusinessException;
 use PeanutAdmin\Modules\Member\Contract\MemberAccessTokens;
 use app\common\execution\ExecutionContextStore;
-use app\common\execution\SystemExecutionContext;
+use app\common\execution\ConsumerExecutionContext;
 use app\common\infrastructure\module\ModuleExecutionBoundary;
 use PeanutAdmin\Modules\File\Contract\FileReferences;
 use PeanutAdmin\Modules\Integration\Contract\ExternalProvider;
@@ -49,9 +49,9 @@ final readonly class OAuthEntryService
             ? $this->externalTenants->onlyActiveBinding($provider, 'oauth.begin', $operationId)
             : $this->externalTenants->clientIdentity($provider, $clientId, 'oauth.begin', $operationId);
         $result = $this->executionContexts->run(
-            new SystemExecutionContext($resolution->context),
+            ConsumerExecutionContext::publicTenant($resolution->context),
             function () use ($resolution, $scene, $params, $callbackUrl) {
-                $this->modules->assertExternalCallback('peanut.oauth');
+                $this->modules->assertHttp('peanut.oauth');
                 return $this->commands->begin(
                     $resolution->context,
                     $scene,
@@ -77,9 +77,9 @@ final readonly class OAuthEntryService
             $operationId,
         );
         $result = $this->executionContexts->run(
-            new SystemExecutionContext($resolution->context),
+            ConsumerExecutionContext::publicTenant($resolution->context),
             function () use ($resolution, $params, $ip) {
-                $this->modules->assertExternalCallback('peanut.oauth');
+                $this->modules->assertHttp('peanut.oauth');
                 return $this->commands->callback(
                     $resolution->context,
                     (string) $params['scene'],
@@ -101,9 +101,9 @@ final readonly class OAuthEntryService
             ? $this->externalTenants->onlyActiveBinding(ExternalProvider::WECHAT_MINI_PROGRAM, 'oauth.mini-program', $operationId)
             : $this->externalTenants->clientIdentity(ExternalProvider::WECHAT_MINI_PROGRAM, $clientId, 'oauth.mini-program', $operationId);
         $result = $this->executionContexts->run(
-            new SystemExecutionContext($resolution->context),
+            ConsumerExecutionContext::publicTenant($resolution->context),
             function () use ($resolution, $params, $ip) {
-                $this->modules->assertExternalCallback('peanut.oauth');
+                $this->modules->assertHttp('peanut.oauth');
                 return $this->commands->miniProgramLogin($resolution->context, (string) $params['code'], $resolution->binding, $ip);
             },
         );
@@ -124,9 +124,9 @@ final readonly class OAuthEntryService
             false,
         );
         $result = $this->executionContexts->run(
-            new SystemExecutionContext($resolution->context),
+            ConsumerExecutionContext::publicTenant($resolution->context),
             function () use ($resolution, $params, $ip) {
-                $this->modules->assertExternalCallback('peanut.oauth');
+                $this->modules->assertHttp('peanut.oauth');
                 return $this->commands->complete($resolution->context, $params, $ip);
             },
         );

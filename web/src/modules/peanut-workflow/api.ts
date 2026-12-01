@@ -223,7 +223,7 @@ export async function resolveWorkflowAttachment(
   signal: AbortSignal
 ): Promise<Record<string, unknown>> {
   const response = await tenantSessionFetch(
-    new Request('/adminapi/api/v1/files/resolve', {
+    new Request('/adminapi/v1/file/file/resolve', {
       method: 'POST',
       credentials: 'same-origin',
       signal,
@@ -644,11 +644,8 @@ function parseDefinition(value: unknown): WorkflowDefinition {
 }
 
 export function createWorkflowApi(transport: WorkflowTransport): WorkflowApi {
-  const base = () => '';
-  const path = (moduleKey: string, workflowKey: string) =>
-    `${base()}/definitions/${encodeURIComponent(
-      moduleKey
-    )}/${encodeURIComponent(workflowKey)}`;
+  const definitionKeys = (moduleKey: string, workflowKey: string) =>
+    `${encodeURIComponent(moduleKey)}/${encodeURIComponent(workflowKey)}`;
   const getEnvelope = (url: string, signal?: AbortSignal) =>
     transport.request(url, 'GET', undefined, undefined, signal);
   const get = async (url: string, signal?: AbortSignal) =>
@@ -672,7 +669,7 @@ export function createWorkflowApi(transport: WorkflowTransport): WorkflowApi {
     async diagnostics(instanceKey, signal) {
       const row = record(
         await get(
-          `${base()}/instances/${encodeURIComponent(instanceKey)}/diagnostics`,
+          `/workflow/diagnostics/${encodeURIComponent(instanceKey)}`,
           signal
         ),
         'diagnostics'
@@ -715,9 +712,9 @@ export function createWorkflowApi(transport: WorkflowTransport): WorkflowApi {
       return parseInstance(
         await write(
           'post',
-          `${base()}/instances/${encodeURIComponent(
+          `/workflow/reconcile/${encodeURIComponent(
             instance.instance_key
-          )}/reconcile`,
+          )}`,
           {
             expected_revision: instance.revision,
             node_execution_key: node.node_execution_key,
@@ -733,9 +730,9 @@ export function createWorkflowApi(transport: WorkflowTransport): WorkflowApi {
       return parseInstance(
         await write(
           'post',
-          `${base()}/instances/${encodeURIComponent(
+          `/workflow/recover/${encodeURIComponent(
             instance.instance_key
-          )}/recover`,
+          )}`,
           {
             expected_revision: instance.revision,
             node_execution_key: node.node_execution_key,
@@ -757,10 +754,7 @@ export function createWorkflowApi(transport: WorkflowTransport): WorkflowApi {
     ) {
       const row = record(
         await get(
-          `${path(
-            moduleKey,
-            workflowKey
-          )}/summary?subject_type=${encodeURIComponent(
+          `/workflow/summary/${definitionKeys(moduleKey, workflowKey)}?subject_type=${encodeURIComponent(
             subjectType
           )}&subject_key=${encodeURIComponent(subjectKey)}`,
           signal
@@ -781,13 +775,13 @@ export function createWorkflowApi(transport: WorkflowTransport): WorkflowApi {
     },
     async scenario(moduleKey, workflowKey, signal) {
       return parseScenario(
-        await get(`${path(moduleKey, workflowKey)}/scenario`, signal)
+        await get(`/workflow-definition/scenario/${definitionKeys(moduleKey, workflowKey)}`, signal)
       );
     },
     async activate(moduleKey, workflowKey, revision, version, key) {
       await write(
         'post',
-        `${path(moduleKey, workflowKey)}/activate`,
+        `/workflow-definition/activate/${definitionKeys(moduleKey, workflowKey)}`,
         { expected_revision: revision, version },
         key
       );
@@ -795,19 +789,19 @@ export function createWorkflowApi(transport: WorkflowTransport): WorkflowApi {
     async retire(moduleKey, workflowKey, revision, key) {
       await write(
         'post',
-        `${path(moduleKey, workflowKey)}/retire`,
+        `/workflow-definition/retire/${definitionKeys(moduleKey, workflowKey)}`,
         { expected_revision: revision },
         key
       );
     },
     async definition(moduleKey, workflowKey, signal) {
-      return parseDefinition(await get(path(moduleKey, workflowKey), signal));
+      return parseDefinition(await get(`/workflow-definition/detail/${definitionKeys(moduleKey, workflowKey)}`, signal));
     },
     async save(moduleKey, workflowKey, document, revision, key) {
       const row = record(
         await write(
           'put',
-          `${path(moduleKey, workflowKey)}/draft`,
+          `/workflow-definition/save-draft/${definitionKeys(moduleKey, workflowKey)}`,
           { expected_revision: revision, ...document },
           key
         ),
@@ -823,7 +817,7 @@ export function createWorkflowApi(transport: WorkflowTransport): WorkflowApi {
       const row = record(
         await write(
           'post',
-          '/definitions/validate',
+          '/workflow-definition/validate-graph',
           { graph: document.graph },
           crypto.randomUUID()
         ),
@@ -835,7 +829,7 @@ export function createWorkflowApi(transport: WorkflowTransport): WorkflowApi {
       const row = record(
         await write(
           'post',
-          '/definitions/preview',
+          '/workflow-definition/preview',
           { graph: document.graph, basis },
           crypto.randomUUID()
         ),
@@ -870,14 +864,14 @@ export function createWorkflowApi(transport: WorkflowTransport): WorkflowApi {
     async publish(moduleKey, workflowKey, revision, key) {
       await write(
         'post',
-        `${path(moduleKey, workflowKey)}/publish`,
+        `/workflow-definition/publish/${definitionKeys(moduleKey, workflowKey)}`,
         { expected_revision: revision },
         key
       );
     },
     async inbox(filter, page, signal) {
       const envelope = await getEnvelope(
-        `/inbox?filter=${filter}&page=${page}&page_size=20`,
+        `/workflow/inbox?filter=${filter}&page=${page}&page_size=20`,
         signal
       );
       const data = record(envelope.data, 'inbox');
@@ -895,20 +889,20 @@ export function createWorkflowApi(transport: WorkflowTransport): WorkflowApi {
     },
     async instance(key, signal) {
       return parseInstance(
-        await get(`${base()}/instances/${encodeURIComponent(key)}`, signal)
+        await get(`/workflow/instance/${encodeURIComponent(key)}`, signal)
       );
     },
     async start(input, key) {
       return parseInstance(
-        await write('post', `${base()}/instances`, input, key)
+        await write('post', '/workflow/start', input, key)
       );
     },
     async events(key, after, signal) {
       const data = record(
         await get(
-          `${base()}/instances/${encodeURIComponent(
+          `/workflow/events/${encodeURIComponent(
             key
-          )}/events?after_sequence=${encodeURIComponent(after)}&page_size=20`,
+          )}?after_sequence=${encodeURIComponent(after)}&page_size=20`,
           signal
         ),
         'events'
@@ -962,8 +956,8 @@ export function createWorkflowApi(transport: WorkflowTransport): WorkflowApi {
         throw new Error('Resubmission requires a confirmed subject revision');
       const decision = action === 'approve' || action === 'reject';
       let resource: string = action;
-      if (decision) resource = 'decisions';
-      else if (action === 'complete') resource = 'completions';
+      if (decision) resource = 'decide';
+      else if (action === 'return') resource = 'return-task';
       let actionBody: Record<string, unknown> = {};
       if (decision) {
         actionBody = {
@@ -984,9 +978,9 @@ export function createWorkflowApi(transport: WorkflowTransport): WorkflowApi {
       return parseInstance(
         await write(
           'post',
-          `${base()}/tasks/${encodeURIComponent(
+          `/workflow/${resource}/${encodeURIComponent(
             task.work_item_key
-          )}/${resource}`,
+          )}`,
           {
             node_execution_key: task.node_execution_key,
             expected_revision: instance.revision,
@@ -1006,9 +1000,9 @@ export function createWorkflowApi(transport: WorkflowTransport): WorkflowApi {
       return parseInstance(
         await write(
           'post',
-          `${base()}/instances/${encodeURIComponent(
+          `/workflow/${action}/${encodeURIComponent(
             instance.instance_key
-          )}/${action}`,
+          )}`,
           {
             expected_revision: instance.revision,
             comment: reason,

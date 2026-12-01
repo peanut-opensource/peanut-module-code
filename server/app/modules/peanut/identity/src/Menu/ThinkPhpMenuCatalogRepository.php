@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use DomainException;
 use JsonException;
+use PeanutAdmin\Kernel\Module\ModuleException;
 use PeanutAdmin\Modules\Identity\Module\Model\ModuleInstallation;
 use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
 use PeanutAdmin\Modules\Identity\Persistence\Model\MenuDefinition as MenuDefinitionRecord;
@@ -30,6 +31,11 @@ final class ThinkPhpMenuCatalogRepository implements \PeanutAdmin\Kernel\Menu\Me
         } catch (JsonException $exception) {
             throw new DomainException('Menu client keys are not valid JSON.', 0, $exception);
         }
+        $navigationMode = $definition->navigationMode ?? null;
+        $navigationColumn = $this->hasNavigationColumn();
+        if ($navigationMode !== null && !$navigationColumn) {
+            throw new ModuleException('MODULE_MENU_NAVIGATION_SCHEMA_NOT_READY', 'Module menu opening modes require the Identity navigation migration.');
+        }
         $now = $this->now();
         $data = [
             'module_key' => $definition->moduleKey,
@@ -40,6 +46,9 @@ final class ThinkPhpMenuCatalogRepository implements \PeanutAdmin\Kernel\Menu\Me
             'name' => $definition->name,
             'route_name' => $definition->routeName,
             'route_path' => $definition->routePath,
+            ...($navigationColumn
+                ? ['navigation_mode' => $navigationMode ?? ($definition->type === 'link' ? 'external-new-window' : 'route')]
+                : []),
             'component_key' => $definition->componentKey,
             'icon' => $definition->icon,
             'sort_order' => $definition->sortOrder,
@@ -62,7 +71,7 @@ final class ThinkPhpMenuCatalogRepository implements \PeanutAdmin\Kernel\Menu\Me
                 return;
             }
             $current = $this->metadata($existing->toArray());
-            $baseline = $this->decodedJson($existing->getAttr('upstream_defaults_json'));
+            $baseline = $this->baseline($existing->getAttr('upstream_defaults_json'), $current);
             if ($current['module_key'] !== $defaults['module_key'] || $current['scope'] !== $defaults['scope']) {
                 throw new DomainException('Menu key is already owned by another module or scope.');
             }
@@ -82,10 +91,21 @@ final class ThinkPhpMenuCatalogRepository implements \PeanutAdmin\Kernel\Menu\Me
                 }
                 $changes += $data;
             } else {
+                // A change to the opening mode and destination is a single change.
+                $targetFields = isset($defaults['navigation_mode'])
+                    ? array_fill_keys(['navigation_mode', 'route_path'], true)
+                    : [];
+                $currentTarget = array_intersect_key($current, $targetFields);
+                $adoptTarget = $currentTarget === array_intersect_key($baseline, $targetFields)
+                    || $currentTarget === array_intersect_key($defaults, $targetFields);
+
                 // A local name/order/visibility override must not freeze unrelated upstream fixes.
                 foreach ($defaults as $field => $upstream) {
-                    if (array_key_exists($field, $baseline)
-                        && ($current[$field] === $baseline[$field] || $current[$field] === $upstream)) {
+                    $canAdopt = isset($targetFields[$field]) ? $adoptTarget : (
+                        array_key_exists($field, $baseline)
+                        && ($current[$field] === $baseline[$field] || $current[$field] === $upstream)
+                    );
+                    if ($canAdopt) {
                         $changes[$field] = $data[$field];
                     } else {
                         $conflicts[] = $field;
@@ -112,9 +132,10 @@ final class ThinkPhpMenuCatalogRepository implements \PeanutAdmin\Kernel\Menu\Me
         }
         Db::transaction(function () use ($activeKeys): void {
             foreach (MenuDefinitionRecord::where('source', 'module')->where('status', 'active')->whereNotIn('key', $activeKeys)->lock(true)->select() as $row) {
-                $baseline = $this->decodedJson($row->getAttr('upstream_defaults_json'));
+                $current = $this->metadata($row->toArray());
+                $baseline = $this->baseline($row->getAttr('upstream_defaults_json'), $current);
                 // A user-created or customized menu is never retired by discovery.
-                if ($baseline === null || $this->metadata($row->toArray()) !== $baseline) {
+                if ($baseline === null || $current !== $baseline) {
                     continue;
                 }
                 $baseline['status'] = 'retired';
@@ -128,7 +149,7 @@ final class ThinkPhpMenuCatalogRepository implements \PeanutAdmin\Kernel\Menu\Me
     private function metadata(array $row): array
     {
         $fields = ['module_key', 'scope', 'parent_key', 'type', 'name', 'route_name', 'route_path',
-            'component_key', 'icon', 'sort_order', 'required_permission_id', 'client_keys_json', 'status', 'is_show', 'is_cache', 'is_disable'];
+            'navigation_mode', 'component_key', 'icon', 'sort_order', 'required_permission_id', 'client_keys_json', 'status', 'is_show', 'is_cache', 'is_disable'];
         $metadata = array_intersect_key($row, array_fill_keys($fields, true));
         $metadata['sort_order'] = (int) $metadata['sort_order'];
         foreach (['is_show', 'is_cache', 'is_disable'] as $field) {
@@ -140,6 +161,21 @@ final class ThinkPhpMenuCatalogRepository implements \PeanutAdmin\Kernel\Menu\Me
         // JSON objects have no key ordering; compare canonical field order.
         ksort($metadata, SORT_STRING);
         return $metadata;
+    }
+
+    private function baseline(mixed $value, array $current): ?array
+    {
+        $baseline = $this->decodedJson($value);
+        if ($baseline !== null && isset($current['navigation_mode'])) {
+            $baseline['navigation_mode'] ??= 'route';
+            ksort($baseline, SORT_STRING);
+        }
+        return $baseline;
+    }
+
+    private function hasNavigationColumn(): bool
+    {
+        return in_array('navigation_mode', Db::name('system_menu')->getTableFields(), true);
     }
 
     private function decodedJson(mixed $value): ?array
@@ -169,10 +205,12 @@ final class ThinkPhpMenuCatalogRepository implements \PeanutAdmin\Kernel\Menu\Me
             ->leftJoin('permission instance_permission', 'instance_permission.id = menu.instance_permission_id')
             ->where('menu.scope', $scope)
             ->where('menu.status', 'active')
+            ->whereIn('menu.type', ['group', 'page', 'link'])
             ->field([
                 'menu.key', 'menu.module_key', 'menu.scope', 'menu.parent_key', 'menu.type', 'menu.name',
                 'menu.route_name', 'menu.route_path', 'menu.component_key', 'menu.icon', 'menu.sort_order',
                 'menu.client_keys_json',
+                ...($this->hasNavigationColumn() ? ['menu.navigation_mode'] : []),
             ])
             ->fieldRaw('COALESCE(instance_permission.`key`, permission.`key`) AS required_permission')
             ->order('menu.sort_order')
@@ -210,6 +248,7 @@ final class ThinkPhpMenuCatalogRepository implements \PeanutAdmin\Kernel\Menu\Me
                 $clientKeys,
                 (int) $row['sort_order'],
                 $row['icon'] === null ? null : (string) $row['icon'],
+                $row['navigation_mode'] ?? null,
             );
         }, $rows));
     }
@@ -223,7 +262,7 @@ final class ThinkPhpMenuCatalogRepository implements \PeanutAdmin\Kernel\Menu\Me
 
     public function activeTenantModules(int $tenantId): array
     {
-        return $this->entitlements->moduleKeys($tenantId);
+        return $this->entitlements->deployedModuleKeys();
     }
 
     private function permissionId(string $key): int

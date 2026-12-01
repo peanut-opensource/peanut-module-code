@@ -501,30 +501,37 @@ final readonly class PlatformAccessAdminService
         string $expectedCatalogSha256,
         string $changeReason,
         callable $trustedSource,
+        bool $requireDirect = false,
     ): array {
         $changeReason = $this->changeReason($changeReason);
         if (preg_match('/^[a-f0-9]{64}$/D', $expectedCatalogSha256) !== 1) {
             throw AdminAccessException::invalid('PLATFORM_ROLE_SOURCE_INVALID', 'Expected catalog digest is invalid.');
         }
         return Db::transaction(function () use (
-            $actor, $roleId, $nodeKeys, $expectedRevision, $expectedCatalogSha256, $changeReason, $trustedSource,
+            $actor, $roleId, $nodeKeys, $expectedRevision, $expectedCatalogSha256, $changeReason, $trustedSource, $requireDirect,
         ): array {
             $this->requireActor($actor);
             $this->lockControlPlane();
             $direct = new PlatformRoleDirectGrantStore();
             $direct->assertReady();
             $mode = $direct->source(true);
+            if ($requireDirect && $mode !== 'direct') {
+                throw AdminAccessException::conflict('PLATFORM_DIRECT_AUTHORIZATION_INACTIVE', 'The direct role source is not active.');
+            }
             $before = $this->role($roleId, true);
             $this->assertRoleRevision($before, $expectedRevision);
             if ($before['status'] !== 'active') {
                 throw AdminAccessException::conflict('PLATFORM_ROLE_INACTIVE', 'Only active Platform roles can receive direct nodes.');
+            }
+            if ($requireDirect && $before['key'] === 'platform.bootstrap-owner' && $before['is_builtin']) {
+                throw AdminAccessException::conflict('PLATFORM_BOOTSTRAP_OWNER_FIXED', 'The Platform bootstrap owner is managed by the recovery contract.');
             }
             $candidate = ['role_ids' => [$roleId], 'role_assignments' => [[
                 'role_id' => $roleId, 'expected_revision' => $expectedRevision, 'node_keys' => $nodeKeys,
             ]]];
             $resolved = $trustedSource($candidate);
             $nodes = $direct->selectedNodes($resolved, $roleId, $expectedRevision, $nodeKeys);
-            $digest = $direct->catalogDigest($resolved['nodes'], true);
+            $digest = $direct->catalogDigest($resolved['nodes'], true, includeLegacy: $mode === 'legacy');
             if (!hash_equals($expectedCatalogSha256, $digest)) {
                 throw AdminAccessException::conflict('PLATFORM_ROLE_API_CATALOG_DRIFT', 'Registered Platform node or API directory changed.');
             }
@@ -538,12 +545,12 @@ final readonly class PlatformAccessAdminService
                 }
             }
             $now = $this->now();
-            $approved = $direct->approvedHttpKeys($apiIds);
+            $approved = $mode === 'legacy' ? $direct->approvedHttpKeys($apiIds) : [];
             $previousNodes = $mode === 'direct'
                 ? Db::name('platform_role_node')->where('platform_role_id', $roleId)->order('node_key')->column('node_key')
                 : null;
             $previousDirectKeys = $mode === 'direct'
-                ? $direct->rolePermissionKeys($roleId, $expectedRevision) : null;
+                ? $direct->liveRoleGrantsBatch([$roleId => $expectedRevision])[$roleId]['permission_keys'] : null;
             if ($mode === 'legacy') {
                 $bound = $before['permission_keys'] === [] ? [] : Db::name('permission_api')->alias('binding')
                     ->join('permission permission', 'permission.id = binding.permission_id')
@@ -567,14 +574,15 @@ final readonly class PlatformAccessAdminService
             ]) !== 1) {
                 throw AdminAccessException::revisionMismatch();
             }
-            $this->bumpRoleOperators($roleId, $now);
             if ($mode === 'direct') {
                 $this->assertDirectControlAdminExists($direct);
             } else {
                 $this->assertControlAdminExists();
             }
             $after = $this->role($roleId);
-            $nextDirectKeys = $direct->rolePermissionKeys($roleId, $expectedRevision + 1);
+            $nextDirectKeys = $mode === 'legacy'
+                ? $direct->rolePermissionKeys($roleId, $expectedRevision + 1)
+                : $direct->liveRoleGrantsBatch([$roleId => $expectedRevision + 1])[$roleId]['permission_keys'];
             $this->recordAudit(
                 $actor, 'platform-role.nodes-replaced', 'platform.role.permission.assign',
                 'platform-role', $roleId,
@@ -714,7 +722,6 @@ final readonly class PlatformAccessAdminService
             }
             Db::name('platform_role_authorization_source')->where('id', 1)->update(['mode' => 'direct', 'changed_at' => $this->now()]);
             $this->assertDirectControlAdminExists($direct);
-            PlatformOperator::where('status', 'active')->update(['security_revision' => new Raw('security_revision + 1')]);
             $this->recordAudit($actor, 'platform-role.source-activated', 'platform.role.permission.assign',
                 'platform-authorization-source', 1, ['mode' => 'legacy'], ['mode' => 'direct', 'catalog_sha256' => $digest],
                 ['change_reason' => $changeReason]);
@@ -737,35 +744,86 @@ final readonly class PlatformAccessAdminService
             // silently re-grant rights that were revoked while direct was
             // active. Serialize the relevant source rows and compare every
             // active role through the SAME evaluator used by live sessions.
-            $rows = Db::name('platform_role')->where('status', 'active')
-                ->field('id,revision')->order('id')->lock(true)->select()->toArray();
-            $revisions = array_column($rows, 'revision', 'id');
-            if ($revisions === []) {
+            $roles = Db::name('platform_role')->where('status', 'active')
+                ->field('id,key,is_builtin,revision')->order('id')->lock(true)->select()->toArray();
+            if ($roles === []) {
                 throw AdminAccessException::conflict('PLATFORM_CONTROL_ADMIN_REQUIRED', 'At least one active Platform role must remain.');
             }
-            Db::name('system_api')->where('audience', 'platform')->order('id')->lock(true)->column('id');
+            $apiRows = Db::name('system_api')->where('audience', 'platform')->order('id')->lock(true)
+                ->field('id,status,access_mode,default_permission_keys,prerequisite_permission_keys')->select()->toArray();
             Db::name('permission_api')->order('permission_id,api_id')->lock(true)->column('id');
             Db::name('permission')->whereLike('key', 'platform.%')->order('id')->lock(true)->column('id');
-            $current = $direct->rolePermissionKeysBatch($revisions);
-            $old = [];
+            $oldKeys = [];
             foreach (Db::name('platform_role_permission')->alias('binding')
                 ->join('permission permission', 'permission.id = binding.permission_id')
-                ->whereIn('binding.platform_role_id', array_keys($revisions))
+                ->whereIn('binding.platform_role_id', array_column($roles, 'id'))
                 ->where('permission.status', 'active')->whereLike('permission.key', 'platform.%')
                 ->field('binding.platform_role_id,permission.key')->select()->toArray() as $grant) {
-                $old[(int) $grant['platform_role_id']][$grant['key']] = true;
+                $oldKeys[(int) $grant['platform_role_id']][$grant['key']] = true;
             }
-            foreach ($revisions as $roleId => $_revision) {
-                if (array_diff(array_keys($old[$roleId] ?? []), $current[$roleId]) !== []) {
+            $bootstrapKeys = array_fill_keys(ThinkPhpPlatformAuthorizationRepository::bootstrapOwnerPermissionKeys(), true);
+            $activeApis = [];
+            $requiredKeys = [];
+            $bootstrapApis = [];
+            foreach ($apiRows as $api) {
+                if ($api['status'] !== 'active' || $api['access_mode'] !== 'platform_permission') {
+                    continue;
+                }
+                $activeApis[$api['id']] = true;
+                $requiredKeys += array_fill_keys(json_decode($api['prerequisite_permission_keys'], true, 32, JSON_THROW_ON_ERROR), true);
+                $primary = json_decode($api['default_permission_keys'], true, 32, JSON_THROW_ON_ERROR);
+                if (array_intersect_key(array_fill_keys($primary, true), $bootstrapKeys) !== []) {
+                    $bootstrapApis[$api['id']] = true;
+                }
+            }
+            $legacyApiBindings = [];
+            foreach (Db::name('permission_api')->alias('binding')
+                ->join('permission permission', 'permission.id = binding.permission_id')
+                ->where('permission.status', 'active')->whereLike('permission.key', 'platform.%')
+                ->field('permission.key,binding.api_id')->select()->toArray() as $binding) {
+                if (isset($activeApis[$binding['api_id']])) {
+                    $legacyApiBindings[$binding['key']][$binding['api_id']] = true;
+                }
+            }
+            $revisions = [];
+            $bootstrapRoles = [];
+            foreach ($roles as $role) {
+                $id = (int) $role['id'];
+                if ($role['key'] === 'platform.bootstrap-owner' && (int) $role['is_builtin'] === 1) {
+                    $bootstrapRoles[$id] = true;
+                } else {
+                    $revisions[$id] = (int) $role['revision'];
+                }
+            }
+            $current = $direct->liveRoleGrantsBatch($revisions);
+            foreach ($roles as $role) {
+                $id = (int) $role['id'];
+                $keys = $oldKeys[$id] ?? [];
+                if (isset($bootstrapRoles[$id])) {
+                    $keys += $bootstrapKeys;
+                    $live = [
+                        'permission_keys' => array_keys($bootstrapKeys),
+                        'prerequisite_keys' => array_keys($bootstrapKeys),
+                        'api_ids' => $bootstrapApis,
+                    ];
+                } else {
+                    $live = $current[$id];
+                }
+                $legacyApis = [];
+                foreach (array_keys($keys) as $key) {
+                    $legacyApis += $legacyApiBindings[$key] ?? [];
+                }
+                if (array_diff(array_keys($keys), $live['permission_keys']) !== []
+                    || array_diff(array_keys(array_intersect_key($keys, $requiredKeys)), $live['prerequisite_keys']) !== []
+                    || array_diff_key($legacyApis, $live['api_ids']) !== []) {
                     throw AdminAccessException::conflict(
                         'PLATFORM_ROLLBACK_PRIVILEGE_EXPANSION',
-                        'Legacy grants would restore a permission revoked from the direct source.',
+                        'Legacy grants would restore a permission or API revoked from the direct source.',
                     );
                 }
             }
             Db::name('platform_role_authorization_source')->where('id', 1)->update(['mode' => 'legacy', 'changed_at' => $this->now()]);
             $this->assertControlAdminExists();
-            PlatformOperator::where('status', 'active')->update(['security_revision' => new Raw('security_revision + 1')]);
             $this->recordAudit($actor, 'platform-role.source-rolled-back', 'platform.role.permission.assign',
                 'platform-authorization-source', 1, ['mode' => 'direct'], ['mode' => 'legacy'],
                 ['change_reason' => $changeReason]);
@@ -791,11 +849,11 @@ final readonly class PlatformAccessAdminService
             }
             $revisions[(int) $row['role_id']] = (int) $row['revision'];
         }
-        $permissions = $direct->rolePermissionKeysBatch($revisions);
+        $grants = $direct->liveRoleGrantsBatch($revisions);
         $operators = [];
         foreach ($rows as $row) {
             $id = (int) $row['operator_id'];
-            foreach ($permissions[(int) $row['role_id']] as $key) {
+            foreach ($grants[(int) $row['role_id']]['permission_keys'] as $key) {
                 $operators[$id][$key] = true;
             }
         }
@@ -963,10 +1021,13 @@ final readonly class PlatformAccessAdminService
         if ($row === null) {
             throw AdminAccessException::notFound();
         }
-        $row['permission_keys'] = array_map('strval', PlatformRolePermission::alias('role_permission')
-            ->join('permission permission', 'permission.id = role_permission.permission_id')
-            ->where('role_permission.platform_role_id', $roleId)->where('permission.status', 'active')
-            ->order('permission.key')->distinct(true)->column('permission.key'));
+        $direct = new PlatformRoleDirectGrantStore();
+        $row['permission_keys'] = $direct->source() === 'direct'
+            ? $direct->liveRoleKeys([$row])[$roleId]
+            : array_map('strval', PlatformRolePermission::alias('role_permission')
+                ->join('permission permission', 'permission.id = role_permission.permission_id')
+                ->where('role_permission.platform_role_id', $roleId)->where('permission.status', 'active')
+                ->order('permission.key')->distinct(true)->column('permission.key'));
         $row['is_builtin'] = (bool) $row['is_builtin'];
 
         return $this->normalize($row);

@@ -16,7 +16,7 @@ $operationKey = ['name' => 'operationKey', 'in' => 'path', 'required' => true, '
 
 return [
     'paths' => [
-        '/adminapi/peanut.import-export.operation-log.export' => ['post' => [
+        '/adminapi/v1/import-export/operation-log-export/export' => ['post' => [
             'tags' => ['ImportExport'], 'operationId' => 'submitOperationLogExport',
             'parameters' => [$idempotency],
             'responses' => [
@@ -28,7 +28,7 @@ return [
                 'IMPORT_EXPORT_IDEMPOTENCY_CONFLICT', 'IMPORT_EXPORT_PROVIDER_UNAVAILABLE',
             ],
         ]],
-        '/adminapi/peanut.import-export.operation.status' => ['get' => [
+        '/adminapi/v1/import-export/operation-log-export/export-status' => ['get' => [
             'tags' => ['ImportExport'], 'operationId' => 'getLegacyImportExportOperation',
             'parameters' => [[
                 'name' => 'operation_key', 'in' => 'query', 'required' => true,
@@ -40,7 +40,7 @@ return [
             ],
             'x-peanut-errors' => ['IMPORT_EXPORT_INVALID', 'IMPORT_EXPORT_PERMISSION_DENIED', 'IMPORT_EXPORT_NOT_FOUND'],
         ]],
-        '/adminapi/peanut.import-export.result.download' => ['get' => [
+        '/adminapi/v1/import-export/operation-log-export/export-download' => ['get' => [
             'tags' => ['ImportExport'], 'operationId' => 'downloadLegacyImportExportResult',
             'parameters' => [[
                 'name' => 'file_key', 'in' => 'query', 'required' => true,
@@ -54,7 +54,7 @@ return [
             ],
             'x-peanut-errors' => ['IMPORT_EXPORT_INVALID', 'IMPORT_EXPORT_PERMISSION_DENIED', 'IMPORT_EXPORT_FILE_UNAVAILABLE'],
         ]],
-        '/adminapi/api/v1/import-export/operations' => ['get' => [
+        '/adminapi/v1/import-export/import-export-operation/index' => ['get' => [
             'tags' => ['ImportExport'], 'operationId' => 'listImportExportOperations',
             'parameters' => [
                 ['name' => 'status', 'in' => 'query', 'schema' => ['type' => 'string', 'default' => 'queued', 'enum' => ['queued', 'running', 'cancel_requested', 'succeeded', 'failed', 'cancelled', 'expired']]],
@@ -63,17 +63,17 @@ return [
             ],
             'responses' => ['200' => $success('ImportExportOperationListResponse'), '401' => $error, '403' => $error, '422' => $error, '503' => $error],
         ]],
-        '/adminapi/api/v1/import-export/imports' => ['post' => [
+        '/adminapi/v1/import-export/import-export-operation/submit-import' => ['post' => [
             'tags' => ['ImportExport'], 'operationId' => 'submitImportOperation', 'parameters' => [$idempotency],
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/ImportOperationRequest']]]],
             'responses' => ['201' => $success('ImportExportOperationResponse', 'Import operation accepted.'), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error, '503' => $error],
         ]],
-        '/adminapi/api/v1/import-export/exports' => ['post' => [
+        '/adminapi/v1/import-export/import-export-operation/submit-export' => ['post' => [
             'tags' => ['ImportExport'], 'operationId' => 'submitExportOperation', 'parameters' => [$idempotency],
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/ExportOperationRequest']]]],
             'responses' => ['201' => $success('ImportExportOperationResponse', 'Export operation accepted.'), '401' => $error, '403' => $error, '409' => $error, '422' => $error, '503' => $error],
         ]],
-        '/adminapi/api/v1/import-export/operations/{operationKey}/cancel' => ['post' => [
+        '/adminapi/v1/import-export/import-export-operation/cancel/{operationKey}' => ['post' => [
             'tags' => ['ImportExport'], 'operationId' => 'cancelImportExportOperation', 'parameters' => [$operationKey],
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => [
                 'type' => 'object', 'additionalProperties' => false, 'required' => ['revision'],
@@ -81,7 +81,7 @@ return [
             ]]]],
             'responses' => ['200' => $success('ImportExportOperationResponse'), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error],
         ]],
-        '/adminapi/api/v1/files/{fileKey}/content' => ['get' => [
+        '/adminapi/v1/import-export/import-export-operation/download/{fileKey}' => ['get' => [
             'tags' => ['ImportExport'], 'operationId' => 'downloadImportExportResult',
             'parameters' => [[
                 'name' => 'fileKey', 'in' => 'path', 'required' => true,

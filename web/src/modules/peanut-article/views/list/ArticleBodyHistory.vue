@@ -23,7 +23,9 @@
         v-if="nextRevisionNo !== null"
         :disabled="loading"
         @click="load(true)"
-        >{{ error && items.length ? '重试加载更早版本' : '加载更早版本' }}</el-button
+        >{{
+          error && items.length ? '重试加载更早版本' : '加载更早版本'
+        }}</el-button
       >
       <p role="status"
         >列表仅含版本摘要；查看正文会重新核验权限。恢复只会预填原文档业务操作，仍需确认提交。</p
@@ -36,7 +38,8 @@
       <el-button
         v-if="selectedRevision && viewerLoaded && canRestore"
         @click="requestRestore"
-      >选此版本准备恢复（仍需确认）</el-button>
+        >选此版本准备恢复（仍需确认）</el-button
+      >
       <DocumentViewer
         v-if="selectedRevisionId"
         :key="selectedRevisionId"
@@ -96,6 +99,10 @@
     if (detail.revision_id === selectedRevisionId.value)
       viewerLoaded.value = true;
   };
+  let request: AbortController | undefined;
+  let epoch = 0;
+  let disposed = false;
+  let { generation } = getSessionSnapshot();
   const requestRestore = () => {
     const selectedItem = selectedRevision.value;
     if (
@@ -109,10 +116,6 @@
       return;
     emit('requestRestore', selectedItem.revision_id);
   };
-  let request: AbortController | undefined;
-  let epoch = 0;
-  let disposed = false;
-  let { generation } = getSessionSnapshot();
   const clear = () => {
     epoch += 1;
     request?.abort();
@@ -134,7 +137,7 @@
   };
   const temporaryServiceFailure = (cause: unknown): boolean => {
     if (!cause || typeof cause !== 'object') return false;
-    const response = (cause as { response?: { status?: unknown } }).response;
+    const { response } = cause as { response?: { status?: unknown } };
     // A denied/mismatched document or malformed 200 response must clear
     // previously visible history. Only gateway/module unavailability permits
     // retaining already authorized entries for the same live identity.
@@ -241,7 +244,8 @@
         if (more && items.value.length > 0 && temporaryServiceFailure(cause)) {
           // A failed continuation must not erase an already confirmed page
           // or its exact pagination cursor. Retrying uses the same cursor.
-          error.value = '更早版本暂时无法读取；已载入历史仍可查看，可重试当前分页。';
+          error.value =
+            '更早版本暂时无法读取；已载入历史仍可查看，可重试当前分页。';
         } else {
           // Authorization denial, owner drift, malformed response and first
           // page failures are never displayed as previously valid content.

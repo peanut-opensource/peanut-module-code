@@ -25,5 +25,5 @@ interface DocumentCommands
     /** Coordinates all owner slots: short prepare TX, remote drain, atomic owner callback + Documents, release after commit. */
     public function runOwnerLifecycle(TenantContext $context, DocumentOwnerReference $owner, string $action, callable $commitOwner): mixed;
     /** Short owner version-Save transaction with native current authorization locks. No RPC in callback. */
-    public function runOwnerVersionSave(TenantContext $context, DocumentOwnerReference $owner, callable $commitOwner): mixed;
+    public function runOwnerVersionSave(TenantContext $context, DocumentOwnerReference $owner, callable $commitOwner, string $action = 'version.create'): mixed;
 }

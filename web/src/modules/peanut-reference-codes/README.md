@@ -10,10 +10,10 @@
 - 平台类型停用时，两侧业务选项均不返回；租户类型停用时，其所有自定义项不返回。单个选项停用同样不返回。
 - 租户模式、单项覆盖记录随数据库保留；更新平台原始名称会在没有租户覆盖的地方生效，有覆盖的地方继续按租户名称显示。平台不允许租户改原始 `value` 或批量复制平台选项到租户表。
 
-普通选项读取仍复用 `DictionaryQuery::enabledByType` 和既有 `GET /adminapi/dict/data/byType`，新增配置 API 为 `/adminapi/api/v1/dictionary-catalog` 系列，全部由模块权限和当前登录租户控制。设置项用 `peanut.reference-codes.manage`，读用 `peanut.reference-codes.read`，不能从请求体选择 `tenant_id`。
+普通选项读取仍复用 `DictionaryQuery::enabledByType` 和既有 `GET /adminapi/v1/reference-codes/dict-data/by-type`，新增配置 API 为 `/adminapi/v1/reference-codes/dictionary-catalog/types` 系列，全部由模块权限和当前登录租户控制。设置项用 `peanut.reference-codes.manage`，读用 `peanut.reference-codes.read`，不能从请求体选择 `tenant_id`。
 
 新迁移先检测租户有效字典值重复，阻断带有重复数据的实例并给出涉及租户和类型，而不是静默丢弃数据；新增有效值唯一索引不限制软删除历史。生产数据库不能直接重置以绕过冲突。
 
-本模块不随安装填充虚构的业务预置值。平台或业务模块需要提供有产品定义的系统类型和选项，经原生安装/升级迁移向系统字典表写入；目前初始 `baseline-data.sql` 没有通用平台值。实际预置清单、升级幂等、卸载/退役保护与真实浏览器/多租户回归仍须在正式发行前审定并测试。此段源码与静态检查不代表已经完成发行或下游采用。
+本模块不随安装填充虚构的业务预置值。平台或业务模块需要提供有产品定义的系统类型和选项，经原生安装/升级迁移向系统字典表写入。实际预置清单、升级幂等、卸载/退役保护与真实浏览器/多租户回归仍须在正式发行前审定并测试。此段源码与静态检查不代表已经完成发行或下游采用。
 
 模块标识为 `peanut.reference-codes`。前端包导出宿主路由贡献，字典目录页面使用上述租户字典 API。

@@ -1,7 +1,10 @@
 <template>
-  <PageContent class="pa-page-stack">
+  <PageContent class="pa-list-page">
     <PageHeader>
       <h1>{{ recycled ? '文章回收站' : $t('menu.article.list') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t(recycled ? 'article.recycle.description' : 'article.page.description') }}
+      </p>
       <template #actions>
         <el-button
           v-if="!recycled"
@@ -13,10 +16,10 @@
           >{{ $t('article.button.add') }}</el-button
         >
         <el-button
-          v-if="can('peanut.article.recycle.list') || recycled"
+          v-if="recycled"
           :disabled="articleAction.loading.value"
           @click="switchList"
-          >{{ recycled ? '返回文章' : '回收站' }}</el-button
+          >{{ $t('article.recycle.back') }}</el-button
         >
       </template>
     </PageHeader>
@@ -27,7 +30,7 @@
         :closable="false"
         :title="articleAction.error.value"
       />
-      <PageToolbar :label="$t('article.form.search')">
+      <PageToolbar class="pa-page-query" :label="$t('article.form.search')">
         <el-form
           class="pa-page-filters"
           :model="formModel"
@@ -75,19 +78,17 @@
           >
         </el-form>
       </PageToolbar>
-    </el-card>
-    <el-card class="general-card">
-      <div class="pa-page-results-toolbar pa-page-results-toolbar--standalone">
-        <div class="pa-page-results-title"
-          ><h2>{{ recycled ? '回收站' : '文章列表' }}</h2
-          ><span>
-            {{ pagination.total }} 条
-            <span v-if="selected.length"
-              >（已选 {{ selected.length }} 条）</span
-            ></span
-          ></div
-        >
-        <el-space wrap>
+      <TableResultsToolbar>
+        <template #hint>
+          <div class="pa-page-results-title">
+            <h2>{{ recycled ? '回收站' : '文章列表' }}</h2>
+            <span>
+              {{ pagination.total }} 条
+              <span v-if="selected.length">（已选 {{ selected.length }} 条）</span>
+            </span>
+          </div>
+        </template>
+        <template #actions>
           <el-button
             v-if="recycled && can('peanut.article.restore')"
             :disabled="!selected.length || articleAction.loading.value"
@@ -102,20 +103,29 @@
             @click="batchRecycle('force-delete', selected)"
             >批量永久删除</el-button
           >
-          <el-button
-            v-if="canExport"
-            :disabled="
-              loading || articleAction.loading.value || !appliedFilters
-            "
-            @click="openExport"
-            >导出</el-button
-          >
-          <el-button
-            :icon="Refresh"
-            :loading="loading"
-            @click="fetchData(pagination.current)"
-            >刷新</el-button
-          >
+          <TableActionsMenu :label="$t('article.tableActions')" placement="bottom">
+            <el-dropdown-item
+              v-if="canExport"
+              :disabled="loading || articleAction.loading.value || !appliedFilters"
+              @click="openExport"
+            >
+              {{ $t('article.results.export') }}
+            </el-dropdown-item>
+            <el-dropdown-item
+              v-if="!recycled && can('peanut.article.recycle.list')"
+              :disabled="articleAction.loading.value"
+              @click="switchList"
+            >
+              {{ $t('article.recycle.title') }}
+            </el-dropdown-item>
+            <el-dropdown-item
+              :icon="Refresh"
+              :disabled="loading"
+              @click="fetchData(pagination.current)"
+            >
+              {{ $t('article.results.refresh') }}
+            </el-dropdown-item>
+          </TableActionsMenu>
           <el-dropdown trigger="click" :hide-on-click="false">
             <el-button>显示列</el-button>
             <template #dropdown
@@ -134,8 +144,8 @@
               ></template
             >
           </el-dropdown>
-        </el-space>
-      </div>
+        </template>
+      </TableResultsToolbar>
       <el-alert
         v-if="listError"
         :title="listError"
@@ -279,7 +289,6 @@
               <template v-else>
                 <el-button
                   v-if="canEditArticle(user.permissions)"
-                  v-permission="['peanut.article.edit']"
                   link
                   type="primary"
                   :disabled="articleAction.loading.value"
@@ -424,6 +433,8 @@
   import { PageContent, PageHeader, PageToolbar } from '@peanut-admin/ui-vue';
   import { useMediaQuery } from '@vueuse/core';
   import { useRoute, useRouter } from 'vue-router';
+  import TableActionsMenu from '@/components/crud/TableActionsMenu.vue';
+  import TableResultsToolbar from '@/components/crud/TableResultsToolbar.vue';
   import { hasPermission } from '@/hooks/permission';
   import { useI18n } from 'vue-i18n';
   import { ElMessage, ElMessageBox } from 'element-plus';

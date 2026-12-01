@@ -1,7 +1,7 @@
 <script setup lang="ts">
   import { onBeforeUnmount, provide } from 'vue';
   import { useRoute } from 'vue-router';
-  import { hasPermission } from '@/hooks/permission';
+  import { hasMenuAction, hasPermission } from '@/hooks/permission';
   import { tenantSessionFetch } from '@/api/tenant-session-fetch';
   import {
     TaskJobPage,
@@ -23,7 +23,12 @@
       fetch: tenantSessionFetch,
     }),
     canRead: () => hasPermission(TASK_JOB_READ_PERMISSION, route.path),
-    canManage: () => hasPermission(TASK_JOB_MANAGE_PERMISSION, route.path),
+    canManage: (operation) =>
+      hasMenuAction(
+        `peanut.task.jobs.${operation}`,
+        route.path,
+        TASK_JOB_MANAGE_PERMISSION
+      ),
   });
 
   provide(taskJobRuntimeKey, runtime);

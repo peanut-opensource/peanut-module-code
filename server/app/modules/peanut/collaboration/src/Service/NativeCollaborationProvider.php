@@ -81,7 +81,7 @@ final class NativeCollaborationProvider implements DocumentAcceptedWriteProvider
 
     public function recoveryBinding(string $key): array
     {
-        if ($this->authentication->current()->path !== '/adminapi/internal/collaboration/v1/recovery'
+        if ($this->authentication->current()->path !== '/adminapi/v1/internal/collaboration/v1/recovery'
             || preg_match('/^[0-9a-f]{64}$/D', $key) !== 1) {
             throw BusinessException::forbidden('COLLABORATION_RECOVERY_AUDIENCE_INVALID', '恢复必须来自原签名服务入口');
         }
@@ -241,7 +241,7 @@ final class NativeCollaborationProvider implements DocumentAcceptedWriteProvider
         $this->assertTransaction($current->tenantId);
         $request = $this->authentication->current();
         $body = $this->authentication->payload();
-        if (!in_array($request->path, ['/adminapi/internal/collaboration/v1/target','/adminapi/internal/collaboration/v1/target/prepare'], true)
+        if (!in_array($request->path, ['/adminapi/v1/internal/collaboration/v1/target','/adminapi/v1/internal/collaboration/v1/target/prepare'], true)
             || !$this->execution->current() instanceof AdminExecutionContext || ($body['protocol'] ?? null) !== 2
             || ($body['projector_version'] ?? null) !== $this->authentication->projectorVersion()) {
             throw BusinessException::forbidden('DOCUMENT_TARGET_SERVICE_PROOF_INVALID', '点击目标缺少本次原签名服务证明');
@@ -339,7 +339,7 @@ final class NativeCollaborationProvider implements DocumentAcceptedWriteProvider
             }
         } else {
             $body = $this->authentication->payload();
-            if ($this->authentication->current()->path !== '/adminapi/internal/collaboration/v1/recovery'
+            if ($this->authentication->current()->path !== '/adminapi/v1/internal/collaboration/v1/recovery'
                 || $room->holder_key !== $this->authentication->current()->holderKey
                 || ($body['room_key'] ?? null) !== $room->room_key || ($body['lease_epoch'] ?? null) !== $oldEpoch) {
                 throw BusinessException::forbidden('COLLABORATION_REFERENCE_FENCE_INVALID', '技术引用收口缺少原恢复请求');

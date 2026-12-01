@@ -1,4 +1,5 @@
 export default {
+  'memberTag.page.description': '维护用于识别和分组会员的标签。',
   'memberTag.operation.add': '新增标签',
   'memberTag.operation.edit': '编辑',
   'memberTag.operation.delete': '删除',

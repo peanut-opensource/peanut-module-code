@@ -1,4 +1,6 @@
 export default {
+  'notificationInbox.listActions': '列表操作',
+  'noticeLog.page.description': '查询通知发送记录、处理状态和失败原因。',
   'notificationInbox.title': '站内通知',
   'notificationInbox.description':
     '查看当前账号收到的通知，管理已读与归档状态。',

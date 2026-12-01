@@ -6,15 +6,14 @@
     :aria-busy="busy"
   >
     <template v-if="!command">
-      <select
+      <ElSelect
+        class="document-operations__action"
         v-model="action"
         :disabled="busy || readOnly || !document || !!targetRequestId"
         aria-label="文档操作"
       >
-        <option v-for="item in allowed" :key="item" :value="item">{{
-          labels[item]
-        }}</option>
-      </select>
+        <ElOption v-for="item in allowed" :key="item" :value="item" :label="labels[item]" />
+      </ElSelect>
       <input
         v-if="action === 'version.create'"
         v-model="reason"
@@ -97,7 +96,9 @@
 </template>
 
 <script setup lang="ts">
+  import randomUuid from '@/utils/random-uuid';
   import axios from 'axios';
+  import { ElOption, ElSelect } from 'element-plus';
   import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
   import { getSessionSnapshot } from '@/utils/auth';
   import type { CommittedProof } from '@/modules/peanut-rich-text/src/collaboration/provider';
@@ -416,8 +417,8 @@
       return;
     const key =
       selected === 'version.create'
-        ? (targetRequestId ??= globalThis.crypto.randomUUID())
-        : globalThis.crypto.randomUUID();
+        ? (targetRequestId ??= randomUuid())
+        : randomUuid();
     if (selected === 'version.create') {
       targetReason ??= reason.value;
       let stateSeq = detail.state_seq;
@@ -595,7 +596,11 @@
     overflow-wrap: anywhere;
   }
 
-  .document-operations select,
+  .document-operations__action {
+    flex: 0 1 180px;
+    min-width: 0;
+  }
+
   .document-operations input,
   .document-operations button {
     box-sizing: border-box;
@@ -621,7 +626,6 @@
   }
 
   .document-operations button:not(:disabled):hover,
-  .document-operations select:not(:disabled):hover,
   .document-operations input:not(:disabled):hover {
     border-color: var(--el-color-primary, #409eff);
   }
@@ -631,12 +635,12 @@
     color: var(--el-color-primary, #409eff);
   }
 
-  .document-operations :is(select, input, button):focus-visible {
+  .document-operations :is(input, button):focus-visible {
     outline: 2px solid var(--el-color-primary, #409eff);
     outline-offset: 2px;
   }
 
-  .document-operations :is(select, input, button):disabled {
+  .document-operations :is(input, button):disabled {
     border-color: var(--el-border-color-lighter, #ebeef5);
     background: var(--el-disabled-bg-color, #f5f7fa);
     color: var(--el-disabled-text-color, #a8abb2);

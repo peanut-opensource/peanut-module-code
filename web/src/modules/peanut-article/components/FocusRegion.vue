@@ -1,4 +1,11 @@
 <template>
+  <Teleport
+    v-if="$slots.header"
+    :to="headerTarget || 'body'"
+    :disabled="!active"
+  >
+    <slot name="header" :active="active" :enter="enter" />
+  </Teleport>
   <div ref="anchor" :style="{ minHeight: reservedHeight }">
     <Teleport to="body" :disabled="!active">
       <div
@@ -18,6 +25,7 @@
           </button>
         </div>
         <div class="focus-region-content">
+          <div v-if="$slots.header" ref="headerTarget" />
           <slot :active="active" :enter="enter" :exit="exit" />
         </div>
       </div>
@@ -34,6 +42,7 @@
 
   const active = ref(false);
   const anchor = ref<HTMLElement>();
+  const headerTarget = ref<HTMLElement>();
   const region = ref<HTMLElement>();
   const exitButton = ref<HTMLButtonElement>();
   const reservedHeight = ref<string>();

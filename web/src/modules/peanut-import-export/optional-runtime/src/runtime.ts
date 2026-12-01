@@ -1,6 +1,10 @@
 import { inject, reactive } from 'vue';
 import type { InjectionKey } from 'vue';
-import { parseErrorReportCsv, parseOperationList, parseOperationResponse } from './contracts';
+import {
+  parseErrorReportCsv,
+  parseOperationList,
+  parseOperationResponse,
+} from './contracts';
 import type {
   ImportExportOperation,
   ImportExportRowIssue,
@@ -46,13 +50,17 @@ export interface ImportExportState {
   loading: boolean;
   mutating: boolean;
   error: ImportExportError | null;
-  errorPreview: { fileKey: string; rows: ImportExportRowIssue[]; truncated: boolean } | null;
+  errorPreview: {
+    fileKey: string;
+    rows: ImportExportRowIssue[];
+    truncated: boolean;
+  } | null;
   previewLoading: boolean;
   actionFeedback: ImportExportActionFeedback | null;
 }
 export interface ImportExportRuntime {
   state: ImportExportState;
-  canCreate(): boolean;
+  canCreate(operation: 'import' | 'export'): boolean;
   canCancel(): boolean;
   canDownload(): boolean;
   load(): Promise<void>;
@@ -73,7 +81,7 @@ export interface ImportExportRuntime {
 export interface ImportExportRuntimeOptions {
   transport: ImportExportTransport;
   canRead(): boolean;
-  canCreate(): boolean;
+  canCreate(operation: 'import' | 'export'): boolean;
   canCancel(): boolean;
   canDownload?: () => boolean;
   saveDownload?: (
@@ -195,7 +203,10 @@ export const createImportExportRuntime = (
       if (state.actionFeedback?.kind === 'unknown')
         state.actionFeedback = { ...state.actionFeedback, verifiedRead: true };
       else if (state.actionFeedback?.refreshFailed)
-        state.actionFeedback = { ...state.actionFeedback, refreshFailed: false };
+        state.actionFeedback = {
+          ...state.actionFeedback,
+          refreshFailed: false,
+        };
     } catch (error) {
       if (
         currentDispose === disposeEpoch &&
@@ -216,15 +227,19 @@ export const createImportExportRuntime = (
   const mutate = async (
     action: 'import' | 'export' | 'cancel',
     operation: (signal: AbortSignal) => Promise<ImportExportTransportResult>,
-    showQueued = false,
-    expectedOperationKey?: string,
+    showQueued: boolean,
+    expectedOperationKey?: string
   ): Promise<void> => {
     // A lost response may already have created an asynchronous task. Do not
     // issue a fresh idempotency key until a real list read and explicit
     // acknowledgement; for a confirmed write, wait for a successful read.
-    if (state.mutating || commandController !== null ||
+    if (
+      state.mutating ||
+      commandController !== null ||
       state.actionFeedback?.kind === 'unknown' ||
-      state.actionFeedback?.refreshFailed) return;
+      state.actionFeedback?.refreshFailed
+    )
+      return;
     const currentDispose = disposeEpoch;
     const statusAtSubmit = state.status;
     const controller = new AbortController();
@@ -243,9 +258,11 @@ export const createImportExportRuntime = (
         return;
       }
       const accepted = parseOperationResponse(result.body);
-      if (expectedOperationKey !== undefined &&
-          (accepted.operationKey !== expectedOperationKey ||
-            !['cancel_requested', 'cancelled'].includes(accepted.status)))
+      if (
+        expectedOperationKey !== undefined &&
+        (accepted.operationKey !== expectedOperationKey ||
+          !['cancel_requested', 'cancelled'].includes(accepted.status))
+      )
         throw new Error('IMPORT_EXPORT_OPERATION_ACK_MISMATCH');
       confirmed = true;
       state.actionFeedback = {
@@ -270,19 +287,26 @@ export const createImportExportRuntime = (
       if (currentDispose === disposeEpoch && !aborted(error)) {
         if (confirmed) {
           if (state.actionFeedback?.kind === 'accepted')
-            state.actionFeedback = { ...state.actionFeedback, refreshFailed: true };
+            state.actionFeedback = {
+              ...state.actionFeedback,
+              refreshFailed: true,
+            };
         } else {
           // Network/parse outcome unknown: never declare the operation
           // rejected and immediately resubmit with a new idempotency key.
           state.error = {
-            message: 'The task request result is unconfirmed. Inspect the current task list before submitting again.',
+            message:
+              'The task request result is unconfirmed. Inspect the current task list before submitting again.',
             requestId: observedRequestId,
             status: null,
           };
           state.actionFeedback = {
-            kind: 'unknown', action,
-            operationKey: expectedOperationKey ?? null, taskJobKey: null,
-            requestId: observedRequestId, refreshFailed: false,
+            kind: 'unknown',
+            action,
+            operationKey: expectedOperationKey ?? null,
+            taskJobKey: null,
+            requestId: observedRequestId,
+            refreshFailed: false,
             verifiedRead: false,
           };
         }
@@ -299,8 +323,10 @@ export const createImportExportRuntime = (
     canDownload: () => options.canRead() && (options.canDownload?.() ?? true),
     load,
     acknowledgeUnknown() {
-      if (state.actionFeedback?.kind === 'unknown' &&
-          state.actionFeedback.verifiedRead) {
+      if (
+        state.actionFeedback?.kind === 'unknown' &&
+        state.actionFeedback.verifiedRead
+      ) {
         state.actionFeedback = null;
         state.error = null;
       }
@@ -311,7 +337,7 @@ export const createImportExportRuntime = (
       await load();
     },
     async submitImport(providerKey, fileKey, mapping) {
-      if (!options.canCreate()) return;
+      if (!options.canCreate('import')) return;
       await mutate(
         'import',
         (signal) =>
@@ -326,7 +352,7 @@ export const createImportExportRuntime = (
       );
     },
     async submitExport(providerKey) {
-      if (!options.canCreate()) return;
+      if (!options.canCreate('export')) return;
       await mutate(
         'export',
         (signal) =>
@@ -344,17 +370,25 @@ export const createImportExportRuntime = (
         !['queued', 'running'].includes(operation.status)
       )
         return;
-      await mutate('cancel', (signal) =>
-        options.transport.cancel(
-          operation.operationKey,
-          operation.revision,
-          signal
-        ), false, operation.operationKey
+      await mutate(
+        'cancel',
+        (signal) =>
+          options.transport.cancel(
+            operation.operationKey,
+            operation.revision,
+            signal
+          ),
+        false,
+        operation.operationKey
       );
     },
     async download(fileKey) {
       if (!options.canRead() || options.canDownload?.() === false) {
-        state.error = { message: 'File download permission is required.', requestId: null, status: 403 };
+        state.error = {
+          message: 'File download permission is required.',
+          requestId: null,
+          status: 403,
+        };
         return;
       }
       const currentDispose = disposeEpoch;
@@ -395,8 +429,17 @@ export const createImportExportRuntime = (
           return;
         }
         // A redirected session/login HTML response must not be saved as a .csv.
-        if (response.headers.get('content-type')?.toLowerCase().includes('text/html')) {
-          state.error = { message: 'The file response was not CSV.', requestId: null, status: null };
+        if (
+          response.headers
+            .get('content-type')
+            ?.toLowerCase()
+            .includes('text/html')
+        ) {
+          state.error = {
+            message: 'The file response was not CSV.',
+            requestId: null,
+            status: null,
+          };
           return;
         }
         await (options.saveDownload ?? save)(
@@ -434,32 +477,60 @@ export const createImportExportRuntime = (
       state.errorPreview = null;
       state.error = null;
       try {
-        const response = await options.transport.download(fileKey, controller.signal);
-        if (currentDispose !== disposeEpoch || currentDownload !== downloadEpoch) return;
+        const response = await options.transport.download(
+          fileKey,
+          controller.signal
+        );
+        if (
+          currentDispose !== disposeEpoch ||
+          currentDownload !== downloadEpoch
+        )
+          return;
         if (!response.ok) {
           let body: unknown = null;
-          try { body = await response.json(); } catch { body = null; }
-          state.error = failure({ status: response.status, body, headers: response.headers });
+          try {
+            body = await response.json();
+          } catch {
+            body = null;
+          }
+          state.error = failure({
+            status: response.status,
+            body,
+            headers: response.headers,
+          });
           return;
         }
-        const mediaType = response.headers.get('content-type')?.toLowerCase() ?? '';
+        const mediaType =
+          response.headers.get('content-type')?.toLowerCase() ?? '';
         const blob = await response.blob();
         // Report generation already has a hard limit; inline previews stay smaller.
         if (!mediaType.startsWith('text/csv') || blob.size > 512 * 1024)
           throw new Error('IMPORT_EXPORT_ERROR_REPORT_INVALID');
         const preview = parseErrorReportCsv(await blob.text());
-        if (currentDispose === disposeEpoch && currentDownload === downloadEpoch && !controller.signal.aborted)
+        if (
+          currentDispose === disposeEpoch &&
+          currentDownload === downloadEpoch &&
+          !controller.signal.aborted
+        )
           state.errorPreview = { fileKey, ...preview };
       } catch (error) {
-        if (currentDispose === disposeEpoch && currentDownload === downloadEpoch && !aborted(error))
+        if (
+          currentDispose === disposeEpoch &&
+          currentDownload === downloadEpoch &&
+          !aborted(error)
+        )
           state.error = {
-            message: 'The error report could not be previewed. Download the CSV for the full report.',
+            message:
+              'The error report could not be previewed. Download the CSV for the full report.',
             requestId: null,
             status: null,
           };
       } finally {
         if (downloadController === controller) downloadController = null;
-        if (currentDispose === disposeEpoch && currentDownload === downloadEpoch)
+        if (
+          currentDispose === disposeEpoch &&
+          currentDownload === downloadEpoch
+        )
           state.previewLoading = false;
       }
     },

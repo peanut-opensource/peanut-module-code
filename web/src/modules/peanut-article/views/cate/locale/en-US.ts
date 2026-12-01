@@ -1,4 +1,7 @@
 export default {
+  'articleCate.tableActions': 'Table actions',
+  'articleCate.recycle.title': 'Recycle bin',
+  'articleCate.page.description': 'Manage article categories, sort order, and visibility.',
   'menu.article': 'Content',
   'menu.article.cate': 'Article Columns',
   'articleCate.alert':

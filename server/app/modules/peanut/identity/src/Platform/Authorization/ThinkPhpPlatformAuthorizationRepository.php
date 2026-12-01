@@ -30,7 +30,11 @@ final class ThinkPhpPlatformAuthorizationRepository implements \PeanutAdmin\Kern
             ->toArray();
 
         try {
-            return hash('sha256', json_encode(['operator' => $operator, 'roles' => $roles], JSON_THROW_ON_ERROR));
+            return hash('sha256', json_encode([
+                'source' => (new PlatformRoleDirectGrantStore())->source(),
+                'operator' => $operator,
+                'roles' => $roles,
+            ], JSON_THROW_ON_ERROR));
         } catch (JsonException) {
             return hash('sha256', "invalid:{$operatorId}");
         }

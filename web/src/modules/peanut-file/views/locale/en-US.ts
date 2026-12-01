@@ -1,4 +1,6 @@
 export default {
+  'systemFile.search.action': 'Search files',
+  'systemFile.page.description': 'Find files by type, category, or source and manage uploads and visibility.',
   'menu.system.file': 'Material',
 
   'systemFile.tab.image': 'Image',

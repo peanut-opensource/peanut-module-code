@@ -1,4 +1,6 @@
 export default {
+  'member.tableActions': 'Table actions',
+  'member.page.description': 'Find members by account, source, or status and manage their profiles and tags.',
   'menu.member': 'Members',
   'menu.member.list': 'Member List',
   'menu.member.tag': 'Member Tags',

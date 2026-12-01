@@ -83,8 +83,8 @@
           :maxlength="255"
           :placeholder="
             form.token_configured
-              ? $t('channel.officialAccount.secretMaskedPlaceholder')
-              : $t('channel.field.secret.placeholder')
+              ? $t('channel.officialAccount.tokenMaskedPlaceholder')
+              : $t('channel.officialAccount.token.placeholder')
           "
         />
       </el-form-item>
@@ -232,12 +232,12 @@
   };
 </script>
 
+<script lang="ts">
+  export default { name: 'OfficialAccountConfig' };
+</script>
+
 <style scoped>
   .channel-panel {
     min-height: 180px;
   }
 </style>
-
-<script lang="ts">
-  export default { name: 'OfficialAccountConfig' };
-</script>

@@ -7,6 +7,7 @@ namespace PeanutAdmin\Modules\Identity\Authorization;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
 use PeanutAdmin\Kernel\Authorization\Application\PageRequest;
 use PeanutAdmin\Kernel\Auth\TenantContext;
+use PeanutAdmin\Modules\Identity\Platform\Authorization\PlatformRoleDirectGrantStore;
 use think\facade\Cache;
 use think\facade\Db;
 use PeanutAdmin\Kernel\Module\ModuleAvailability;
@@ -94,6 +95,7 @@ final class ApiPermissionCatalog
             throw new \DomainException('API_CATALOG_INVALID');
         }
         Db::transaction(function () use ($catalog, $moduleKeys, $fullRegistry): void {
+            $legacyDefaultsRequired = $this->legacyDefaultsRequired();
             $now = gmdate('Y-m-d H:i:s');
             $permissionsByKey = [];
             $configByPermissionId = [];
@@ -134,7 +136,7 @@ final class ApiPermissionCatalog
                     'updated_at' => $now, 'retired_at' => null];
                 Db::name('system_api')->duplicate($data)->insert(['id' => $id, ...$data, 'created_at' => $now]);
                 $activeIds[] = $id;
-                if (!in_array($mode, ['tenant_permission', 'platform_permission'], true)) {
+                if (!$legacyDefaultsRequired || !in_array($mode, ['tenant_permission', 'platform_permission'], true)) {
                     $defaults = [];
                 }
                 $desired = [];
@@ -185,6 +187,21 @@ final class ApiPermissionCatalog
         });
     }
 
+    private function legacyDefaultsRequired(): bool
+    {
+        if ((new PlatformRoleDirectGrantStore())->source(true) !== 'direct'
+            || !in_array('role_authorization_source', Db::name('tenant')->getTableFields(), true)
+            || !in_array('direct_entitlements_ready', Db::name('plan')->getTableFields(), true)) {
+            return true;
+        }
+
+        return Db::name('tenant')->where('role_authorization_source', '<>', 'direct')->lock(true)->value('id') !== null
+            || Db::name('plan')->where('direct_entitlements_ready', '<>', 1)->lock(true)->value('id') !== null
+            || Db::name('platform_role_permission')->lock(true)->value('id') !== null
+            || Db::name('role_permission')->lock(true)->value('id') !== null
+            || Db::name('plan_permission')->lock(true)->value('plan_id') !== null;
+    }
+
     public function revisionRows(): array
     {
         return [
@@ -214,7 +231,7 @@ final class ApiPermissionCatalog
         if ($context === null || $audience !== 'tenant' || ($pdo !== false && $pdo->inTransaction())) {
             return $read();
         }
-        $key = 'identity:api-endpoint:v1:' . $context->tenantId . ':' . $context->tenantAuthorizationRevision
+        $key = 'rebuildable:tenant:' . $context->tenantId . ':identity:api-endpoint:v1:' . $context->tenantAuthorizationRevision
             . ':' . hash('sha256', $method . ':' . $path);
         // Wrap absent endpoints so the native store can cache a negative lookup too.
         return Cache::remember($key, static fn(): array => [$read()], 300)[0];
@@ -239,7 +256,7 @@ final class ApiPermissionCatalog
         $template = preg_replace('/<([A-Za-z_][A-Za-z0-9_]*)>/', '{$1}', $rule);
         $method = strtoupper($request->method());
         $path = '/adminapi/' . strtolower(trim($template, '/'));
-        $key = 'identity:api-admission:v1:' . $context->tenantId . ':' . $context->tenantAuthorizationRevision
+        $key = 'rebuildable:tenant:' . $context->tenantId . ':identity:api-admission:v1:' . $context->tenantAuthorizationRevision
             . ':' . hash('sha256', $method . ':' . $path);
 
         return Cache::remember($key, function () use ($method, $path): array {
@@ -284,7 +301,7 @@ final class ApiPermissionCatalog
         $pdo = Db::connect()->getPdo();
         if ($context !== null && $endpoint['audience'] === 'tenant' && !$lock
             && ($pdo === false || !$pdo->inTransaction())) {
-            $key = 'identity:api-permissions:v1:' . $context->tenantId . ':' . $context->tenantAuthorizationRevision
+            $key = 'rebuildable:tenant:' . $context->tenantId . ':identity:api-permissions:v1:' . $context->tenantAuthorizationRevision
                 . ':' . $endpoint['id'];
             return Cache::remember($key, fn(): array => $this->permissionKeys($endpoint), 300);
         }
@@ -363,18 +380,7 @@ final class ApiPermissionCatalog
     {
         return Db::transaction(function () use ($key, $expectedRevision, $apiIds, $modules): array {
             // Serialize only this management dependency's invariant through native row locks.
-            $recoveryApis = Db::name('system_api')->where('audience', 'platform')->where('status', 'active')
-                ->where(function ($query): void {
-                    $query->where(function ($read): void {
-                        $read->where('method', 'GET')->whereIn('path', [
-                            '/platformapi/permission/bundles', '/platformapi/permission/apis', '/platformapi/permission/apis/bindings',
-                        ]);
-                    })->whereOr(function ($write): void {
-                        $write->where('method', 'PUT')->where('path', '/platformapi/permission/apis/bindings');
-                    })->whereOr(function ($write): void {
-                        $write->whereIn('method', ['POST', 'PUT'])->where('path', '/platformapi/permission/bundles');
-                    });
-                })->order('id')->lock(true)->select()->toArray();
+            $recoveryApis = $this->managementRecoveryApis()->order('id')->lock(true)->select()->toArray();
             $permission = Db::name('permission')->where('key', $key)->lock(true)->find();
             if ($permission === null) {
                 throw AdminAccessException::notFound();
@@ -478,11 +484,25 @@ final class ApiPermissionCatalog
         return $this->bundle($key);
     }
 
+    private function managementRecoveryApis(): \think\db\Query
+    {
+        return Db::name('system_api')->where('audience', 'platform')->where('status', 'active')
+            ->where(function ($query): void {
+                $query->where(function ($read): void {
+                    $read->where('method', 'GET')->whereIn('path', [
+                        '/platformapi/v1/permission-api/bundles', '/platformapi/v1/permission-api/apis', '/platformapi/v1/permission-api/detail',
+                    ]);
+                })->whereOr(function ($write): void {
+                    $write->where('method', 'PUT')->whereIn('path', ['/platformapi/v1/permission-api/replace', '/platformapi/v1/permission-api/update']);
+                })->whereOr(function ($write): void {
+                    $write->where('method', 'POST')->where('path', '/platformapi/v1/permission-api/create');
+                });
+            });
+    }
+
     private function assertManagementRecovery(): void
     {
-        $apis = Db::name('system_api')->where('audience', 'platform')->where('status', 'active')
-            ->whereIn('path', ['/platformapi/permission/bundles', '/platformapi/permission/apis', '/platformapi/permission/apis/bindings'])
-            ->lock(true)->select()->toArray();
+        $apis = $this->managementRecoveryApis()->lock(true)->select()->toArray();
         foreach ($apis as $api) {
             if ($this->permissionKeys($api, true) === []) {
                 throw AdminAccessException::conflict('API_MANAGEMENT_RECOVERY_REQUIRED', 'Keep an active platform bundle bound to the management routes.');

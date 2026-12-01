@@ -4,53 +4,53 @@ import type { Client, ClientOptions } from 'openapi-fetch';
 import type { paths } from '@/generated/openapi';
 
 export interface ModuleApiOperations {
-  listPlatformManagedDictionaryTypes: paths['/platformapi/api/v1/dictionary-catalog']['get'];
-  setPlatformDictionaryTenantMode: paths['/platformapi/api/v1/dictionary-catalog/{type}/tenant-mode']['post'];
-  listPlatformDictionaryTypes: paths['/adminapi/api/v1/dictionary-catalog']['get'];
-  getPlatformDictionaryType: paths['/adminapi/api/v1/dictionary-catalog/{type}']['get'];
-  setTenantDictionaryMode: paths['/adminapi/api/v1/dictionary-catalog/{type}/mode']['post'];
-  setTenantDictionaryOverride: paths['/adminapi/api/v1/dictionary-catalog/{type}/override']['post'];
-  clearTenantDictionaryOverride: paths['/adminapi/api/v1/dictionary-catalog/{type}/override/clear']['post'];
-  listLegacyDictionaryTypes: paths['/adminapi/dict/type/lists']['get'];
-  listEnabledLegacyDictionaryTypes: paths['/adminapi/dict/type/all']['get'];
-  getLegacyDictionaryType: paths['/adminapi/dict/type/detail']['get'];
-  createLegacyDictionaryType: paths['/adminapi/dict/type/add']['post'];
-  updateLegacyDictionaryType: paths['/adminapi/dict/type/edit']['post'];
-  deleteLegacyDictionaryType: paths['/adminapi/dict/type/delete']['post'];
-  setLegacyDictionaryTypeStatus: paths['/adminapi/dict/type/status']['post'];
-  listLegacyDictionaryEntries: paths['/adminapi/dict/data/lists']['get'];
-  listLegacyDictionaryEntriesByType: paths['/adminapi/dict/data/byType']['get'];
-  getLegacyDictionaryEntry: paths['/adminapi/dict/data/detail']['get'];
-  createLegacyDictionaryEntry: paths['/adminapi/dict/data/add']['post'];
-  updateLegacyDictionaryEntry: paths['/adminapi/dict/data/edit']['post'];
-  deleteLegacyDictionaryEntry: paths['/adminapi/dict/data/delete']['post'];
-  setLegacyDictionaryEntryStatus: paths['/adminapi/dict/data/status']['post'];
+  listPlatformManagedDictionaryTypes: paths['/platformapi/v1/reference-codes/platform-dictionary/types']['get'];
+  setPlatformDictionaryTenantMode: paths['/platformapi/v1/reference-codes/platform-dictionary/tenant-mode/{type}']['post'];
+  listPlatformDictionaryTypes: paths['/adminapi/v1/reference-codes/dictionary-catalog/types']['get'];
+  getPlatformDictionaryType: paths['/adminapi/v1/reference-codes/dictionary-catalog/detail/{type}']['get'];
+  setTenantDictionaryMode: paths['/adminapi/v1/reference-codes/dictionary-catalog/mode/{type}']['post'];
+  setTenantDictionaryOverride: paths['/adminapi/v1/reference-codes/dictionary-catalog/override/{type}']['post'];
+  clearTenantDictionaryOverride: paths['/adminapi/v1/reference-codes/dictionary-catalog/clear-override/{type}']['post'];
+  listLegacyDictionaryTypes: paths['/adminapi/v1/reference-codes/dict-type/lists']['get'];
+  listEnabledLegacyDictionaryTypes: paths['/adminapi/v1/reference-codes/dict-type/all']['get'];
+  getLegacyDictionaryType: paths['/adminapi/v1/reference-codes/dict-type/detail']['get'];
+  createLegacyDictionaryType: paths['/adminapi/v1/reference-codes/dict-type/add']['post'];
+  updateLegacyDictionaryType: paths['/adminapi/v1/reference-codes/dict-type/edit']['post'];
+  deleteLegacyDictionaryType: paths['/adminapi/v1/reference-codes/dict-type/delete']['post'];
+  setLegacyDictionaryTypeStatus: paths['/adminapi/v1/reference-codes/dict-type/update-status']['post'];
+  listLegacyDictionaryEntries: paths['/adminapi/v1/reference-codes/dict-data/lists']['get'];
+  listLegacyDictionaryEntriesByType: paths['/adminapi/v1/reference-codes/dict-data/by-type']['get'];
+  getLegacyDictionaryEntry: paths['/adminapi/v1/reference-codes/dict-data/detail']['get'];
+  createLegacyDictionaryEntry: paths['/adminapi/v1/reference-codes/dict-data/add']['post'];
+  updateLegacyDictionaryEntry: paths['/adminapi/v1/reference-codes/dict-data/edit']['post'];
+  deleteLegacyDictionaryEntry: paths['/adminapi/v1/reference-codes/dict-data/delete']['post'];
+  setLegacyDictionaryEntryStatus: paths['/adminapi/v1/reference-codes/dict-data/update-status']['post'];
 }
 
 export function createModuleApi(client: Client<paths>) {
   const pathClient = wrapAsPathBasedClient(client);
   return {
-    listPlatformManagedDictionaryTypes: pathClient['/platformapi/api/v1/dictionary-catalog'].GET,
-    setPlatformDictionaryTenantMode: pathClient['/platformapi/api/v1/dictionary-catalog/{type}/tenant-mode'].POST,
-    listPlatformDictionaryTypes: pathClient['/adminapi/api/v1/dictionary-catalog'].GET,
-    getPlatformDictionaryType: pathClient['/adminapi/api/v1/dictionary-catalog/{type}'].GET,
-    setTenantDictionaryMode: pathClient['/adminapi/api/v1/dictionary-catalog/{type}/mode'].POST,
-    setTenantDictionaryOverride: pathClient['/adminapi/api/v1/dictionary-catalog/{type}/override'].POST,
-    clearTenantDictionaryOverride: pathClient['/adminapi/api/v1/dictionary-catalog/{type}/override/clear'].POST,
-    listLegacyDictionaryTypes: pathClient['/adminapi/dict/type/lists'].GET,
-    listEnabledLegacyDictionaryTypes: pathClient['/adminapi/dict/type/all'].GET,
-    getLegacyDictionaryType: pathClient['/adminapi/dict/type/detail'].GET,
-    createLegacyDictionaryType: pathClient['/adminapi/dict/type/add'].POST,
-    updateLegacyDictionaryType: pathClient['/adminapi/dict/type/edit'].POST,
-    deleteLegacyDictionaryType: pathClient['/adminapi/dict/type/delete'].POST,
-    setLegacyDictionaryTypeStatus: pathClient['/adminapi/dict/type/status'].POST,
-    listLegacyDictionaryEntries: pathClient['/adminapi/dict/data/lists'].GET,
-    listLegacyDictionaryEntriesByType: pathClient['/adminapi/dict/data/byType'].GET,
-    getLegacyDictionaryEntry: pathClient['/adminapi/dict/data/detail'].GET,
-    createLegacyDictionaryEntry: pathClient['/adminapi/dict/data/add'].POST,
-    updateLegacyDictionaryEntry: pathClient['/adminapi/dict/data/edit'].POST,
-    deleteLegacyDictionaryEntry: pathClient['/adminapi/dict/data/delete'].POST,
-    setLegacyDictionaryEntryStatus: pathClient['/adminapi/dict/data/status'].POST,
+    listPlatformManagedDictionaryTypes: pathClient['/platformapi/v1/reference-codes/platform-dictionary/types'].GET,
+    setPlatformDictionaryTenantMode: pathClient['/platformapi/v1/reference-codes/platform-dictionary/tenant-mode/{type}'].POST,
+    listPlatformDictionaryTypes: pathClient['/adminapi/v1/reference-codes/dictionary-catalog/types'].GET,
+    getPlatformDictionaryType: pathClient['/adminapi/v1/reference-codes/dictionary-catalog/detail/{type}'].GET,
+    setTenantDictionaryMode: pathClient['/adminapi/v1/reference-codes/dictionary-catalog/mode/{type}'].POST,
+    setTenantDictionaryOverride: pathClient['/adminapi/v1/reference-codes/dictionary-catalog/override/{type}'].POST,
+    clearTenantDictionaryOverride: pathClient['/adminapi/v1/reference-codes/dictionary-catalog/clear-override/{type}'].POST,
+    listLegacyDictionaryTypes: pathClient['/adminapi/v1/reference-codes/dict-type/lists'].GET,
+    listEnabledLegacyDictionaryTypes: pathClient['/adminapi/v1/reference-codes/dict-type/all'].GET,
+    getLegacyDictionaryType: pathClient['/adminapi/v1/reference-codes/dict-type/detail'].GET,
+    createLegacyDictionaryType: pathClient['/adminapi/v1/reference-codes/dict-type/add'].POST,
+    updateLegacyDictionaryType: pathClient['/adminapi/v1/reference-codes/dict-type/edit'].POST,
+    deleteLegacyDictionaryType: pathClient['/adminapi/v1/reference-codes/dict-type/delete'].POST,
+    setLegacyDictionaryTypeStatus: pathClient['/adminapi/v1/reference-codes/dict-type/update-status'].POST,
+    listLegacyDictionaryEntries: pathClient['/adminapi/v1/reference-codes/dict-data/lists'].GET,
+    listLegacyDictionaryEntriesByType: pathClient['/adminapi/v1/reference-codes/dict-data/by-type'].GET,
+    getLegacyDictionaryEntry: pathClient['/adminapi/v1/reference-codes/dict-data/detail'].GET,
+    createLegacyDictionaryEntry: pathClient['/adminapi/v1/reference-codes/dict-data/add'].POST,
+    updateLegacyDictionaryEntry: pathClient['/adminapi/v1/reference-codes/dict-data/edit'].POST,
+    deleteLegacyDictionaryEntry: pathClient['/adminapi/v1/reference-codes/dict-data/delete'].POST,
+    setLegacyDictionaryEntryStatus: pathClient['/adminapi/v1/reference-codes/dict-data/update-status'].POST,
   };
 }
 
