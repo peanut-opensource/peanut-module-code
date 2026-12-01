@@ -66,15 +66,12 @@ final readonly class PlatformBackupCenterService
     /** @return list<array<string,mixed>> */
     private function recentTasks(PlatformContext $context, int $page, int $pageSize): array
     {
-        $tasks = [];
         $taskKeys = Db::name('ops_task')->whereIn('task_type', [Package::BACKUP_TASK_TYPE, Package::RESTORE_TASK_TYPE])
             ->order('id', 'desc')->page($page, $pageSize)->column('task_key');
-        foreach ($taskKeys as $taskKey) {
-            $tasks[] = $this->tasks
-                ->task($context, (string) $taskKey)
-                ->toPublicArray();
-        }
-        return $tasks;
+        return array_map(
+            static fn($task): array => $task->toPublicArray(),
+            $this->tasks->tasks($context, array_map('strval', $taskKeys)),
+        );
     }
 
     /** @return array<string,mixed>|null */
@@ -142,6 +139,12 @@ final readonly class PlatformBackupCenterService
             }
             $evidence = RestoreVerificationEvidence::fromJson((string) $row['evidence_json']);
             $data = $evidence->toArray();
+            $backup = Db::name('ops_backup_evidence')->where('backup_reference_key', $row['backup_reference_key'])
+                ->field('manifest_json,manifest_sha256')->find();
+            if (!is_array($backup) || $backup['manifest_sha256'] !== $data['manifest_sha256']) {
+                throw new \RuntimeException('OPS_RESTORE_EVIDENCE_INVALID');
+            }
+            $evidence->assertMatchesManifest(PairedBackupManifest::fromJson((string) $backup['manifest_json']));
             if ((string) $row['target_key'] !== PairedBackupProvider::RESTORE_TARGET_KEY
                 || !hash_equals(hash('sha256', $evidence->canonicalJson()), (string) $row['evidence_sha256'])
                 || !hash_equals($data['backup_reference_key'], (string) $row['backup_reference_key'])

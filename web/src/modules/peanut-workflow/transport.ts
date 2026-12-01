@@ -62,7 +62,7 @@ export function createWorkflowTransport(options: {
         const query = path.indexOf('?');
         base.pathname = `${
           prefix.endsWith('/adminapi') ? prefix : `${prefix}/adminapi`
-        }/api/v1/workflow${query < 0 ? path : path.slice(0, query)}`;
+        }/v1/workflow${query < 0 ? path : path.slice(0, query)}`;
         base.search = query < 0 ? '' : path.slice(query);
         const url = base;
         const { token } = options.session();

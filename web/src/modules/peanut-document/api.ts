@@ -21,7 +21,7 @@ export const getDocumentVersions = (
   beforeRevisionNo: number | undefined,
   signal: AbortSignal
 ) =>
-  axios.get<DocumentVersionsPage>('/adminapi/peanut.document.versions', {
+  axios.get<DocumentVersionsPage>('/adminapi/v1/document/document/versions', {
     params: {
       document_id: documentId,
       limit: 20,
@@ -35,7 +35,7 @@ export const getDocumentDetail = (
   revisionId: number | undefined,
   signal: AbortSignal
 ) =>
-  axios.get<DocumentDetail>('/adminapi/peanut.document.detail', {
+  axios.get<DocumentDetail>('/adminapi/v1/document/document/detail', {
     params: { document_id: documentId, revision_id: revisionId },
     signal,
   });
@@ -45,7 +45,7 @@ export const getDocumentCapabilities = (
   intent: 'view' | 'edit',
   signal: AbortSignal
 ) =>
-  axios.get<DocumentCapabilities>('/adminapi/peanut.document.capabilities', {
+  axios.get<DocumentCapabilities>('/adminapi/v1/document/document/capabilities', {
     params: { document_id: documentId, revision_id: revisionId, intent },
     signal,
   });
@@ -57,7 +57,7 @@ export const saveSoloDocument = (
   signal: AbortSignal
 ) =>
   axios.post<DocumentSaveReceipt>(
-    '/adminapi/peanut.document.solo.save',
+    '/adminapi/v1/document/document/solo-save',
     {
       document_id: documentId,
       expected_state_seq: expectedStateSeq,
@@ -72,7 +72,7 @@ export const queryDocumentOperation = (
   operationId: string,
   signal: AbortSignal
 ) =>
-  axios.get<unknown>('/adminapi/peanut.document.operation', {
+  axios.get<unknown>('/adminapi/v1/document/document/operation', {
     params: { document_id: documentId, operation_id: operationId },
     signal,
   });
@@ -82,7 +82,7 @@ export const queryDocumentSaveTarget = (
   requestId: string,
   signal: AbortSignal
 ) =>
-  axios.get<DocumentSaveTargetReceipt>('/adminapi/peanut.document.target', {
+  axios.get<DocumentSaveTargetReceipt>('/adminapi/v1/document/document/target', {
     params: { document_id: documentId, request_id: requestId },
     signal,
   });
@@ -93,7 +93,7 @@ export const cancelDocumentSaveTarget = (
   signal: AbortSignal
 ) =>
   axios.post<unknown>(
-    '/adminapi/peanut.document.target.cancel',
+    '/adminapi/v1/document/document/cancel-target',
     {
       document_id: documentId,
       request_id: requestId,
@@ -112,10 +112,10 @@ export const submitDocumentBusinessOperation = async (
   signal: AbortSignal
 ) => {
   const routes = {
-    'version.create': '/adminapi/peanut.document.version.create',
-    'version.restore': '/adminapi/peanut.document.version.restore',
-    'archive': '/adminapi/peanut.document.archive',
-    'restore': '/adminapi/peanut.document.restore',
+    'version.create': '/adminapi/v1/document/document/create-version',
+    'version.restore': '/adminapi/v1/document/document/restore-version',
+    'archive': '/adminapi/v1/document/document/archive',
+    'restore': '/adminapi/v1/document/document/restore',
   } as const;
   let rejection: DocumentOperationRejection | undefined;
   const defaults = axios.defaults.transformResponse;

@@ -1,7 +1,8 @@
 <script setup lang="ts">
   import { onBeforeUnmount, provide } from 'vue';
   import { useRoute } from 'vue-router';
-  import { hasPermission } from '@/hooks/permission';
+  import usePermission, { hasMenuAction, hasPermission } from '@/hooks/permission';
+  import { useUserStore } from '@/store';
   import { tenantSessionFetch } from '@/api/tenant-session-fetch';
   import {
     NotificationInboxPage as InboxPage,
@@ -13,6 +14,8 @@
   } from './optional-runtime/src';
 
   const route = useRoute();
+  const user = useUserStore();
+  const { accessRouter } = usePermission();
   const baseUrl = new URL(
     import.meta.env.VITE_API_BASE_URL || '/',
     window.location.origin
@@ -22,9 +25,16 @@
       baseUrl,
       fetch: tenantSessionFetch,
     }),
-    canRead: () => hasPermission(NOTIFICATION_SMS_READ_PERMISSION, route.path),
-    canManage: () =>
-      hasPermission(NOTIFICATION_SMS_MANAGE_PERMISSION, route.path),
+    canRead: () =>
+      user.authorization_source === 'direct'
+        ? accessRouter(route)
+        : hasPermission(NOTIFICATION_SMS_READ_PERMISSION, route.path),
+    canManage: (action) =>
+      hasMenuAction(
+        `peanut.notification.inbox.${action}`,
+        route.path,
+        NOTIFICATION_SMS_MANAGE_PERMISSION
+      ),
   });
 
   provide(notificationRuntimeKey, runtime);

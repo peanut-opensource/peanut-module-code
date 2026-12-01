@@ -4,31 +4,31 @@ import type { Client, ClientOptions } from 'openapi-fetch';
 import type { paths } from '@/generated/openapi';
 
 export interface ModuleApiOperations {
-  listTaskJobs: paths['/adminapi/api/v1/tasks/jobs']['get'];
-  cancelTaskJob: paths['/adminapi/api/v1/tasks/jobs/{jobKey}/cancel']['post'];
-  retryTaskJob: paths['/adminapi/api/v1/tasks/jobs/{jobKey}/retry']['post'];
-  previewCrontabExpression: paths['/adminapi/peanut.task.expression']['get'];
-  listCrontabs: paths['/adminapi/peanut.task.list']['get'];
-  getCrontab: paths['/adminapi/peanut.task.detail']['get'];
-  createCrontab: paths['/adminapi/peanut.task.add']['post'];
-  updateCrontab: paths['/adminapi/peanut.task.edit']['post'];
-  deleteCrontab: paths['/adminapi/peanut.task.delete']['post'];
-  operateCrontab: paths['/adminapi/peanut.task.operate']['post'];
+  listTaskJobs: paths['/adminapi/v1/task/task-job/index']['get'];
+  cancelTaskJob: paths['/adminapi/v1/task/task-job/cancel/{jobKey}']['post'];
+  retryTaskJob: paths['/adminapi/v1/task/task-job/retry/{jobKey}']['post'];
+  previewCrontabExpression: paths['/adminapi/v1/task/crontab/expression']['get'];
+  listCrontabs: paths['/adminapi/v1/task/crontab/lists']['get'];
+  getCrontab: paths['/adminapi/v1/task/crontab/detail']['get'];
+  createCrontab: paths['/adminapi/v1/task/crontab/add']['post'];
+  updateCrontab: paths['/adminapi/v1/task/crontab/edit']['post'];
+  deleteCrontab: paths['/adminapi/v1/task/crontab/delete']['post'];
+  operateCrontab: paths['/adminapi/v1/task/crontab/operate']['post'];
 }
 
 export function createModuleApi(client: Client<paths>) {
   const pathClient = wrapAsPathBasedClient(client);
   return {
-    listTaskJobs: pathClient['/adminapi/api/v1/tasks/jobs'].GET,
-    cancelTaskJob: pathClient['/adminapi/api/v1/tasks/jobs/{jobKey}/cancel'].POST,
-    retryTaskJob: pathClient['/adminapi/api/v1/tasks/jobs/{jobKey}/retry'].POST,
-    previewCrontabExpression: pathClient['/adminapi/peanut.task.expression'].GET,
-    listCrontabs: pathClient['/adminapi/peanut.task.list'].GET,
-    getCrontab: pathClient['/adminapi/peanut.task.detail'].GET,
-    createCrontab: pathClient['/adminapi/peanut.task.add'].POST,
-    updateCrontab: pathClient['/adminapi/peanut.task.edit'].POST,
-    deleteCrontab: pathClient['/adminapi/peanut.task.delete'].POST,
-    operateCrontab: pathClient['/adminapi/peanut.task.operate'].POST,
+    listTaskJobs: pathClient['/adminapi/v1/task/task-job/index'].GET,
+    cancelTaskJob: pathClient['/adminapi/v1/task/task-job/cancel/{jobKey}'].POST,
+    retryTaskJob: pathClient['/adminapi/v1/task/task-job/retry/{jobKey}'].POST,
+    previewCrontabExpression: pathClient['/adminapi/v1/task/crontab/expression'].GET,
+    listCrontabs: pathClient['/adminapi/v1/task/crontab/lists'].GET,
+    getCrontab: pathClient['/adminapi/v1/task/crontab/detail'].GET,
+    createCrontab: pathClient['/adminapi/v1/task/crontab/add'].POST,
+    updateCrontab: pathClient['/adminapi/v1/task/crontab/edit'].POST,
+    deleteCrontab: pathClient['/adminapi/v1/task/crontab/delete'].POST,
+    operateCrontab: pathClient['/adminapi/v1/task/crontab/operate'].POST,
   };
 }
 

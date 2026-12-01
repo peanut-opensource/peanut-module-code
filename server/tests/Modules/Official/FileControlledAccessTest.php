@@ -12,6 +12,7 @@ use PeanutAdmin\Modules\Identity\Contract\TenantSessionAccess;
 
 require_once dirname(__DIR__, 3) . '/vendor/autoload.php';
 require_once dirname(__DIR__, 2) . '/Support/RegisteredMysqlTestResource.php';
+require_once dirname(__DIR__, 2) . '/Support/IsolatedBackendEnvironment.php';
 require_once dirname(__DIR__, 2) . '/Support/ThinkPhpTestConnection.php';
 require_once dirname(__DIR__, 2) . '/Support/IdentityMysqlFixture.php';
 
@@ -37,12 +38,23 @@ function fileAccessDenied(callable $operation, string $message): void
     throw new RuntimeException($message . ': accepted');
 }
 
+$host = IsolatedBackendEnvironment::required('DB_HOST');
+$port = (int) IsolatedBackendEnvironment::required('DB_PORT');
+$user = IsolatedBackendEnvironment::required('DB_USER');
+$password = IsolatedBackendEnvironment::required('DB_PASS');
 $database = RegisteredMysqlTestResource::configuredDatabaseName();
 [$pdo, $created] = RegisteredMysqlTestResource::openEmptyDatabase($database);
 $paths = [];
 $storedPaths = [];
 try {
     $serverRoot = dirname(__DIR__, 3);
+    IsolatedBackendEnvironment::activateDatabase($host, $port, $database, $user, $password, 'multi-tenant');
+    $app = think\Container::getInstance();
+    $app->setRuntimePath(sys_get_temp_dir() . '/peanut-file-' . bin2hex(random_bytes(8)) . '/');
+    $app->env->set(['JWT_SECRET' => str_repeat('f', 32)]);
+    $app->initialize();
+    $app->cache->clear();
+    ThinkPhpTestConnection::fromPdo($pdo);
     IdentityMysqlFixture::install($pdo, [
         $serverRoot . '/app/modules/peanut/file/database/migrations',
         $serverRoot . '/app/modules/peanut/settings/database/migrations',
@@ -82,11 +94,6 @@ try {
     }
     fileAccessExpect($pdo->query("SELECT module_key FROM pa_permission WHERE `key`='platform.ops.module.manage'")->fetchColumn() === 'unknown.synthetic', 'unknown catalog owner is not taken over');
     $pdo->exec("UPDATE pa_permission SET module_key='platform' WHERE `key`='platform.ops.module.manage'");
-    $app = think\Container::getInstance();
-    $app->env->set(['DEPLOYMENT_MODE' => 'multi-tenant', 'APP_ENV' => 'development', 'APP_DEBUG' => true, 'JWT_SECRET' => str_repeat('f', 32)]);
-    $app->initialize();
-    $app->cache->clear();
-    ThinkPhpTestConnection::fromPdo($pdo);
     $registry = $app->make(CompiledModuleRegistry::class);
     foreach (['peanut.identity', 'peanut.file', 'peanut.content-tools'] as $moduleKey) {
         $manifest = $registry->requireManifest($moduleKey);
@@ -108,6 +115,16 @@ try {
     $sessions = $app->make(TenantSessionAccess::class);
     $context = $sessions->revalidateSession($tenant, $account, $member, $sessionKey, 'admin-web', 'r0-native');
     fileAccessExpect($context->tenantId === $tenant && $context->memberId === $member, 'native live session restoration');
+    $management = $sessions->revalidateManagementSession($tenant, $account, $member, $sessionKey, 'admin-web', 'r0-management');
+    fileAccessExpect($management['context']->authorizationRevision === $context->authorizationRevision
+        && $management['context']->tenantAuthorizationRevision === $context->tenantAuthorizationRevision && $management['active_credential'], 'management identity uses live revisions');
+    $pdo->exec("UPDATE pa_credential SET status='locked' WHERE account_id={$account} AND kind='email_password' AND identifier_type='email'");
+    try {
+        $inactive = $sessions->revalidateManagementSession($tenant, $account, $member, $sessionKey, 'admin-web', 'r0-credential-disabled');
+        fileAccessExpect(!$inactive['active_credential'], 'inactive credential is reported to the management decision');
+    } finally {
+        $pdo->exec("UPDATE pa_credential SET status='active' WHERE account_id={$account} AND kind='email_password' AND identifier_type='email'");
+    }
     fileAccessDenied(fn() => $sessions->revalidateSession($tenant, $account, $member, $sessionKey, 'pc-web', 'r0-client'), 'wrong client');
     fileAccessDenied(fn() => $sessions->revalidateSession($tenant + 1, $account, $member, $sessionKey, 'admin-web', 'r0-foreign'), 'foreign tenant');
     fileAccessDenied(fn() => $sessions->revalidateSession($tenant, $account, $member, '01K00000000000000000000002', 'admin-web', 'r0-unknown'), 'unknown durable session');
@@ -138,7 +155,7 @@ try {
     imagedestroy($image);
     $source = $run(fn() => $storage->storePath($tenant, $member, 'document.resource', $original, 'original.png', 'text/plain'));
     $variant = $run(fn() => $storage->storePath($tenant, $member, 'material.image-variant', $derivative, 'preview.png', 'text/plain'));
-    $storedPaths = [$serverRoot . '/private/storage/' . $source['object_key'], $serverRoot . '/public/storage/' . $variant['object_key']];
+    $storedPaths = [$serverRoot . '/storage/private/' . $source['object_key'], $serverRoot . '/storage/public/' . $variant['object_key']];
     fileAccessExpect($source['url'] === '', 'private write does not manufacture a download grant');
     $run(fn() => \PeanutAdmin\Modules\File\Model\Storage\FileImageAsset::create(['tenant_id' => $tenant,'file_key' => $source['file_key'],'width' => 16,'height' => 16,'media_type' => 'image/png','created_at' => gmdate('Y-m-d H:i:s'),'updated_at' => gmdate('Y-m-d H:i:s')]));
     $run(fn() => $app->make(\PeanutAdmin\Modules\File\Contract\FileDerivatives::class)->bind($context, $source['file_key'], 'small', $variant['file_key'], 4, 4, 'image/png'));
@@ -191,7 +208,7 @@ try {
     }
     $failedUpload = $pdo->query("SELECT file_key,object_key,status FROM pa_file_object WHERE original_name='r0-failed.png'")->fetch(PDO::FETCH_ASSOC);
     fileAccessExpect(is_array($failedUpload) && $failedUpload['status'] === 'archived'
-        && !is_file($serverRoot . '/public/storage/' . $failedUpload['object_key'])
+        && !is_file($serverRoot . '/storage/public/' . $failedUpload['object_key'])
         && (int) $pdo->query("SELECT COUNT(*) FROM pa_file WHERE file_key='{$failedUpload['file_key']}'")->fetchColumn() === 0, 'failed metadata write rolls back and exact new upload is physically compensated');
     fileAccessExpect((int) $pdo->query("SELECT COUNT(*) FROM pa_tenant_audit_event WHERE event_type='file.upload.compensated'")->fetchColumn() === 1, 'upload compensation has accurate audit');
     $pdo->exec("UPDATE pa_role SET is_builtin=1 WHERE tenant_id={$tenant} AND `key`='core.tenant-owner'");
@@ -227,9 +244,29 @@ try {
     fileAccessDenied(fn() => $storage->authorizedDownload($tenant + 1, $old['file_key'], $old['token']), 'cross-tenant old grant rejected');
     $fresh = $run(fn() => $access->resolve($context, $source['file_key'], 'download_original'));
     parse_str((string) parse_url($fresh['url'], PHP_URL_QUERY), $old);
-    $pdo->exec("UPDATE pa_tenant_license SET status='suspended',revision=revision+1 WHERE tenant_id={$tenant}");
-    fileAccessDenied(fn() => $storage->authorizedDownload($tenant, $old['file_key'], $old['token']), 'disabled File rejects old grant');
-    $pdo->exec("UPDATE pa_tenant_license SET status='active',revision=revision+1 WHERE tenant_id={$tenant}");
+    $transitionLicense = static function (string $status) use ($pdo, $tenant): void {
+        // Mirror the fixture transition's production authorization revision.
+        \think\facade\Db::transaction(static function () use ($pdo, $tenant, $status): void {
+            $pdo->prepare('UPDATE pa_tenant_license SET status=?,revision=revision+1 WHERE tenant_id=?')->execute([$status, $tenant]);
+            $pdo->prepare('UPDATE pa_tenant SET authorization_revision=authorization_revision+1 WHERE id=?')->execute([$tenant]);
+        });
+    };
+    $transitionLicense('suspended');
+    // Grant delivery is a separate HTTP request with its own entitlement cache.
+    $deliveryApp = new \think\App($serverRoot);
+    $deliveryApp->setRuntimePath(sys_get_temp_dir() . '/peanut-file-delivery-' . bin2hex(random_bytes(8)) . '/');
+    $deliveryApp->env->set($app->env->get());
+    $deliveryApp->initialize();
+    ThinkPhpTestConnection::fromPdo($pdo);
+    try {
+        $freshStorage = $deliveryApp->make(StorageService::class);
+        fileAccessDenied(fn() => $freshStorage->authorizedDownload($tenant, $old['file_key'], $old['token']), 'disabled File rejects old grant');
+    } finally {
+        \think\Container::setInstance($app);
+    }
+    $transitionLicense('active');
+    $context = $sessions->revalidateSession($tenant, $account, $member, $sessionKey, 'admin-web', 'r0-reactivated');
+    $run = fn(callable $call) => $stack->run(new AdminExecutionContext($context, 'r0.file'), $call);
     $fresh = $run(fn() => $access->resolve($context, $source['file_key'], 'download_original'));
     parse_str((string) parse_url($fresh['url'],PHP_URL_QUERY),$old);
     $pdo->exec("UPDATE pa_tenant_session SET status='revoked',revoked_at=UTC_TIMESTAMP(3) WHERE session_key='{$sessionKey}'");

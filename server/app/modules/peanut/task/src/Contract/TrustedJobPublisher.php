@@ -30,8 +30,9 @@ final readonly class TrustedJobPublisher
         $type = \PeanutAdmin\Modules\Task\Job\Execution\NegativeFactJobEnvelope::TASK;
         $provider = $this->submissions->require($type);
         $pdo = Db::connect()->getPdo();
+        $jobConnection = (new \PeanutAdmin\Modules\Task\Job\Persistence\Model\TaskJobRecord())->db()->getConnection();
         if (!$provider instanceof NegativeFactTaskHandler || !$pdo instanceof \PDO || !$pdo->inTransaction()
-            || $this->negativeSigningKey === null || (new \PeanutAdmin\Modules\Task\Job\Persistence\Model\TaskJobRecord())->db()->getConnection()->getPdo() !== $pdo) {
+            || $this->negativeSigningKey === null || !$jobConnection instanceof \think\db\PDOConnection || $jobConnection->getPdo() !== $pdo) {
             throw TaskJobException::denied();
         }
         $submission = $provider->negativeSubmission($fact);
@@ -100,7 +101,7 @@ final readonly class TrustedJobPublisher
             ? $provider->ownerModuleKey()
             : $this->operations->find($context->resourceKey, $context->operation)?->moduleKey;
         if ($moduleKey === null || ($moduleKey !== 'core'
-            && !in_array($moduleKey, $this->entitlements->moduleKeys($context->tenantContext->tenantId), true))) {
+            && !$this->entitlements->moduleDeployed($moduleKey))) {
             throw TaskJobException::denied();
         }
         $submission = $provider->build($context, $input);

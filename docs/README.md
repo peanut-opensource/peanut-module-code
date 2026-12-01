@@ -19,7 +19,7 @@
 
 [开发规范](development/standard.md)维护共用约定；[应用约定](development/application-conventions.md)、[Controller与命名空间](development/controller-access-and-namespaces.md)、[PHP/ThinkPHP](development/php-thinkphp-guidelines.md)解释具体写法。
 
-[请求缓存与失效合同](development/request-cache-contract.md)：请求顺序、缓存键、正式写入口与失效责任。运行 `python3 scripts/read-development-docs request-cache-contract` 获取全文，省略主题可列出公开开发资料。
+[请求缓存与失效合同](development/request-cache-contract.md)：请求顺序、缓存键、正式写入口与失效责任。
 
 [当前代码导读](development/current-code-lifecycle.md)、[模块布局](module-layout.md)、[工具链](development/project-toolchain.md)、[开发者中心与文档生成](development/developer-center-and-documentation.md)、[菜单导航](development/menu-navigation.md)提供实际入口。Core Web 的组件、Shell、主题及覆盖合同见[UI/Vue扩展文档](https://github.com/peanut-business/peanut-admin-core-web/blob/dev/packages/ui-vue/README.md)。
 
@@ -36,6 +36,6 @@
 
 ## 不随APP分发的维护资料
 
-维护者资料仅存在于Code源码仓的`docs/maintenance/release-producers.md`、`docs/maintenance/identity-credentials.md`，不随生成APP交付；内部需求决定、资源实值、任务和运行回执在私有Project。它们不是产品使用者的必读前置。历史发行快照和APP旧baseline保留其原版本，不改成当前事实，也不从历史任务书恢复执行。
+Code 源码仓的 `docs/maintenance/README.md` 汇总发行生产者、迁移、安装恢复和凭据维护。该目录不随生成应用交付。内部需求决定、资源与历史执行回执由 Project 维护。
 
 API与模块清单由原生结构化源生成；没有第二份手工API真值。公开文档站只展示固定来源，不拥有另一套技术正文。

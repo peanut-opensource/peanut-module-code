@@ -1,4 +1,5 @@
 export default {
+  'noticeScene.page.description': '查看通知场景并编辑各场景使用的发送模板。',
   // 模板管理
   'noticeTemplate.operation.add': '新增模板',
   'noticeTemplate.operation.edit': '编辑',

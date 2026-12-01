@@ -35,7 +35,7 @@ final class StandaloneEntitlementsCommand extends ContextualCommand
         $this->setName('identity:standalone-entitlements')
             ->setDescription('Replace explicit default-tenant plan selections without changing the license state or term')
             ->addOption('application',null,Option::VALUE_REQUIRED,'Exact native application slug')
-            ->addOption('selection-file',null,Option::VALUE_REQUIRED,'JSON containing explicit revisions, module_keys, permission_keys and change_reason');
+            ->addOption('selection-file',null,Option::VALUE_REQUIRED,'JSON containing explicit revisions, api_ids, capability_keys and change_reason');
     }
 
     protected function handle(Input $input, Output $output): int

@@ -131,6 +131,28 @@ final class TaskJobStore
         return $this->map($row, $tenantId);
     }
 
+    /**
+     * @param non-empty-list<string> $jobKeys
+     * @return array<string,JobRecord>
+     */
+    public function getByKeys(int $tenantId, array $jobKeys): array
+    {
+        $this->assertStorageMode();
+        $rows = $this->query('task_job', $tenantId)->whereIn('job_key', $jobKeys)
+            ->field([
+                'id', 'job_key', 'tenant_id', 'task_type', 'status', 'attempt_count', 'max_attempts',
+                'revision', 'last_error_code', 'available_at', 'created_at', 'updated_at', 'completed_at',
+            ])
+            ->select()->toArray();
+
+        $jobs = [];
+        foreach ($rows as $row) {
+            $job = $this->map($row, $tenantId);
+            $jobs[$job->jobKey] = $job;
+        }
+        return $jobs;
+    }
+
 
     /** Task-internal signed evidence for a source grant; never export private job rows to consumers. */
     public function sourceSubmission(int $tenantId, string $jobKey): array
@@ -274,9 +296,11 @@ final class TaskJobStore
     public function recordNegativeState(JobClaim $claim, string $reference, array $state): void
     {
         $pdo = Db::connect()->getPdo();
+        $jobConnection = (new TaskJobRecord())->db()->getConnection();
+        $eventConnection = (new TaskJobEventRecord())->db()->getConnection();
         if (!$pdo instanceof \PDO || !$pdo->inTransaction()
-            || (new TaskJobRecord())->db()->getConnection()->getPdo() !== $pdo
-            || (new TaskJobEventRecord())->db()->getConnection()->getPdo() !== $pdo) {
+            || !$jobConnection instanceof \think\db\PDOConnection || $jobConnection->getPdo() !== $pdo
+            || !$eventConnection instanceof \think\db\PDOConnection || $eventConnection->getPdo() !== $pdo) {
             throw TaskJobException::denied();
         }
         $this->query('task_job', $claim->tenantId)->where('id', $claim->id)->lock(true)->find();
@@ -440,7 +464,7 @@ final class TaskJobStore
             $query->where('job_key', $jobKey);
         }
         $rows = $query
-            ->where('lease_expires_at', '<=', new Raw('UTC_TIMESTAMP(3)'))->order('id')->lock(true)->select()->toArray();
+            ->where('lease_expires_at', '<=', new Raw('UTC_TIMESTAMP(3)'))->order('id')->limit(100)->lock(true)->select()->toArray();
         foreach ($rows as $row) {
             $attempt = $this->query('task_job_attempt', $tenantId)->where('job_id', (int) $row['id'])
                 ->where('attempt_number', (int) $row['attempt_count'])->where('status', 'running')->lock(true)->find()?->toArray();

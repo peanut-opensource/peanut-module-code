@@ -12,17 +12,16 @@ export function cloneDocument(document: EditorDocument): EditorDocument {
 }
 
 export function humanConfig(node: WorkflowNode): HumanConfig {
-  const config = node.config;
+  const { config } = node;
+  const { aggregation_policy: aggregationPolicy } = config;
   return {
     allocation_mode:
       typeof config.allocation_mode === 'string'
         ? config.allocation_mode
         : 'unsupported',
     aggregation_policy:
-      config.aggregation_policy === null
-        ? null
-        : typeof config.aggregation_policy === 'string'
-        ? config.aggregation_policy
+      aggregationPolicy === null || typeof aggregationPolicy === 'string'
+        ? aggregationPolicy
         : 'unsupported',
     assignments: Array.isArray(config.assignments) ? config.assignments : [],
     participant_rules: Array.isArray(config.participant_rules)
@@ -66,9 +65,9 @@ export function graphIssues(graph: WorkflowGraph): ValidationIssue[] {
   const add = (
     code: string,
     message: string,
-    node_key?: string,
+    nodeKey?: string,
     field?: string
-  ) => issues.push({ code, message, node_key, field });
+  ) => issues.push({ code, message, node_key: nodeKey, field });
   if (graph.contract_version !== 2)
     add('CAPABILITY_UNSUPPORTED', '只支持图协议 V2');
   if (graph.nodes.length > 100 || graph.transitions.length > 200)

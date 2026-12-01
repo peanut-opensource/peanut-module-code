@@ -220,9 +220,9 @@ final readonly class RevocationTask implements TaskWorkerDefinition, \PeanutAdmi
                         $execution->assertLeaseOwned();
                         $decision = $this->documents->compareRevocationGrant($current, (int) $row['document_id'], $row['mode'], $row['authorization_revision'], $fact['fact_id'], $fact['fact_sha256']);
                         $execution->assertLeaseOwned();
-                        if (($decision['status'] ?? null) === 'OLD_STALE') {
+                        if (($decision['status']) === 'OLD_STALE') {
                             $stale = true;
-                        } elseif (($decision['status'] ?? null) !== 'CURRENT_FRESH') {
+                        } elseif (($decision['status']) !== 'CURRENT_FRESH') {
                             throw new RetryableTaskException('REVOCATION_GRANT_AUTHORITY_UNKNOWN');
                         }
                     }
@@ -262,7 +262,8 @@ final readonly class RevocationTask implements TaskWorkerDefinition, \PeanutAdmi
     private function connections(array $fact): \think\db\BaseQuery
     {
         $prefix = (string) Db::connect()->getConfig('prefix');
-        return CollaborationConnection::alias('connection')->join($prefix . 'collaboration_ticket ticket', 'ticket.id=connection.ticket_id AND ticket.tenant_id=connection.tenant_id')
+        // Instance discovery has no ambient Tenant; the verified fact supplies the exact scope below.
+        return CollaborationConnection::withoutTenantScope()->alias('connection')->join($prefix . 'collaboration_ticket ticket', 'ticket.id=connection.ticket_id AND ticket.tenant_id=connection.tenant_id')
             ->join($prefix . 'collaboration_room room', 'room.id=connection.room_id AND room.tenant_id=connection.tenant_id')
             ->where('connection.tenant_id', $fact['tenant_id'])->where('ticket.instance_id', $this->configuration['instance_id'])
             ->where('ticket.edition', $this->edition)->whereRaw("JSON_EXTRACT(ticket.issued_identity_json, '$.member_id') = ?", [$fact['member_id']]);
@@ -302,9 +303,12 @@ final readonly class RevocationTask implements TaskWorkerDefinition, \PeanutAdmi
             || $body['fact_id'] !== $fact['fact_id'] || $body['fact_sha256'] !== $fact['fact_sha256']) {
             throw new RetryableTaskException('REVOCATION_HOLDER_CHANGED');
         }
+        $rooms = $body['targets'] === [] ? [] : $this->connections($fact)
+            ->whereIn('connection.connection_key', array_column($body['targets'], 'connection_key'))
+            ->column('room.room_key', 'connection.connection_key');
         foreach ($body['targets'] as $target) {
-            $row = $this->connections($fact)->where('connection.connection_key', $target['connection_key'])->field('room.room_key,ticket.issued_identity_json')->find();
-            if ($row !== null && $row['room_key'] !== $target['room_key']) {
+            $room = $rooms[$target['connection_key']] ?? null;
+            if ($room !== null && $room !== $target['room_key']) {
                 throw new \DomainException('REVOCATION_SCOPE_CHANGED');
             }
             // Node matches the complete old grant tuple. A renewed/new grant is not that tuple.

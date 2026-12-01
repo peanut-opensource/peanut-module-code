@@ -1,18 +1,11 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.system', 'menu.system.configurationTransfer']" />
-    <el-card class="general-card">
-      <template #header>{{ $t('menu.system.configurationTransfer') }}</template>
-
-      <el-alert
-        :title="$t('configurationTransfer.notice.title')"
-        :description="$t('configurationTransfer.notice.description')"
-        type="info"
-        :closable="false"
-        show-icon
-      />
-
-      <div class="toolbar">
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('menu.system.configurationTransfer') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('configurationTransfer.page.description') }}
+      </p>
+      <template #actions>
         <el-button
           v-permission="['peanut.import-export.configuration.export']"
           type="primary"
@@ -21,6 +14,18 @@
         >
           {{ $t('configurationTransfer.operation.export') }}
         </el-button>
+      </template>
+    </PageHeader>
+    <el-card class="general-card">
+      <el-alert
+        :title="$t('configurationTransfer.notice.title')"
+        :description="$t('configurationTransfer.notice.description')"
+        type="info"
+        :closable="false"
+        show-icon
+      />
+
+      <div class="configuration-export-hint">
         <span class="toolbar-hint">{{
           $t('configurationTransfer.exportHint')
         }}</span>
@@ -81,7 +86,7 @@
           }}</div>
         </el-form-item>
 
-        <el-space>
+        <el-space class="pa-page-results-actions">
           <el-button
             v-permission="['peanut.import-export.configuration.dry-run']"
             :loading="planning"
@@ -93,7 +98,7 @@
             v-permission="['peanut.import-export.configuration.apply']"
             type="success"
             :loading="applying"
-            :disabled="!plan?.can_apply"
+            :disabled="!canApply"
             @click="handleApply"
           >
             {{ $t('configurationTransfer.operation.apply') }}
@@ -149,7 +154,7 @@
           "
         />
 
-        <el-table :data="plan.entries" border>
+        <el-table class="pa-page-table" :data="plan.entries" border>
           <el-table-column
             prop="adapter"
             :label="$t('configurationTransfer.plan.adapter')"
@@ -175,16 +180,18 @@
             :label="$t('configurationTransfer.plan.revision')"
             width="130"
           />
+          <template #empty><el-empty :image-size="64" /></template>
         </el-table>
       </el-card>
     </el-card>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
   import { computed, reactive, ref, watch } from 'vue';
   import { ElMessage, ElMessageBox } from 'element-plus';
   import { useI18n } from 'vue-i18n';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import {
     applyTenantConfiguration,
     dryRunTenantConfiguration,
@@ -201,6 +208,18 @@
   const exporting = ref(false);
   const planning = ref(false);
   const applying = ref(false);
+  // A successful dry-run is a review of ONE immutable input revision, not
+  // permission to apply any later package, secret or conflict policy.
+  const inputGeneration = ref(0);
+  const plannedGeneration = ref<number | null>(null);
+  const canApply = computed(
+    () =>
+      plan.value?.can_apply === true &&
+      plan.value.status === 'ready' &&
+      plannedGeneration.value === inputGeneration.value &&
+      !planning.value &&
+      !applying.value
+  );
 
   const secretReferences = computed(() => {
     const references = new Set<string>();
@@ -227,7 +246,17 @@
         }
       });
     },
-    { immediate: true }
+    { immediate: true, flush: 'sync' }
+  );
+
+  watch(
+    [packageText, conflictPolicy, secretBindings],
+    () => {
+      inputGeneration.value += 1;
+      plan.value = null;
+      plannedGeneration.value = null;
+    },
+    { deep: true, flush: 'sync' }
   );
 
   const statusType = computed(() => {
@@ -293,46 +322,80 @@
   };
 
   const handleDryRun = async () => {
+    if (planning.value || applying.value) return;
     planning.value = true;
+    plan.value = null;
+    plannedGeneration.value = null;
+    const basis = inputGeneration.value;
     try {
-      const { data } = await dryRunTenantConfiguration(request());
-      plan.value = data;
+      const payload = request();
+      const { data } = await dryRunTenantConfiguration(payload);
+      // A slow dry-run for an older package must not authorize current inputs.
+      if (basis === inputGeneration.value) {
+        plan.value = data;
+        plannedGeneration.value = basis;
+      }
     } catch (error) {
-      ElMessage.error(
-        error instanceof Error
-          ? error.message
-          : t('configurationTransfer.error.requestFailed')
-      );
+      if (basis === inputGeneration.value)
+        ElMessage.error(
+          error instanceof Error
+            ? error.message
+            : t('configurationTransfer.error.requestFailed')
+        );
     } finally {
       planning.value = false;
     }
   };
 
   const handleApply = async () => {
-    if (!plan.value?.can_apply) return;
-    try {
-      await ElMessageBox.confirm(
-        t('configurationTransfer.confirm.apply'),
-        t('configurationTransfer.confirm.title'),
-        { type: 'warning' }
-      );
-    } catch {
-      return;
-    }
-
+    if (!canApply.value || !plan.value) return;
+    const basis = inputGeneration.value;
+    const { checksum } = plan.value;
+    // Lock the entire review+confirm+HTTP lifecycle against double-clicks.
     applying.value = true;
     try {
-      const { data } = await applyTenantConfiguration(request());
-      plan.value = data;
+      try {
+        await ElMessageBox.confirm(
+          t('configurationTransfer.confirm.apply'),
+          t('configurationTransfer.confirm.title'),
+          { type: 'warning' }
+        );
+      } catch {
+        return;
+      }
+      if (
+        basis !== inputGeneration.value ||
+        plannedGeneration.value !== basis ||
+        !plan.value?.can_apply ||
+        plan.value.status !== 'ready' ||
+        plan.value.checksum !== checksum
+      )
+        return;
+      const payload = request();
+      const { data } = await applyTenantConfiguration(payload);
+      const editedDuringRequest = basis !== inputGeneration.value;
+      // Clear the secrets before assigning the final applied receipt; the
+      // reactive input watcher invalidates the old preview synchronously.
       Object.keys(secretBindings).forEach((reference) => {
         secretBindings[reference] = '';
       });
+      if (!editedDuringRequest) {
+        plan.value = data;
+        plannedGeneration.value = inputGeneration.value;
+      } else {
+        plan.value = null;
+        plannedGeneration.value = null;
+      }
       ElMessage.success(t('configurationTransfer.message.applied'));
     } catch (error) {
+      plan.value = null;
+      plannedGeneration.value = null;
       ElMessage.error(
-        error instanceof Error
-          ? error.message
-          : t('configurationTransfer.error.requestFailed')
+        `${
+          error instanceof Error
+            ? error.message
+            : t('configurationTransfer.error.requestFailed')
+        } ${t('configurationTransfer.error.applyUnconfirmed')}`
       );
     } finally {
       applying.value = false;
@@ -372,11 +435,8 @@
     padding: 0 20px 20px;
   }
 
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    margin-top: 20px;
+  .configuration-export-hint {
+    margin-top: var(--pa-shell-gap);
   }
 
   .toolbar-hint,

@@ -5,6 +5,8 @@ import contextlib
 import hashlib
 import io
 import json
+import os
+import sys
 from pathlib import Path
 import runpy
 import subprocess
@@ -128,12 +130,199 @@ class ModuleAutomationTest(unittest.TestCase):
             return BUILD(self.f.root, Path(self.temp.name) / 'output', 'v1.0.0-rc.2', 'prerelease',
                          plan['source_commit'], plan, resume, self.f)
 
+
+    def cli(self, cwd, args):
+        previous = Path.cwd()
+        try:
+            os.chdir(cwd)
+            with patch.object(sys, 'argv', ['build-module-release-index', *args]), \
+                    self.f.patches(), patch.dict(BUILD.__globals__, {'ReleaseStore': lambda: self.f}), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                P['main']()
+        finally:
+            os.chdir(previous)
+
+    def test_cli_relative_report_from_empty_subdirectory_with_spaces(self):
+        cwd = Path(self.temp.name) / 'call site' / 'empty child'
+        cwd.mkdir(parents=True)
+        self.cli(cwd, [
+            '--source-root', os.path.relpath(self.f.root, cwd),
+            '--source-commit', self.f.base, '--plan-only',
+            '--baseline-index', os.path.relpath(self.f.baseline_file, cwd),
+            '--baseline-sha256', SHA(self.f.raw), '--report', 'reports/frozen plan.json',
+        ])
+        report = cwd / 'reports/frozen plan.json'
+        self.assertEqual(json.loads(report.read_text()), self.plan())
+        self.assertEqual(self.f.calls, [])
+        self.assertFalse((self.f.root / 'reports').exists())
+
+    def test_cli_report_atomically_replaces_leaf_symlink(self):
+        cwd = Path(self.temp.name) / 'report call site'
+        cwd.mkdir()
+        target = cwd / 'preserved target.json'
+        original = b'original unrelated bytes\n'
+        target.write_bytes(original)
+        for absolute in (False, True):
+            with self.subTest(absolute=absolute):
+                report = cwd / ('absolute.json' if absolute else 'relative.json')
+                report.symlink_to(target)
+                self.cli(cwd, [
+                    '--source-root', str(self.f.root), '--source-commit', self.f.base,
+                    '--plan-only', '--baseline-index', str(self.f.baseline_file),
+                    '--baseline-sha256', SHA(self.f.raw),
+                    '--report', str(report) if absolute else report.name,
+                ])
+                self.assertEqual(target.read_bytes(), original)
+                self.assertFalse(report.is_symlink())
+                self.assertEqual(json.loads(report.read_text()), self.plan())
+        self.assertEqual(self.f.calls, [])
+
+    def test_cli_output_checks_lexical_and_resolved_source_ownership(self):
+        self.f.manifest('file', '1.0.1')
+        outside = Path(self.temp.name) / 'outside'
+        outside.mkdir()
+        (self.f.root / 'owned-link').symlink_to(outside, target_is_directory=True)
+        self.f.commit('fixed module and alias fixture')
+        plan = self.plan()
+        plan_file = Path(self.temp.name) / 'alias plan.json'
+        P['write_json'](plan_file, plan)
+        (outside / 'source-link').symlink_to(self.f.root, target_is_directory=True)
+        for output in ('source/owned-link/catalog', 'source/release/../owned-link/catalog',
+                       'outside/source-link/owned'):
+            with self.subTest(output=output):
+                with self.assertRaisesRegex(RuntimeError, 'OUTPUT_MUST_BE_OUTSIDE_SOURCE_OR_IN_RELEASE'):
+                    self.cli(Path(self.temp.name), [
+                        '--source-root', 'source', '--source-commit', plan['source_commit'],
+                        '--plan-file', plan_file.name, '--plan-sha256', plan['plan_sha256'],
+                        '--tag', 'v1.0.0-rc.2', '--output', output,
+                    ])
+        self.assertFalse((outside / 'catalog').exists())
+        self.assertFalse((self.f.root / 'owned').exists())
+        self.assertEqual(self.f.calls, [])
+
+    def test_cli_dangling_output_link_does_not_create_target(self):
+        plan = self.changed()
+        plan_file = Path(self.temp.name) / 'link plan.json'
+        P['write_json'](plan_file, plan)
+        target = Path(self.temp.name) / 'unallocated target'
+        link = Path(self.temp.name) / 'output link'
+        link.symlink_to(target, target_is_directory=True)
+        with self.assertRaises(FileExistsError):
+            self.cli(Path(self.temp.name), [
+                '--source-root', 'source', '--source-commit', plan['source_commit'],
+                '--plan-file', plan_file.name, '--plan-sha256', plan['plan_sha256'],
+                '--tag', 'v1.0.0-rc.2', '--output', link.name,
+            ])
+        self.assertTrue(link.is_symlink())
+        self.assertFalse(target.exists())
+        self.assertEqual(self.f.calls, [])
+
+    def test_cli_relative_output_failure_resumes_with_absolute_paths(self):
+        plan = self.changed()
+        plan_file = Path(self.temp.name) / 'frozen plan.json'
+        P['write_json'](plan_file, plan)
+        cwd = Path(self.temp.name) / 'call site'
+        cwd.mkdir()
+        output = cwd / 'local artifacts'
+        args = [
+            '--source-root', os.path.relpath(self.f.root, cwd),
+            '--source-commit', plan['source_commit'],
+            '--plan-file', os.path.relpath(plan_file, cwd),
+            '--plan-sha256', plan['plan_sha256'],
+            '--tag', 'v1.0.0-rc.2', '--output', 'local artifacts',
+        ]
+        self.f.fail_check_once = True
+        with self.assertRaisesRegex(RuntimeError, 'injected native check failure'):
+            self.cli(cwd, args)
+        self.assertEqual(json.loads((output / 'build-state.json').read_text())['status'], 'failed')
+        packed = output / 'peanut.file-1.0.1.tar'
+        original = packed.read_bytes()
+        self.f.calls.clear()
+        absolute = args.copy()
+        for option, path in (('--source-root', self.f.root), ('--plan-file', plan_file), ('--output', output)):
+            absolute[absolute.index(option) + 1] = str(path)
+        self.cli(Path(self.temp.name), [*absolute, '--resume'])
+        self.assertEqual(packed.read_bytes(), original)
+        self.assertFalse(any(operation == 'pack' for operation, _ in self.f.calls))
+        self.assertEqual(json.loads((output / 'build-state.json').read_text())['status'], 'complete')
+        self.assertTrue((output / 'module-release-index.json').is_file())
+
+    def test_cli_relative_output_cannot_bypass_source_ownership(self):
+        plan = self.changed()
+        plan_file = Path(self.temp.name) / 'plan.json'
+        P['write_json'](plan_file, plan)
+        cwd = Path(self.temp.name) / 'call site'
+        cwd.mkdir()
+        with self.assertRaisesRegex(RuntimeError, 'OUTPUT_MUST_BE_OUTSIDE_SOURCE_OR_IN_RELEASE'):
+            self.cli(cwd, [
+                '--source-root', '../source', '--source-commit', plan['source_commit'],
+                '--plan-file', '../plan.json', '--plan-sha256', plan['plan_sha256'],
+                '--tag', 'v1.0.0-rc.2', '--output', '../source/release/../owned',
+            ])
+        self.assertFalse((self.f.root / 'owned').exists())
+        self.assertEqual(self.f.calls, [])
+
     def test_zero_changes_skips_output_and_native_checks(self):
         plan = self.plan()
         self.assertEqual(plan['status'], 'no_module_release_needed')
         self.assertIsNone(self.build(plan))
         self.assertEqual(self.f.calls, [])
         self.assertFalse((Path(self.temp.name) / 'output').exists())
+
+    def test_withdrawal_only_releases_one_v3_index_and_reuses_every_payload(self):
+        withdrawals = [{'key': 'peanut.file', 'version': '1.0.0', 'reason': 'Maintenance fix required'}]
+        policy_path = P['WITHDRAWAL_POLICY_PATH']
+        self.f.write(policy_path, json.dumps(withdrawals))
+        commit = self.f.commit('reviewed policy')
+        plan = self.plan()
+        self.assertEqual(plan['withdrawn'], withdrawals)
+        self.assertEqual(plan['status'], 'changes')
+        self.assertEqual(plan['summary']['changed'], 0)
+        index = self.build(plan)
+        self.assertEqual(index['schema_version'], 3)
+        self.assertEqual(index['withdrawn'], withdrawals)
+        self.assertEqual(self.f.calls, [])
+        self.assertEqual(sorted(p.name for p in (Path(self.temp.name) / 'output').glob('*.tar')), [])
+        self.assertEqual(PLAN(self.f.root, commit, json.dumps(index).encode())['status'], 'no_module_release_needed')
+        self.f.write(policy_path, '[]')
+        later = self.f.commit('withdrawal omitted')
+        with self.assertRaisesRegex(RuntimeError, 'POLICY_REGRESSION'):
+            PLAN(self.f.root, later, json.dumps(index).encode())
+
+    def test_v3_policy_must_be_a_complete_explicit_list(self):
+        prior = C['read_index'](self.f.raw, self.f.index['tag'])
+        index = dict(prior, schema_version=3, protocol='peanut.module-release-index.v3')
+        for row in index['modules']:
+            row.update(artifact_tag=index['tag'], source_sha256='a' * 64)
+        for policy in (None, {}, [{'key': 'peanut.file', 'version': '1.0.0', 'reason': ' '}]):
+            with self.assertRaisesRegex(RuntimeError, 'POLICY_INVALID'):
+                C['read_index'](json.dumps(dict(index, withdrawn=policy)).encode(), index['tag'])
+        with self.assertRaisesRegex(RuntimeError, 'POLICY_INVALID'):
+            C['read_index'](json.dumps(index).encode(), index['tag'])
+        self.assertEqual(C['read_index'](json.dumps(dict(index, withdrawn=[])).encode(), index['tag'])['withdrawn'], [])
+
+    def test_history_requires_cross_channel_cumulative_policy_and_known_version(self):
+        prior = C['read_index'](self.f.raw, self.f.index['tag'])
+        row = {'key': 'peanut.file', 'version': '1.0.0', 'reason': 'Compatibility fix required'}
+        prior.update(schema_version=3, protocol='peanut.module-release-index.v3', withdrawn=[row])
+        for entry in prior['modules']:
+            entry.update(artifact_tag=prior['tag'], source_sha256='a' * 64)
+        assets = [{'name': 'module-release-index.json'}] + [
+            {'name': item['asset'], 'digest': 'sha256:' + item['sha256'], 'size': item['bytes']}
+            for item in prior['modules']]
+        release = {'tag_name': prior['tag'], 'id': 1, 'draft': False, 'published_at': '2026-01-01T00:00:00Z'}
+        audit = PUB['history_check']
+        with patch.dict(audit.__globals__, {
+            'pages': lambda route: iter(assets if route.endswith('/assets') else [release]),
+            'asset_read': lambda *_: json.dumps(prior).encode(),
+        }):
+            next_index = dict(prior, tag='v1.0.0')
+            self.assertIsNone(audit(next_index))
+            for policy in ([], [dict(row, reason='Changed')]):
+                with self.assertRaisesRegex(RuntimeError, 'POLICY_REGRESSION'):
+                    audit(dict(next_index, withdrawn=policy))
+            with self.assertRaisesRegex(RuntimeError, 'POLICY_UNKNOWN_VERSION'):
+                audit(dict(next_index, withdrawn=[row, dict(row, version='9.9.9')]))
 
     def test_one_change_packs_one_and_checks_reverse_dependency(self):
         plan = self.changed()

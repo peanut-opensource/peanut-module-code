@@ -1,7 +1,13 @@
 <script setup lang="ts">
+  import { ArrowDown } from '@element-plus/icons-vue';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import {
     ElAlert,
     ElButton,
+    ElDropdown,
+    ElDropdownItem,
+    ElDropdownMenu,
+    ElIcon,
     ElCard,
     ElCheckbox,
     ElDialog,
@@ -21,7 +27,8 @@
   const { t, locale } = useI18n();
   const runtime = useNotificationRuntime();
   const { state } = runtime;
-  const canManage = computed(runtime.canManage);
+  const canBulk = computed(() => runtime.canManage('bulk'));
+  const canMarkRead = computed(() => runtime.canManage('read'));
   const busy = computed(() => state.loading || state.mutating);
   const detail = ref<NotificationMessage | null>(null);
   const detailVisible = ref(false);
@@ -90,24 +97,14 @@
 </script>
 
 <template>
-  <div class="container notification-inbox-page">
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ t('notificationInbox.title') }}</h1>
+      <p class="pa-page-header__description">
+        {{ t('notificationInbox.description') }}
+      </p>
+    </PageHeader>
     <ElCard class="general-card" shadow="never">
-      <template #header>
-        <div class="inbox-header">
-          <div>
-            <h1>{{ t('notificationInbox.title') }}</h1>
-            <p>{{ t('notificationInbox.description') }}</p>
-          </div>
-          <ElButton
-            :disabled="busy"
-            :loading="state.loading"
-            @click="runtime.load"
-          >
-            {{ t('notificationInbox.refresh') }}
-          </ElButton>
-        </div>
-      </template>
-
       <ElTabs :model-value="state.status" @update:model-value="changeStatus">
         <ElTabPane
           v-for="filter in filters"
@@ -117,7 +114,7 @@
           :disabled="busy"
         />
       </ElTabs>
-      <div class="inbox-toolbar">
+      <div class="pa-page-results-toolbar pa-page-results-toolbar--standalone">
         <div class="inbox-selection">
           <ElCheckbox
             :model-value="allSelected"
@@ -125,7 +122,7 @@
             :disabled="
               busy ||
               !!state.error ||
-              !canManage ||
+              !canBulk ||
               state.items.length === 0 ||
               !!state.error
             "
@@ -137,10 +134,10 @@
             t('notificationInbox.selected', { count: state.selected.size })
           }}</span>
         </div>
-        <div class="inbox-actions">
+        <div class="pa-page-results-actions pa-page-results-actions--right">
           <ElButton
             :disabled="
-              busy || !!state.error || !canManage || readableCount === 0
+              busy || !!state.error || !canBulk || readableCount === 0
             "
             :loading="state.mutating"
             @click="act(() => runtime.bulk('read'), 'read')"
@@ -149,16 +146,29 @@
           </ElButton>
           <ElButton
             :disabled="
-              busy || !!state.error || !canManage || archivableCount === 0
+              busy || !!state.error || !canBulk || archivableCount === 0
             "
             :loading="state.mutating"
             @click="act(() => runtime.bulk('archive'), 'archive')"
           >
             {{ t('notificationInbox.bulkArchive', { count: archivableCount }) }}
           </ElButton>
+          <ElDropdown trigger="click">
+            <ElButton>
+              {{ t('notificationInbox.listActions') }}
+              <ElIcon class="el-icon--right"><ArrowDown /></ElIcon>
+            </ElButton>
+            <template #dropdown>
+              <ElDropdownMenu>
+                <ElDropdownItem :disabled="busy || state.loading" @click="runtime.load">
+                  {{ t('notificationInbox.refresh') }}
+                </ElDropdownItem>
+              </ElDropdownMenu>
+            </template>
+          </ElDropdown>
         </div>
       </div>
-      <p v-if="!canManage" class="inbox-hint">{{
+      <p v-if="!canBulk && !canMarkRead" class="inbox-hint">{{
         t('notificationInbox.readOnly')
       }}</p>
 
@@ -208,7 +218,7 @@
             :aria-label="
               t('notificationInbox.selectMessage', { subject: message.subject })
             "
-            :disabled="busy || !!state.error || !canManage"
+            :disabled="busy || !!state.error || !canBulk"
             :model-value="state.selected.has(message.messageKey)"
             @update:model-value="runtime.toggle(message.messageKey)"
           />
@@ -237,14 +247,14 @@
                   v-if="message.status === 'unread'"
                   link
                   type="primary"
-                  :disabled="busy || !!state.error || !canManage"
+                  :disabled="busy || !!state.error || !canMarkRead"
                   @click="act(() => runtime.markRead(message), 'read')"
                   >{{ t('notificationInbox.markRead') }}</ElButton
                 >
                 <ElButton
                   v-if="message.status !== 'archived'"
                   link
-                  :disabled="busy || !!state.error || !canManage"
+                  :disabled="busy || !!state.error || !canBulk"
                   @click="act(() => runtime.archive(message), 'archive')"
                   >{{ t('notificationInbox.archive') }}</ElButton
                 >
@@ -308,29 +318,24 @@
         <ElButton
           v-if="detail?.status === 'unread'"
           type="primary"
-          :disabled="busy || !!state.error || !canManage"
+          :disabled="busy || !!state.error || !canMarkRead"
           :loading="state.mutating"
           @click="act(() => runtime.markRead(detail!), 'read')"
           >{{ t('notificationInbox.markRead') }}</ElButton
         >
         <ElButton
           v-if="detail && detail.status !== 'archived'"
-          :disabled="busy || !!state.error || !canManage"
+          :disabled="busy || !!state.error || !canBulk"
           :loading="state.mutating"
           @click="act(() => runtime.archive(detail!), 'archive')"
           >{{ t('notificationInbox.archive') }}</ElButton
         >
       </template>
     </ElDialog>
-  </div>
+  </PageContent>
 </template>
 
 <style scoped>
-  .container {
-    padding: 20px;
-  }
-  .inbox-header,
-  .inbox-toolbar,
   .inbox-selection,
   .inbox-actions,
   .inbox-item__heading,
@@ -340,28 +345,13 @@
     align-items: center;
     gap: 12px;
   }
-  .inbox-header,
-  .inbox-toolbar,
   .inbox-item__heading,
   .inbox-item__footer {
     justify-content: space-between;
   }
-  .inbox-header h1 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 600;
-  }
-  .inbox-header p,
   .inbox-hint {
     color: var(--el-text-color-secondary);
     font-size: 13px;
-  }
-  .inbox-header p {
-    margin: 8px 0 0;
-  }
-  .inbox-toolbar {
-    flex-wrap: wrap;
-    padding: 4px 0 16px;
   }
   .inbox-selection {
     color: var(--el-text-color-secondary);
@@ -425,7 +415,6 @@
   .inbox-pagination {
     display: flex;
     justify-content: flex-end;
-    margin-top: 20px;
     overflow-x: auto;
   }
   .inbox-state {
@@ -450,10 +439,6 @@
     max-width: calc(100vw - 32px);
   }
   @media (max-width: 720px) {
-    .container {
-      padding: 12px;
-    }
-    .inbox-toolbar,
     .inbox-item__footer {
       align-items: flex-start;
       flex-direction: column;
@@ -461,9 +446,6 @@
     .inbox-actions {
       flex-wrap: wrap;
       gap: 8px;
-    }
-    .inbox-pagination {
-      justify-content: flex-start;
     }
   }
 </style>

@@ -1,5 +1,5 @@
 <template>
-  <view class="page">
+  <view v-if="userStore.isLoggedIn" class="page">
     <view class="avatar-row" @click="chooseAvatar">
       <text class="label">头像</text>
       <view class="right">
@@ -56,8 +56,8 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, onMounted } from 'vue';
-  import { useUserStore } from '@/store/user';
+  import { ref, onMounted, onBeforeUnmount } from 'vue';
+  import { useMemberPageSession } from '@/modules/peanut-member/page-session';
   import {
     getUserInfo,
     setUserInfo,
@@ -65,7 +65,7 @@
   } from '@/modules/peanut-member/api/user';
   import { uploadImage } from '@/utils/request';
 
-  const userStore = useUserStore();
+  const userStore = useMemberPageSession();
   const loading = ref(false);
   const sexOptions = ['未知', '男', '女'];
   const sexIndex = ref(0);
@@ -78,8 +78,17 @@
     email: '',
   });
   const initialSexIndex = ref(0);
+  let navigateBackTimer: ReturnType<typeof setTimeout> | null = null;
+
+  onBeforeUnmount(() => {
+    if (navigateBackTimer !== null) {
+      clearTimeout(navigateBackTimer);
+      navigateBackTimer = null;
+    }
+  });
 
   onMounted(async () => {
+    if (!userStore.isLoggedIn) return;
     try {
       const info = await getUserInfo();
       form.value = {
@@ -172,13 +181,26 @@
       ];
       for (const update of updates) {
         await setUserInfo(update);
+        if (update.field === 'nickname') {
+          initialForm.value.nickname = String(update.value);
+          userStore.setUserInfo({ nickname: String(update.value) });
+        } else if (update.field === 'avatar') {
+          initialForm.value.avatar = String(update.value);
+          userStore.setUserInfo({ avatar: String(update.value) });
+        } else if (update.field === 'sex') {
+          initialSexIndex.value = Number(update.value);
+        } else if (update.field === 'birthday') {
+          initialForm.value.birthday = String(update.value);
+        } else if (update.field === 'email') {
+          initialForm.value.email = String(update.value);
+        }
       }
-      userStore.setUserInfo({
-        nickname: form.value.nickname,
-        avatar: form.value.avatar,
-      });
       uni.showToast({ title: '保存成功' });
-      setTimeout(() => uni.navigateBack(), 800);
+      if (navigateBackTimer !== null) clearTimeout(navigateBackTimer);
+      navigateBackTimer = setTimeout(() => {
+        navigateBackTimer = null;
+        uni.navigateBack();
+      }, 800);
     } catch (error) {
       uni.showToast({
         title: error instanceof Error ? error.message : '保存失败，请稍后重试',

@@ -2,8 +2,8 @@ import axios, { type AxiosRequestConfig } from 'axios';
 import type { DocumentCommentTransport } from './comment-contracts';
 import { DocumentCommentRejection } from './comment-rejection';
 
-/** Keep the normal application's authenticated Axios client and preserve native rejection codes. */
-async function request(
+/** Preserve native HTTP status/codes; the outcome contract also distinguishes unconfirmed writes. */
+export async function documentCommentRequest(
   config: AxiosRequestConfig,
   signal: AbortSignal
 ): Promise<unknown> {
@@ -49,10 +49,10 @@ async function request(
 }
 export const documentCommentTransport: DocumentCommentTransport = {
   threads: (scope, before, signal) =>
-    request(
+    documentCommentRequest(
       {
         method: 'GET',
-        url: '/adminapi/peanut.document.comments',
+        url: '/adminapi/v1/document/document-revision-comment/threads',
         params: {
           document_id: scope.documentId,
           revision_id: scope.revisionId,
@@ -63,10 +63,10 @@ export const documentCommentTransport: DocumentCommentTransport = {
       signal
     ),
   thread: (scope, threadId, after, signal) =>
-    request(
+    documentCommentRequest(
       {
         method: 'GET',
-        url: '/adminapi/peanut.document.comment.thread',
+        url: '/adminapi/v1/document/document-revision-comment/thread',
         params: {
           document_id: scope.documentId,
           revision_id: scope.revisionId,
@@ -78,10 +78,18 @@ export const documentCommentTransport: DocumentCommentTransport = {
       signal
     ),
   submit: (command, signal) =>
-    request(
+    documentCommentRequest(
       {
         method: 'POST',
-        url: `/adminapi/peanut.document.comment.${command.action}`,
+        url: {
+          create: '/adminapi/v1/document/document-revision-comment/create-thread',
+          suggest: '/adminapi/v1/document/document-revision-suggestion/create-suggestion',
+          accept: '/adminapi/v1/document/document-revision-suggestion/accept-suggestion',
+          reject: '/adminapi/v1/document/document-revision-suggestion/reject-suggestion',
+          resolve: '/adminapi/v1/document/document-revision-comment/resolve',
+          reopen: '/adminapi/v1/document/document-revision-comment/reopen',
+          reply: '/adminapi/v1/document/document-revision-comment/reply',
+        }[command.action],
         data: command.input,
       },
       signal

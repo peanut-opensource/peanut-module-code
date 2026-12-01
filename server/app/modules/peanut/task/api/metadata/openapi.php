@@ -25,7 +25,7 @@ $taskError = $error;
 
 return [
     'paths' => [
-        '/adminapi/api/v1/tasks/jobs' => [
+        '/adminapi/v1/task/task-job/index' => [
             'get' => [
                 'tags' => ['Task'], 'operationId' => 'listTaskJobs',
                 'parameters' => [
@@ -36,21 +36,21 @@ return [
                 'responses' => ['200' => $json('TaskJobListResponse'), '401' => $error, '403' => $error, '422' => $error, '503' => $error],
             ],
         ],
-        '/adminapi/api/v1/tasks/jobs/{jobKey}/cancel' => [
+        '/adminapi/v1/task/task-job/cancel/{jobKey}' => [
             'post' => [
                 'tags' => ['Task'], 'operationId' => 'cancelTaskJob', 'parameters' => [$jobKey],
                 'requestBody' => $revisionBody,
                 'responses' => ['200' => $json('TaskJobResponse'), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error],
             ],
         ],
-        '/adminapi/api/v1/tasks/jobs/{jobKey}/retry' => [
+        '/adminapi/v1/task/task-job/retry/{jobKey}' => [
             'post' => [
                 'tags' => ['Task'], 'operationId' => 'retryTaskJob', 'parameters' => [$jobKey],
                 'requestBody' => $revisionBody,
                 'responses' => ['200' => $json('TaskJobResponse'), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error, '503' => $error],
             ],
         ],
-        '/adminapi/peanut.task.expression' => ['get' => [
+        '/adminapi/v1/task/crontab/expression' => ['get' => [
             'tags' => ['Task'], 'operationId' => 'previewCrontabExpression',
             'parameters' => [[
                 'name' => 'expression', 'in' => 'query', 'required' => true,
@@ -63,7 +63,7 @@ return [
             ],
             'x-peanut-errors' => ['TASK_PERMISSION_DENIED'],
         ]],
-        '/adminapi/peanut.task.list' => ['get' => [
+        '/adminapi/v1/task/crontab/lists' => ['get' => [
             'tags' => ['Task'], 'operationId' => 'listCrontabs',
             'parameters' => [
                 ['name' => 'name', 'in' => 'query', 'schema' => ['type' => 'string']],
@@ -79,7 +79,7 @@ return [
             ],
             'x-peanut-errors' => ['TASK_PERMISSION_DENIED'],
         ]],
-        '/adminapi/peanut.task.detail' => ['get' => [
+        '/adminapi/v1/task/crontab/detail' => ['get' => [
             'tags' => ['Task'], 'operationId' => 'getCrontab',
             'parameters' => [[
                 'name' => 'id', 'in' => 'query', 'required' => true,
@@ -91,31 +91,31 @@ return [
             ],
             'x-peanut-errors' => ['TASK_PERMISSION_DENIED', 'TASK_CRONTAB_NOT_FOUND'],
         ]],
-        '/adminapi/peanut.task.add' => ['post' => [
+        '/adminapi/v1/task/crontab/add' => ['post' => [
             'tags' => ['Task'], 'operationId' => 'createCrontab',
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/CrontabCreateRequest']]]],
             'responses' => ['200' => $taskMutation, '400' => $taskError, '401' => $taskError, '403' => $taskError],
             'x-peanut-errors' => [
                 'TASK_PERMISSION_DENIED', 'MODULE_NOT_INSTALLED', 'MODULE_INSTALLATION_FAILED',
-                'MODULE_TENANT_DISABLED', 'MODULE_TENANT_NOT_EFFECTIVE',
+                'CONTEXT_TENANT_REQUIRED',
             ],
         ]],
-        '/adminapi/peanut.task.edit' => ['post' => [
+        '/adminapi/v1/task/crontab/edit' => ['post' => [
             'tags' => ['Task'], 'operationId' => 'updateCrontab',
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/CrontabUpdateRequest']]]],
             'responses' => ['200' => $taskMutation, '400' => $taskError, '401' => $taskError, '403' => $taskError],
             'x-peanut-errors' => [
                 'TASK_PERMISSION_DENIED', 'MODULE_NOT_INSTALLED', 'MODULE_INSTALLATION_FAILED',
-                'MODULE_TENANT_DISABLED', 'MODULE_TENANT_NOT_EFFECTIVE',
+                'CONTEXT_TENANT_REQUIRED',
             ],
         ]],
-        '/adminapi/peanut.task.delete' => ['post' => [
+        '/adminapi/v1/task/crontab/delete' => ['post' => [
             'tags' => ['Task'], 'operationId' => 'deleteCrontab',
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/CrontabIdentifierRequest']]]],
             'responses' => ['200' => $taskMutation, '400' => $taskError, '401' => $taskError, '403' => $taskError],
             'x-peanut-errors' => ['TASK_PERMISSION_DENIED'],
         ]],
-        '/adminapi/peanut.task.operate' => ['post' => [
+        '/adminapi/v1/task/crontab/operate' => ['post' => [
             'tags' => ['Task'], 'operationId' => 'operateCrontab',
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/CrontabOperateRequest']]]],
             'responses' => ['200' => $taskMutation, '400' => $taskError, '401' => $taskError, '403' => $taskError],

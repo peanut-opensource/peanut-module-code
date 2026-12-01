@@ -1,6 +1,12 @@
 <template>
-  <div class="container">
-    <el-card shadow="never">
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('menu.notice.template') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('noticeScene.page.description') }}
+      </p>
+    </PageHeader>
+    <el-card class="general-card" shadow="never">
       <el-alert
         v-if="listError || detailError"
         :title="
@@ -10,14 +16,24 @@
         :closable="false"
         show-icon
       />
-      <el-button
-        :loading="loading"
-        :disabled="openingId !== null || saving"
-        @click="fetchData"
+      <TableResultsToolbar>
+        <template #actions>
+          <el-button
+            :loading="loading"
+            :disabled="openingId !== null || saving"
+            @click="fetchData"
+          >
+            {{ t('noticeScene.operation.refresh') }}
+          </el-button>
+        </template>
+      </TableResultsToolbar>
+      <el-table
+        v-loading="loading"
+        class="pa-page-table"
+        :data="tableData"
+        row-key="id"
+        border
       >
-        {{ t('noticeScene.operation.refresh') }}
-      </el-button>
-      <el-table v-loading="loading" :data="tableData" row-key="id" border>
         <el-table-column
           :label="$t('noticeScene.columns.name')"
           prop="name"
@@ -75,6 +91,7 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
     </el-card>
 
@@ -145,11 +162,13 @@
         }}</el-button>
       </template>
     </el-dialog>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
+  import TableResultsToolbar from '@/components/crud/TableResultsToolbar.vue';
   import { onMounted, reactive, ref } from 'vue';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { ElMessage, type FormInstance } from 'element-plus';
   import { useI18n } from 'vue-i18n';
   import {
@@ -245,10 +264,6 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    padding: 0 20px 20px;
-  }
-
   .form-tip {
     margin-top: 4px;
     color: var(--el-text-color-secondary);

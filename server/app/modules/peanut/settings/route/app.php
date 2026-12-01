@@ -14,11 +14,11 @@ if (($peanutRouteApplication ?? null) !== 'adminapi') {
 }
 
 Route::group(function (): void {
-    Route::get('api/v1/settings', [SettingsController::class, 'index'])
+    Route::get('v1/settings/settings/index', [SettingsController::class, 'index'])
         ->option(['peanut_permission' => 'peanut.settings.read']);
-    Route::put('api/v1/settings/:moduleKey/:settingKey', [SettingsController::class, 'replace'])
+    Route::put('v1/settings/settings/replace/:moduleKey/:settingKey', [SettingsController::class, 'replace'])
         ->option(['peanut_permission' => 'peanut.settings.manage']);
-    Route::delete('api/v1/settings/:moduleKey/:settingKey', [SettingsController::class, 'unset'])
+    Route::delete('v1/settings/settings/unset/:moduleKey/:settingKey', [SettingsController::class, 'unset'])
         ->option(['peanut_permission' => 'peanut.settings.manage']);
 })->middleware(LoginMiddleware::class)
     ->middleware(OfficialModuleMiddleware::class, 'peanut.settings', 'http.admin')

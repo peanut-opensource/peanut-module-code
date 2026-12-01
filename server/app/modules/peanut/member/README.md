@@ -60,7 +60,7 @@ It uses `getMemberList`, `getMemberExportInfo` and `exportMembers` from that
 module's `api.ts`; these are application-local API helpers, not an independently
 exported frontend package contract.
 
-`GET /adminapi/peanut.member.list` accepts `keyword`, `channel`, `status`
+`GET /adminapi/v1/member/member/lists` accepts `keyword`, `channel`, `status`
 (`'1'` normal / `'0'` disabled), `create_time_start`, `create_time_end`, `page_no`
 and `page_size`. Normal reads return `{ lists, count, pageNo, pageSize }`; each
 row includes `tags`. The page shares the current filters with export, resets

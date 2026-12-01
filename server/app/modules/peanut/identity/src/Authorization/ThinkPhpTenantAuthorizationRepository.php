@@ -25,6 +25,11 @@ final class ThinkPhpTenantAuthorizationRepository implements \PeanutAdmin\Kernel
 
     public function permissionsForKeys(TenantContext $context, array $permissionKeys): \PeanutAdmin\Kernel\Authorization\EffectivePermissionSet
     {
+        if ((new TenantRoleNodeGrantStore())->source($context->tenantId) === 'direct') {
+            return new \PeanutAdmin\Kernel\Authorization\EffectivePermissionSet(
+                app(TenantRoleNodeAuthorization::class)->grantedOperations($context, $permissionKeys),
+            );
+        }
         $keys = array_keys($this->queries->permissionGrants($context, $permissionKeys));
         $missingCore = array_values(array_intersect(CorePermissionCatalog::TENANT, array_diff($permissionKeys, $keys)));
         if ($missingCore !== []) {
@@ -36,8 +41,7 @@ final class ThinkPhpTenantAuthorizationRepository implements \PeanutAdmin\Kernel
                 ->where('member.account_id', $context->accountId)->where('member.status', 'active')
                 ->whereRaw('BINARY role.`key` = ?', ['core.tenant-owner'])->value('member.id') !== null;
             if ($owner) {
-                // Core's fixed owner grants do not depend on permission catalog rows or a commercial license.
-                $keys = [...$keys, ...$missingCore];
+                $keys = [...$keys, ...$this->unregisteredOwnerKeys($context->tenantId, $missingCore)];
             }
         }
         return new \PeanutAdmin\Kernel\Authorization\EffectivePermissionSet($keys);
@@ -45,6 +49,33 @@ final class ThinkPhpTenantAuthorizationRepository implements \PeanutAdmin\Kernel
 
     /** Native authority inputs only; the caller retains the existing permission decision. */
     public function readFence(TenantContext $context, array $permissionKeys, array $moduleKeys, bool $lock): string
+    {
+        return self::fenceDigest($this->fenceFacts($context, $permissionKeys, $moduleKeys, $lock));
+    }
+
+    public static function fenceDigest(array $facts): string
+    {
+        return hash('sha256', json_encode($facts, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    }
+
+    /** Keep the existing grant digest wire format when projecting full installation rows. */
+    public static function installationFacts(array $rows): array
+    {
+        return [
+            'packages' => array_map(static fn(array $r): array => [
+                'module_key' => $r['module_key'], 'status' => $r['status'], 'revision' => $r['revision'],
+            ], $rows),
+            'installations' => array_map(static fn(array $r): array => [
+                'module_key' => $r['module_key'], 'status' => $r['status'], 'revision' => $r['revision'],
+                'installed_version' => $r['installed_version'], 'manifest_digest' => $r['manifest_digest'],
+            ], $rows),
+            'mapping' => array_map(static fn(array $r): array => [
+                'module_key' => $r['module_key'], 'manifest_digest' => $r['manifest_digest'],
+            ], $rows),
+        ];
+    }
+
+    public function fenceFacts(TenantContext $context, array $permissionKeys, array $moduleKeys, bool $lock): array
     {
         if (count($permissionKeys) < 1 || count($permissionKeys) > 32 || count($moduleKeys) < 1 || count($moduleKeys) > 16) {
             throw new \InvalidArgumentException('IDENTITY_AUTHORIZATION_FENCE_INPUT_INVALID');
@@ -59,28 +90,23 @@ final class ThinkPhpTenantAuthorizationRepository implements \PeanutAdmin\Kernel
         sort($permissionKeys, SORT_STRING);
         sort($moduleKeys, SORT_STRING);
         $read = static fn($query): array => $query->lock($lock)->select()->toArray();
-        $mappingQuery = static fn() => Db::name('module_installation')->whereIn('module_key', $moduleKeys)
-            ->field('module_key,module_key,manifest_digest')->order('module_key');
-        $mapping = $mappingQuery()->select()->toArray();
-        $packages = array_values(array_unique(array_column($mapping, 'module_key')));
-        sort($packages, SORT_STRING);
-        // lockAndAssert first holds the existing lifecycle package -> installation locks.
-        $facts = [
-            'packages' => $read(Db::name('module_installation')->whereIn('module_key', $packages)
-                ->field('module_key,status,revision')->order('module_key')),
-            'installations' => $read(Db::name('module_installation')->whereIn('module_key', $moduleKeys)
-                ->field('module_key,status,revision,installed_version,manifest_digest')->order('module_key')),
-        ];
+        // Package and installation now share the same unique module_key and lifecycle row.
+        $installations = $read(Db::name('module_installation')->whereIn('module_key', $moduleKeys)
+            ->field('module_key,status,revision,installed_version,manifest_digest')->order('module_key'));
+        $facts = self::installationFacts($installations);
+        $source = new TenantRoleNodeGrantStore();
+        $direct = $source->source($context->tenantId) === 'direct';
         if ($lock) {
-            $mapping = $read($mappingQuery());
-            $currentPackages = array_values(array_unique(array_column($mapping, 'module_key')));
-            sort($currentPackages, SORT_STRING);
-            if ($packages !== $currentPackages) {
-                throw new \DomainException('IDENTITY_AUTHORIZATION_PROOF_STALE');
+            try {
+                app(TenantRoleNodeAuthorization::class)->lockTenantAuthorizationSources($context->tenantId);
+            } catch (\PeanutAdmin\Kernel\Authorization\Application\AdminAccessException $exception) {
+                throw new \DomainException('IDENTITY_AUTHORIZATION_PROOF_STALE', 0, $exception);
             }
         }
-        $facts['mapping'] = $mapping;
         $facts['tenant'] = $read(Tenant::where('id', $context->tenantId)->field('id,status,security_revision,authorization_revision'));
+        if ($lock && ($source->source($context->tenantId, true) === 'direct') !== $direct) {
+            throw new \DomainException('IDENTITY_AUTHORIZATION_PROOF_STALE');
+        }
         $facts['account'] = $read(Account::where('id', $context->accountId)->field('id,status,security_revision'));
         $facts['member'] = $read(TenantMember::where('tenant_id', $context->tenantId)->where('id', $context->memberId)
             ->field('id,tenant_id,account_id,status,security_revision,authorization_revision'));
@@ -92,24 +118,74 @@ final class ThinkPhpTenantAuthorizationRepository implements \PeanutAdmin\Kernel
         }
         $facts['roles'] = $read(Role::where('tenant_id', $context->tenantId)->whereIn('id', $roleIds)
             ->field('id,key,status,is_builtin,authorization_revision')->order('id'));
-        $facts['permissions'] = $read(Permission::whereIn('key', $permissionKeys)
-            ->field('id,key,module_key,status')->order('id'));
-        $facts['grants'] = $read(RolePermission::where('tenant_id', $context->tenantId)->whereIn('role_id', $roleIds)
-            ->whereIn('permission_id', array_column($facts['permissions'], 'id'))
-            ->field('role_id,permission_id')->order('role_id,permission_id'));
-        $facts['license'] = $this->entitlements->revisionFacts($context->tenantId, $lock);
+        if ($direct) {
+            $facts += $this->directFenceFacts($context->tenantId, $roleIds, $permissionKeys, $read);
+        } else {
+            $facts['permissions'] = $read(Permission::whereIn('key', $permissionKeys)
+                ->field('id,key,module_key,status')->order('id'));
+            $facts['grants'] = $read(RolePermission::where('tenant_id', $context->tenantId)->whereIn('role_id', $roleIds)
+                ->whereIn('permission_id', array_column($facts['permissions'], 'id'))
+                ->field('role_id,permission_id')->order('role_id,permission_id'));
+        }
+        $facts['license'] = $this->entitlements->revisionFacts($context->tenantId, $lock, $direct);
         $sessionQuery = static fn() => TenantSession::where('tenant_id', $context->tenantId)
             ->where('account_id', $context->accountId)->where('tenant_member_id', $context->memberId)
             ->where('session_key', $context->sessionKey)->where('client_key', $context->clientKey);
         $facts['session'] = $read($sessionQuery()
             ->field('id,status,client_key,account_security_revision,tenant_security_revision,member_security_revision,idle_expires_at,absolute_expires_at'));
-        // The live license window detects expiry without requiring a stored revision change.
-        $facts['effective_modules'] = $this->entitlements->moduleKeys($context->tenantId, $lock);
         $facts['session_current'] = $read($sessionQuery()->where('status', 'active')
             ->where('idle_expires_at', '>', new Raw('UTC_TIMESTAMP(3)'))
             ->where('absolute_expires_at', '>', new Raw('UTC_TIMESTAMP(3)'))->field('id'));
 
-        return hash('sha256', json_encode($facts, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        return $facts;
+    }
+
+    /** Match the document fence's keyed grant projection with direct role and node relationships. */
+    private function directFenceFacts(int $tenantId, array $roleIds, array $keys, callable $read): array
+    {
+        $nodes = $read(Db::name('tenant_role_node')->alias('selection')
+            ->join('system_menu menu', "menu.id = selection.menu_id AND menu.scope = 'tenant'")
+            ->where('selection.tenant_id', $tenantId)->whereIn('selection.role_id', $roleIds)
+            ->field('selection.role_id,menu.id,menu.key,menu.type,menu.module_key,menu.status,menu.is_disable,menu.route_path')
+            ->order('selection.role_id,menu.id'));
+        $menuIds = array_values(array_unique(array_column($nodes, 'id')));
+        $bindingRows = $read(Db::name('menu_api_binding_state')->whereIn('menu_id', $menuIds)->whereIn('tenant_id', [0, $tenantId])
+            ->field('menu_id,tenant_id,revision')->order('menu_id,tenant_id'));
+        $bindings = [];
+        foreach ($bindingRows as $row) {
+            // Tenant overrides sort after corresponding defaults, even when explicitly empty.
+            $bindings[$row['menu_id']] = $row;
+        }
+        $direct = $read(Db::name('tenant_role_operation')->alias('selection')
+            ->join('tenant_direct_operation operation', 'operation.capability_key = selection.capability_key')
+            ->where('selection.tenant_id', $tenantId)->whereIn('selection.role_id', $roleIds)
+            ->whereIn('operation.capability_key', $keys)
+            ->field('selection.role_id,operation.capability_key,operation.module_key,operation.is_core')
+            ->order('selection.role_id,operation.capability_key'));
+        $nodeCapabilities = $read(Db::name('tenant_node_capability')->whereIn('menu_id', $menuIds)
+            ->whereIn('capability_key', $keys)->field('menu_id,capability_key,module_key,is_core')
+            ->order('menu_id,capability_key'));
+        $permissions = [];
+        $grants = [];
+        foreach ($direct as $row) {
+            $id = 'operation:' . $row['capability_key'];
+            $permissions[$id] = ['id' => $id, 'key' => $row['capability_key'], 'module_key' => $row['module_key'], 'is_core' => $row['is_core']];
+            $grants[] = ['role_id' => $row['role_id'], 'permission_id' => $id];
+        }
+        $byMenu = [];
+        foreach ($nodeCapabilities as $row) {
+            $id = 'node:' . $row['menu_id'] . ':' . $row['capability_key'];
+            $permissions[$id] = ['id' => $id, 'key' => $row['capability_key'], 'module_key' => $row['module_key'], 'is_core' => $row['is_core']];
+            $byMenu[$row['menu_id']][] = $id;
+        }
+        foreach ($nodes as $node) {
+            foreach ($byMenu[$node['id']] ?? [] as $id) {
+                $grants[] = ['role_id' => $node['role_id'], 'permission_id' => $id];
+            }
+        }
+
+        return ['source' => 'direct', 'permissions' => array_values($permissions), 'grants' => $grants,
+            'nodes' => $nodes, 'node_binding_revisions' => array_values($bindings)];
     }
 
     public function member(int $tenantId, int $memberId): ?array
@@ -208,6 +284,15 @@ final class ThinkPhpTenantAuthorizationRepository implements \PeanutAdmin\Kernel
             $isTenantOwner = $isTenantOwner
                 || ($role['key'] === 'core.tenant-owner' && $role['is_builtin'] === true);
         }
+        if ((new TenantRoleNodeGrantStore())->source($tenantId) === 'legacy') {
+            $keys = array_keys($this->queries->legacyMemberGrants($tenantId, $memberId));
+            if ($isTenantOwner) {
+                $keys = [...$keys, ...$this->unregisteredOwnerKeys($tenantId, array_diff(CorePermissionCatalog::TENANT, $keys))];
+            }
+            return new \PeanutAdmin\Kernel\Authorization\EffectivePermissionSet($keys);
+        }
+
+        $ceiling = $this->entitlements->permissionKeys($tenantId);
         $permissions = [];
         if ($roleIds !== []) {
             $permissions = RolePermission::alias('role_permission')
@@ -215,16 +300,26 @@ final class ThinkPhpTenantAuthorizationRepository implements \PeanutAdmin\Kernel
                 ->where('role_permission.tenant_id', $tenantId)
                 ->whereIn('role_permission.role_id', $roleIds)
                 ->whereNotLike('permission.key', 'platform.%')
-                ->whereIn('permission.key', $this->entitlements->permissionKeys($tenantId))
+                ->whereIn('permission.key', $ceiling)
                 ->distinct(true)
                 ->order('permission.key')
                 ->column('permission.key');
         }
 
         if ($isTenantOwner) {
-            $permissions = [...$permissions, ...CorePermissionCatalog::TENANT];
+            $permissions = [...$permissions, ...array_intersect(CorePermissionCatalog::TENANT, $ceiling)];
         }
 
         return new \PeanutAdmin\Kernel\Authorization\EffectivePermissionSet(array_map('strval', $permissions));
+    }
+
+    /** Historical owner keys missing from the catalog remain bounded by the commercial ceiling. */
+    private function unregisteredOwnerKeys(int $tenantId, array $keys): array
+    {
+        if ($keys === []) {
+            return [];
+        }
+        $missing = array_diff($keys, Permission::whereIn('key', $keys)->column('key'));
+        return $missing === [] ? [] : array_values(array_intersect($missing, $this->entitlements->permissionKeys($tenantId)));
     }
 }

@@ -31,9 +31,11 @@ onBeforeUnmount(runtime.dispose);
 新建成功切到第一页排队状态。提交完成只代表异步任务已入队，不代表业务数据处理成功。
 
 `mapping` 为非空的 CSV 表头 → 提供者字段名字符串字典；导入文件必须已存在且为当前
-租户可用的私有 CSV 文件。页面不上传文件，也不接受路径、SQL 或任意类名。当前默认
-注册的 `app.operation-log` 是只导出的真实消费者，不支持导入；接入导入需要实际业务
-提供者及其正式注册，不能把操作日志导出当作导入示例。
+租户可读的私有 CSV 文件。导入操作不接受路径、SQL 或任意类名。`peanut.article.drafts`
+在采用 Article 草稿导入合同的实例中可用。UTF-8 CSV 使用 `title,cid,body` 表头，
+`cid` 是当前租户的现有栏目 ID，`body` 是可留空的纯文本。有效行写为隐藏草稿，
+无效行进入现有错误报告。提交人须拥有文章新增、原文件读取和对应导入操作权限。
+`app.operation-log` 仅支持操作日志导出。
 
 权限分别为 `peanut.import-export.operations.read/create/cancel`。前端回调控制交互，
 服务端仍按可信租户、人员、提供者和对象权限独立授权。运行时不跨租户共享；宿主切换
@@ -53,3 +55,50 @@ onBeforeUnmount(runtime.dispose);
 `OperationLogExportApplicationService` 与宿主 `OperationLogExportProvider` 是真实
 导出消费者；配置迁移另用 `ConfigurationTransferCommands/Queries`，不通过 CSV
 运行时混用配置包协议。
+
+
+## 配置包预览与写入确认
+
+配置迁移页面由本模块自己的 `views/index.vue` 提供，使用原生
+`POST /adminapi/v1/import-export/configuration-transfer/dry-run` 与
+`POST /adminapi/v1/import-export/configuration-transfer/apply`。HTTP 读写能力由
+Identity/配置适配器的原生租户权限继续判断，不能仅靠按钮可见性通过授权。
+
+一次可应用 dry-run 只对应当时的**完整输入**：包 JSON 文本、冲突策略、
+每个占位密钥的当前绑定。用户修改任何一项即立即撤销页面保存的可应用
+预览；运行中的旧 dry-run 即使最后返回成功，也不能恢复对新输入的应用
+资格。确认框期间检查输入修订及服务端返回的预览摘要，防止确认时替换目标。
+同一页面最多允许一次 dry-run / apply 请求，不自动重发不确定的写操作。
+
+后端 `ConfigurationTransferApplicationService::apply` 会再次构造当前规划、
+检查密钥重绑定和冲突，并在同一数据库事务内写入各适配器及审计；
+前端修订锁**不取代**服务端校验。HTTP apply 已执行但响应丢失时，
+不得凭网络异常推定没有生效。页面清除旧预览，提示重新导出当前配置、
+复核后再决定是否提交。成功后清空密码输入；保留服务器返回的已应用回执，
+且不允许再次对其执行 apply。
+
+定向回归使用当前 Vue SFC 脚本的真实响应/修订控制，
+不需要业务库、密钥或外部 HTTP；真实有权租户的干跑→变更→恢复→
+事务写入/撤销验收另行按原资源登记进行。
+
+
+## 异步任务操作回执与未知结果
+
+任务页 `OperationsPage.vue` 使用原 `@peanut-admin/peanut-import-export/runtime`
+及当前租户的 `tenantSessionFetch`，不直接调用数据库、队列或跨租户身份。
+`submitImport`/`submitExport` 的 HTTP 201 只证明已受理异步操作，
+`cancel` 的 HTTP 200 只证明相同操作 ID 已进入 `cancel_requested` 或
+`cancelled` 状态；最终结果仍要重新读取原生任务列表。
+
+受理后展示服务端返回的操作编号、Task Job 编号和追踪请求 ID；
+后续任务列表 5xx/网络异常不得覆写这条真实成功回执或自动提交第二次任务。
+如果提交响应丢失或格式不符，结果标记为 `unknown`，禁止带新幂等键盲目
+重发；用户必须先成功读取当前租户任务列表，并显式确认已核对结果，
+才能发起下一次新的操作。明确 409 拒绝保留服务端请求 ID，不得报成功。
+任务列表发生 401/403 或读权限被撤销时，清空之前载入的任务元数据和回执。
+其它暂时性读取失败可保留旧行，但显示错误，不能冒充当前新结果。
+
+已受理命令后若用户在途改变状态筛选，保持用户选择而不是强制切回 queued。
+宿主 Article 草稿 CSV 提交只在已确认服务端受理时清除当前选中文件，
+不以随后任务列表 GET 的成功失败推定初始 POST 是否提交。
+版本候选未安装前的前端定向测试不等于真实 Worker/任务终态验收。

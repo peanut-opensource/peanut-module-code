@@ -4,47 +4,55 @@ import type { Client, ClientOptions } from 'openapi-fetch';
 import type { paths } from '@/generated/openapi';
 
 export interface ModuleApiOperations {
-  getDocumentTarget: paths['/adminapi/peanut.document.target']['get'];
-  cancelDocumentTarget: paths['/adminapi/peanut.document.target.cancel']['post'];
-  queryDocumentBusinessOperation: paths['/adminapi/peanut.document.operation']['get'];
-  documentDetail: paths['/adminapi/peanut.document.detail']['get'];
-  documentVersions: paths['/adminapi/peanut.document.versions']['get'];
-  documentCapabilities: paths['/adminapi/peanut.document.capabilities']['get'];
-  saveSoloDocument: paths['/adminapi/peanut.document.solo.save']['post'];
-  bindDocumentResource: paths['/adminapi/peanut.document.resource.bind']['post'];
-  createDocumentVersion: paths['/adminapi/peanut.document.version.create']['post'];
-  restoreDocumentVersion: paths['/adminapi/peanut.document.version.restore']['post'];
-  archiveDocument: paths['/adminapi/peanut.document.archive']['post'];
-  restoreDocument: paths['/adminapi/peanut.document.restore']['post'];
-  documentRevisionCommentThreads: paths['/adminapi/peanut.document.comments']['get'];
-  documentRevisionCommentThread: paths['/adminapi/peanut.document.comment.thread']['get'];
-  documentRevisionCommentCreate: paths['/adminapi/peanut.document.comment.create']['post'];
-  documentRevisionCommentReply: paths['/adminapi/peanut.document.comment.reply']['post'];
-  documentRevisionCommentResolve: paths['/adminapi/peanut.document.comment.resolve']['post'];
-  documentRevisionCommentReopen: paths['/adminapi/peanut.document.comment.reopen']['post'];
+  getDocumentTarget: paths['/adminapi/v1/document/document/target']['get'];
+  cancelDocumentTarget: paths['/adminapi/v1/document/document/cancel-target']['post'];
+  queryDocumentBusinessOperation: paths['/adminapi/v1/document/document/operation']['get'];
+  documentDetail: paths['/adminapi/v1/document/document/detail']['get'];
+  documentVersions: paths['/adminapi/v1/document/document/versions']['get'];
+  documentCapabilities: paths['/adminapi/v1/document/document/capabilities']['get'];
+  saveSoloDocument: paths['/adminapi/v1/document/document/solo-save']['post'];
+  bindDocumentResource: paths['/adminapi/v1/document/document/bind-resource']['post'];
+  createDocumentVersion: paths['/adminapi/v1/document/document/create-version']['post'];
+  restoreDocumentVersion: paths['/adminapi/v1/document/document/restore-version']['post'];
+  archiveDocument: paths['/adminapi/v1/document/document/archive']['post'];
+  restoreDocument: paths['/adminapi/v1/document/document/restore']['post'];
+  documentRevisionCommentThreads: paths['/adminapi/v1/document/document-revision-comment/threads']['get'];
+  documentRevisionCommentThread: paths['/adminapi/v1/document/document-revision-comment/thread']['get'];
+  documentRevisionCommentCreate: paths['/adminapi/v1/document/document-revision-comment/create-thread']['post'];
+  documentRevisionCommentReply: paths['/adminapi/v1/document/document-revision-comment/reply']['post'];
+  documentRevisionCommentResolve: paths['/adminapi/v1/document/document-revision-comment/resolve']['post'];
+  documentRevisionCommentReopen: paths['/adminapi/v1/document/document-revision-comment/reopen']['post'];
+  documentRevisionSuggestionCreate: paths['/adminapi/v1/document/document-revision-suggestion/create-suggestion']['post'];
+  documentRevisionSuggestionAccept: paths['/adminapi/v1/document/document-revision-suggestion/accept-suggestion']['post'];
+  documentRevisionSuggestionReject: paths['/adminapi/v1/document/document-revision-suggestion/reject-suggestion']['post'];
+  documentChanges: paths['/adminapi/v1/document/document/changes']['get'];
 }
 
 export function createModuleApi(client: Client<paths>) {
   const pathClient = wrapAsPathBasedClient(client);
   return {
-    getDocumentTarget: pathClient['/adminapi/peanut.document.target'].GET,
-    cancelDocumentTarget: pathClient['/adminapi/peanut.document.target.cancel'].POST,
-    queryDocumentBusinessOperation: pathClient['/adminapi/peanut.document.operation'].GET,
-    documentDetail: pathClient['/adminapi/peanut.document.detail'].GET,
-    documentVersions: pathClient['/adminapi/peanut.document.versions'].GET,
-    documentCapabilities: pathClient['/adminapi/peanut.document.capabilities'].GET,
-    saveSoloDocument: pathClient['/adminapi/peanut.document.solo.save'].POST,
-    bindDocumentResource: pathClient['/adminapi/peanut.document.resource.bind'].POST,
-    createDocumentVersion: pathClient['/adminapi/peanut.document.version.create'].POST,
-    restoreDocumentVersion: pathClient['/adminapi/peanut.document.version.restore'].POST,
-    archiveDocument: pathClient['/adminapi/peanut.document.archive'].POST,
-    restoreDocument: pathClient['/adminapi/peanut.document.restore'].POST,
-    documentRevisionCommentThreads: pathClient['/adminapi/peanut.document.comments'].GET,
-    documentRevisionCommentThread: pathClient['/adminapi/peanut.document.comment.thread'].GET,
-    documentRevisionCommentCreate: pathClient['/adminapi/peanut.document.comment.create'].POST,
-    documentRevisionCommentReply: pathClient['/adminapi/peanut.document.comment.reply'].POST,
-    documentRevisionCommentResolve: pathClient['/adminapi/peanut.document.comment.resolve'].POST,
-    documentRevisionCommentReopen: pathClient['/adminapi/peanut.document.comment.reopen'].POST,
+    getDocumentTarget: pathClient['/adminapi/v1/document/document/target'].GET,
+    cancelDocumentTarget: pathClient['/adminapi/v1/document/document/cancel-target'].POST,
+    queryDocumentBusinessOperation: pathClient['/adminapi/v1/document/document/operation'].GET,
+    documentDetail: pathClient['/adminapi/v1/document/document/detail'].GET,
+    documentVersions: pathClient['/adminapi/v1/document/document/versions'].GET,
+    documentCapabilities: pathClient['/adminapi/v1/document/document/capabilities'].GET,
+    saveSoloDocument: pathClient['/adminapi/v1/document/document/solo-save'].POST,
+    bindDocumentResource: pathClient['/adminapi/v1/document/document/bind-resource'].POST,
+    createDocumentVersion: pathClient['/adminapi/v1/document/document/create-version'].POST,
+    restoreDocumentVersion: pathClient['/adminapi/v1/document/document/restore-version'].POST,
+    archiveDocument: pathClient['/adminapi/v1/document/document/archive'].POST,
+    restoreDocument: pathClient['/adminapi/v1/document/document/restore'].POST,
+    documentRevisionCommentThreads: pathClient['/adminapi/v1/document/document-revision-comment/threads'].GET,
+    documentRevisionCommentThread: pathClient['/adminapi/v1/document/document-revision-comment/thread'].GET,
+    documentRevisionCommentCreate: pathClient['/adminapi/v1/document/document-revision-comment/create-thread'].POST,
+    documentRevisionCommentReply: pathClient['/adminapi/v1/document/document-revision-comment/reply'].POST,
+    documentRevisionCommentResolve: pathClient['/adminapi/v1/document/document-revision-comment/resolve'].POST,
+    documentRevisionCommentReopen: pathClient['/adminapi/v1/document/document-revision-comment/reopen'].POST,
+    documentRevisionSuggestionCreate: pathClient['/adminapi/v1/document/document-revision-suggestion/create-suggestion'].POST,
+    documentRevisionSuggestionAccept: pathClient['/adminapi/v1/document/document-revision-suggestion/accept-suggestion'].POST,
+    documentRevisionSuggestionReject: pathClient['/adminapi/v1/document/document-revision-suggestion/reject-suggestion'].POST,
+    documentChanges: pathClient['/adminapi/v1/document/document/changes'].GET,
   };
 }
 

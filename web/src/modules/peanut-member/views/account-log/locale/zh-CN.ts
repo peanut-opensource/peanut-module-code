@@ -1,4 +1,5 @@
 export default {
+  'accountLog.page.description': '查询会员余额与积分的变动记录。',
   'menu.finance': '财务管理',
   'menu.finance.accountLog': '余额明细',
 

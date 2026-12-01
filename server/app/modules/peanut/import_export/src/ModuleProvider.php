@@ -49,9 +49,13 @@ final class ModuleProvider extends \think\Service implements ModuleProviderContr
     public function bindings(): array
     {
         return [
-            DataProviderRegistry::class => fn(App $app): DataProviderRegistry => new DataProviderRegistry([
-                $app->make(OperationLogExportProvider::class),
-            ]),
+            DataProviderRegistry::class => static function (App $app): DataProviderRegistry {
+                $providers = [$app->make(OperationLogExportProvider::class)];
+                foreach (DataProviderRegistry::contributedClasses() as $providerClass) {
+                    $providers[] = $app->make($providerClass);
+                }
+                return new DataProviderRegistry($providers);
+            },
             \PeanutAdmin\Modules\ImportExport\Engine\Persistence\ImportExportStore::class => function (App $app): \PeanutAdmin\Modules\ImportExport\Engine\Persistence\ImportExportStore {
                 return new \PeanutAdmin\Modules\ImportExport\Engine\Persistence\ImportExportStore(
                     $app->make(\app\common\execution\CurrentExecutionContext::class),
@@ -94,6 +98,7 @@ final class ModuleProvider extends \think\Service implements ModuleProviderContr
                     new AdminAsyncAuthorization(
                         $app->make(AdminAuthorizationService::class),
                         $app->make(\PeanutAdmin\Modules\Identity\Contract\TenantMemberDirectory::class),
+                        $app->make(\PeanutAdmin\Modules\ImportExport\Engine\Persistence\ImportExportStore::class),
                     ),
                 );
             },

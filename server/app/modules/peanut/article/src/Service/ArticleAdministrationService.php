@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace PeanutAdmin\Modules\Article\Service;
 
 use app\common\contract\authorization\AdminAuthorizationQuery;
+use app\common\contract\idempotency\IdempotencyCommand;
+use app\common\contract\idempotency\IdempotencyReceipt;
+use app\common\contract\idempotency\IdempotentCommandExecutor;
 use app\common\dto\authorization\AdminPrincipal;
 use app\common\exception\BusinessException;
 use app\common\execution\CurrentExecutionContext;
 use app\common\http\PageResult;
+use app\common\infrastructure\module\ModuleExecutionBoundary;
 use app\common\services\ProductAssetReferenceService;
 use app\common\services\RichTextResourceService;
 use app\common\services\XlsxExportService;
@@ -16,14 +20,16 @@ use app\common\support\ExportPageInfo;
 use app\common\support\PaginationInput;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Modules\Article\Contract\ArticleAdministration;
+use PeanutAdmin\Modules\Article\Contract\ArticleDraftImport;
 use PeanutAdmin\Modules\Article\Model\Article;
 use PeanutAdmin\Modules\Article\Model\ArticleCate;
 use PeanutAdmin\Modules\Article\Model\ArticleCollect;
+use PeanutAdmin\Modules\Article\Validation\ArticleValidate;
 use think\db\BaseQuery;
 use think\facade\Db;
 
 /** 资讯后台用例：权限、Tenant Scope、输入字段和软删除状态都在服务边界复核。 */
-final class ArticleAdministrationService implements ArticleAdministration
+final class ArticleAdministrationService implements ArticleAdministration, ArticleDraftImport
 {
     private const PAGE_SIZE_DEFAULT = 25;
     private const PAGE_SIZE_MAX = 25000;
@@ -57,37 +63,37 @@ final class ArticleAdministrationService implements ArticleAdministration
 
     public function bodyDocument(TenantContext $context, int $id, string $requestId): array
     {
-        $this->assertPermission($context, 'peanut.article.edit');
+        $this->assertPermission($context, 'peanut.article.edit', 'POST', '/adminapi/v1/article/document/ensure');
         return $this->bodies->ensure($context, $id, $requestId);
     }
 
     public function bodyHtmlPreview(TenantContext $context, int $id): array
     {
-        $this->assertPermission($context, 'peanut.article.edit');
+        $this->assertPermission($context, 'peanut.article.edit', 'GET', '/adminapi/v1/article/document/html-preview');
         return $this->bodies->htmlPreview($context, $id);
     }
 
     public function bodyHtmlMigrate(TenantContext $context, array $input): array
     {
-        $this->assertPermission($context, 'peanut.article.edit');
+        $this->assertPermission($context, 'peanut.article.edit', 'POST', '/adminapi/v1/article/document/html-migrate');
         return $this->bodies->htmlMigrate($context, new \PeanutAdmin\Modules\Article\Contract\ArticleHtmlMigrationInput($input));
     }
 
     public function bodyEditor(TenantContext $context, int $id): array
     {
-        $this->assertPermission($context, 'peanut.article.edit');
+        $this->assertPermission($context, 'peanut.article.edit', 'GET', '/adminapi/v1/article/document/editor');
         return $this->bodies->editor($context, $id);
     }
 
     public function bodyTransport(TenantContext $context, int $id): array
     {
-        $this->assertPermission($context, 'peanut.article.edit');
+        $this->assertPermission($context, 'peanut.article.edit', 'POST', '/adminapi/v1/article/document/transport');
         return $this->bodies->transport($context, $id);
     }
 
     public function bodySave(TenantContext $context, array $input): array
     {
-        $this->assertPermission($context, 'peanut.article.edit');
+        $this->assertPermission($context, 'peanut.article.edit', 'POST', '/adminapi/v1/article/document/save');
         return $this->bodies->save(
             $context,
             new \PeanutAdmin\Modules\Article\Contract\ArticleBodySaveInput($input),
@@ -98,26 +104,93 @@ final class ArticleAdministrationService implements ArticleAdministration
 
     public function bodySaveOperation(TenantContext $context, int $id, string $requestId): array
     {
-        $this->assertPermission($context, 'peanut.article.edit');
+        $this->assertPermission($context, 'peanut.article.edit', 'GET', '/adminapi/v1/article/document/save-operation');
         return $this->bodies->operation($context, $id, $requestId);
     }
 
     public function add(TenantContext $context, array $params): bool
     {
         $this->assertPermission($context, 'peanut.article.add');
-        return Db::transaction(function () use ($context, $params): bool {
-            $this->requireCategory((int) $params['cid'], true);
-            $article = new Article();
-            if (!$article->save($this->articleWriteData($context, $params))) {
-                throw new \LogicException('ARTICLE_CREATE_FAILED');
+        Db::transaction(fn(): int => $this->createArticle($context, $params));
+        return true;
+    }
+
+    public function invalidDraftFields(TenantContext $context, array $row): array
+    {
+        $this->assertDraftImportPermission($context);
+        $validator = (new ArticleValidate())->forTenant($context)->only(['title', 'cid'])->batch();
+        $row['title'] = trim($row['title']);
+        $invalid = $validator->check($row) ? [] : array_keys($validator->getError(true));
+        if (strlen($this->draftBodyHtml($row['body'])) > 65535) {
+            $invalid[] = 'body';
+        }
+        return $invalid;
+    }
+
+    public function importDraft(TenantContext $context, string $title, int $categoryId, string $body, string $rowKey): void
+    {
+        $this->assertDraftImportPermission($context);
+        $title = trim($title);
+        $content = $this->draftBodyHtml($body);
+        if (!(new ArticleValidate())->only(['title'])->check(['title' => $title]) || strlen($content) > 65535) {
+            throw BusinessException::invalid('ARTICLE_DRAFT_INVALID', '资讯草稿标题或正文无效');
+        }
+        $params = [
+            'title' => $title,
+            'cid' => $categoryId,
+            'content' => $content,
+            'is_show' => 0,
+        ];
+        $idempotency = app(IdempotentCommandExecutor::class);
+        Db::transaction(function () use ($context, $params, $rowKey, $idempotency): void {
+            $receipt = $idempotency->begin(IdempotencyCommand::tenant(
+                $context,
+                'article.draft-import',
+                $rowKey,
+                hash('sha256', json_encode($params, JSON_THROW_ON_ERROR)),
+                new \DateTimeImmutable('+90 days'),
+            ));
+            if ($receipt->isReplayable()) {
+                return;
             }
-            return true;
+            if (!$receipt->isExecutionOwner()) {
+                throw BusinessException::conflict('ARTICLE_DRAFT_IMPORT_IN_PROGRESS', '资讯草稿正在导入');
+            }
+            $id = $this->createArticle($context, $params);
+            $idempotency->complete($receipt, new IdempotencyReceipt(201, ['id' => $id], 'article', (string) $id));
         });
+    }
+
+    private function draftBodyHtml(string $body): string
+    {
+        return nl2br(htmlspecialchars($body, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'), false);
+    }
+
+    private function createArticle(TenantContext $context, array $params): int
+    {
+        $this->requireCategory((int) $params['cid'], true);
+        $article = new Article();
+        if (!$article->save($this->articleWriteData($context, $params))) {
+            throw new \LogicException('ARTICLE_CREATE_FAILED');
+        }
+        return (int) $article->id;
+    }
+
+    private function assertDraftImportPermission(TenantContext $context): void
+    {
+        if ($this->executionContext->systemExecution()->tenantId() !== $context->tenantId) {
+            throw BusinessException::forbidden('ARTICLE_ADMIN_PERMISSION_DENIED', '无权管理资讯');
+        }
+        app(ModuleExecutionBoundary::class)->assertWorker('peanut.article');
+        $principal = $this->authorization->principal($context);
+        if (!$this->authorization->decide($context, $principal, 'peanut.article.add')->allowed) {
+            throw BusinessException::forbidden('ARTICLE_ADMIN_PERMISSION_DENIED', '无权管理资讯');
+        }
     }
 
     public function edit(TenantContext $context, array $params): bool
     {
-        $this->assertPermission($context, 'peanut.article.edit');
+        $this->assertPermission($context, 'peanut.article.edit', 'POST', '/adminapi/v1/article/article/edit');
         return Db::transaction(function () use ($context, $params): bool {
             $this->requireCategory((int) $params['cid'], true);
             $article = Article::where([])->where('id', (int) $params['id'])->lock(true)->findOrEmpty();
@@ -137,8 +210,8 @@ final class ArticleAdministrationService implements ArticleAdministration
         $this->assertPermission($context, 'peanut.article.delete');
         return $this->documents->runOwnerLifecycle($context, new \PeanutAdmin\Modules\Document\Contract\DocumentOwnerReference('peanut.article', 'article', (string) $id, 'body'), 'archive', function () use ($context, $id): bool {
             $this->assertPermission($context, 'peanut.article.delete');
-            $article = Article::withTrashed()->where('id', $id)->lock(true)->findOrEmpty();
-            if ($article->isEmpty()) {
+            $article = (new Article())->db()->scope('withTrashed')->where('id', $id)->lock(true)->findOrEmpty();
+            if (!$article instanceof Article || $article->isEmpty()) {
                 throw BusinessException::notFound('ARTICLE_NOT_FOUND', '资讯不存在');
             }
             if ($article->trashed()) {
@@ -189,8 +262,8 @@ final class ArticleAdministrationService implements ArticleAdministration
         return $this->batch($ids, 'restored', function (int $id) use ($context): string {
             return $this->documents->runOwnerLifecycle($context, new \PeanutAdmin\Modules\Document\Contract\DocumentOwnerReference('peanut.article', 'article', (string) $id, 'body'), 'restore', function () use ($context, $id): string {
                 $this->assertPermission($context, 'peanut.article.restore');
-                $article = Article::withTrashed()->where('id', $id)->lock(true)->findOrEmpty();
-                if ($article->isEmpty()) {
+                $article = (new Article())->db()->scope('withTrashed')->where('id', $id)->lock(true)->findOrEmpty();
+                if (!$article instanceof Article || $article->isEmpty()) {
                     throw BusinessException::notFound('ARTICLE_NOT_FOUND', '资讯不存在');
                 }
                 if (!$article->trashed()) {
@@ -210,15 +283,15 @@ final class ArticleAdministrationService implements ArticleAdministration
         $this->assertPermission($context, 'peanut.article.force-delete');
         return $this->batch($ids, 'deleted', function (int $id) use ($context): string {
             return Db::transaction(function () use ($context, $id): string {
-                $article = Article::withTrashed()->where('id', $id)->lock(true)->findOrEmpty();
-                if ($article->isEmpty()) {
+                $article = (new Article())->db()->scope('withTrashed')->where('id', $id)->lock(true)->findOrEmpty();
+                if (!$article instanceof Article || $article->isEmpty()) {
                     throw BusinessException::notFound('ARTICLE_NOT_FOUND', '资讯不存在');
                 }
                 if (!$article->trashed()) {
                     throw BusinessException::conflict('ARTICLE_FORCE_DELETE_REQUIRES_TRASHED', '仅回收站资讯可永久删除');
                 }
                 $this->documents->assertOwnerDeletionAllowed($context, new \PeanutAdmin\Modules\Document\Contract\DocumentOwnerReference('peanut.article', 'article', (string) $id, 'body'));
-                if (!ArticleCollect::withTrashed()->where('article_id', $id)
+                if (!(new ArticleCollect())->db()->scope('withTrashed')->where('article_id', $id)
                     ->lock(true)->findOrEmpty()->isEmpty()
                 ) {
                     throw BusinessException::conflict('ARTICLE_COLLECTION_REFERENCE_EXISTS', '资讯仍有收藏引用，不能永久删除');
@@ -233,7 +306,7 @@ final class ArticleAdministrationService implements ArticleAdministration
 
     private function articleLists(TenantContext $context, array $params, bool $onlyTrashed): PageResult|array
     {
-        $query = $onlyTrashed ? Article::onlyTrashed() : Article::where([]);
+        $query = $onlyTrashed ? (new Article())->db()->scope('onlyTrashed') : Article::where([]);
         $query->field(self::articleFields());
         if (isset($params['title']) && $params['title'] !== '') {
             $query->whereLike('title', '%' . trim((string) $params['title']) . '%');
@@ -301,8 +374,12 @@ final class ArticleAdministrationService implements ArticleAdministration
         }
         $rows = $pageResult->items;
         $categoryNames = $this->categoryNames(array_column($rows, 'cid'), $onlyTrashed);
+        $imageUrls = $this->assets->forReadMany(array_map(
+            static fn(array $row): string => (string) ($row['image'] ?? ''),
+            $rows,
+        ));
         foreach ($rows as &$row) {
-            $row = $this->formatArticleRow($row, $categoryNames);
+            $row = $this->formatArticleRow($row, $categoryNames, $imageUrls);
         }
         unset($row);
         if ($exportMode === 2) {
@@ -324,7 +401,7 @@ final class ArticleAdministrationService implements ArticleAdministration
     /** @return array<string,mixed> */
     private function findRow(int $id, bool $onlyTrashed): array
     {
-        $query = $onlyTrashed ? Article::onlyTrashed() : Article::where([]);
+        $query = $onlyTrashed ? (new Article())->db()->scope('onlyTrashed') : Article::where([]);
         $article = $query->field(self::articleFields())->where('id', $id)->findOrEmpty();
         if ($article->isEmpty()) {
             return [];
@@ -402,7 +479,7 @@ final class ArticleAdministrationService implements ArticleAdministration
         if ($ids === []) {
             return [];
         }
-        $query = $includeTrashed ? ArticleCate::withTrashed() : ArticleCate::where([]);
+        $query = $includeTrashed ? (new ArticleCate())->db()->scope('withTrashed') : ArticleCate::where([]);
         return $query->whereIn('id', $ids)->column('name', 'id');
     }
 
@@ -418,14 +495,15 @@ final class ArticleAdministrationService implements ArticleAdministration
     }
 
     /** @param array<string,mixed> $row @param array<int,string> $categoryNames */
-    private function formatArticleRow(array $row, array $categoryNames): array
+    private function formatArticleRow(array $row, array $categoryNames, ?array $imageUrls = null): array
     {
         foreach (['id', 'cid', 'click_virtual', 'click_actual', 'is_show', 'sort'] as $field) {
             $row[$field] = (int) ($row[$field] ?? 0);
         }
         $row['cate_name'] = (string) ($categoryNames[$row['cid']] ?? '');
         $row['click'] = $row['click_actual'] + $row['click_virtual'];
-        $row['image'] = $this->assets->forRead((string) ($row['image'] ?? ''));
+        $image = trim((string) ($row['image'] ?? ''));
+        $row['image'] = $imageUrls === null ? $this->assets->forRead($image) : ($imageUrls[$image] ?? '');
         $row['content'] = $this->richText->forRead((string) ($row['content'] ?? ''));
         $row['body_document_id'] = $row['body_document_id'] === null ? null : (int) $row['body_document_id'];
         foreach (['create_time', 'update_time', 'delete_time'] as $field) {
@@ -457,19 +535,20 @@ final class ArticleAdministrationService implements ArticleAdministration
         return $result;
     }
 
-    private function assertPermission(TenantContext $context, string $permission): void
+    private function assertPermission(TenantContext $context, string $permission, string $method = '', string $path = ''): void
     {
         try {
             $current = $this->executionContext->tenantAdmin();
             $actor = AdminPrincipal::fromArray($this->executionContext->tenantAdminPrincipal());
-        } catch (\Throwable) {
+        } catch (\DomainException) {
             throw BusinessException::forbidden('ARTICLE_ADMIN_PERMISSION_DENIED', '无权管理资讯');
         }
         if ($current->tenantId !== $context->tenantId
             || $current->accountId !== $context->accountId
             || $current->memberId !== $context->memberId
             || $current->authorizationRevision !== $context->authorizationRevision
-            || !$this->authorization->decide($context, $actor, $permission)->allowed
+            || !($path === '' ? $this->authorization->decide($context, $actor, $permission)->allowed
+                : $this->authorization->allowsEndpoint($context, $actor, $method, $path, $permission))
         ) {
             throw BusinessException::forbidden('ARTICLE_ADMIN_PERMISSION_DENIED', '无权管理资讯');
         }

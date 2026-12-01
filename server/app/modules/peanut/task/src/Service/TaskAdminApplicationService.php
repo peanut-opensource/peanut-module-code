@@ -87,7 +87,7 @@ final readonly class TaskAdminApplicationService
         int $page,
         int $pageSize,
     ): array {
-        $context = $this->jobContext($tenant, $actor, 'peanut.task.jobs.read', 'read');
+        $context = $this->jobContext($tenant, $actor, 'read');
         return $this->tasks->jobs()->list(
             $context,
             $status,
@@ -102,7 +102,7 @@ final readonly class TaskAdminApplicationService
         string $jobKey,
         int $revision,
     ): JobRecord {
-        $context = $this->jobContext($tenant, $actor, 'peanut.task.jobs.manage', 'manage');
+        $context = $this->jobContext($tenant, $actor, 'cancel');
         return $this->tasks->jobs()->cancel(
             $context,
             $jobKey,
@@ -116,7 +116,7 @@ final readonly class TaskAdminApplicationService
         string $jobKey,
         int $revision,
     ): JobRecord {
-        $context = $this->jobContext($tenant, $actor, 'peanut.task.jobs.manage', 'manage');
+        $context = $this->jobContext($tenant, $actor, 'retry');
         return $this->tasks->jobs()->retry(
             $context,
             $jobKey,
@@ -141,25 +141,23 @@ final readonly class TaskAdminApplicationService
     private function jobContext(
         TenantContext $tenant,
         AdminPrincipal $actor,
-        string $permission,
         string $operation,
     ): AuthorizedOperationContext {
         if (!$this->currentMatches($tenant, $actor)
-            || !$this->authorization->decide($tenant, $actor, $permission)->allowed
+            || !TaskJobService::permits($this->authorization, $tenant, $operation)
         ) {
             throw TaskJobException::denied();
         }
         return AuthorizedOperationContext::fromDecision(AuthorizationDecision::allow(
             $tenant,
             TaskJobService::RESOURCE_KEY,
-            $operation,
+            $operation === 'read' ? 'read' : 'manage',
             [],
             hash('sha256', implode("\0", [
                 (string) $tenant->tenantId,
                 (string) $tenant->memberId,
                 (string) $tenant->authorizationRevision,
                 $tenant->requestId,
-                $permission,
                 $operation,
             ])),
         ));

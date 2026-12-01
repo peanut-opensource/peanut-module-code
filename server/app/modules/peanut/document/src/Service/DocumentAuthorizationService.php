@@ -69,12 +69,16 @@ final readonly class DocumentAuthorizationService
             $ownerVersion = $policy->stateRevision($owner);
             $stale = $document->status !== 'active' || $owner->archived || $document->content_kind !== 'rich_text' || !(bool) $document->collaboration_enabled;
             $permissionDenied = false;
+            $revision = null;
             if (!$stale) {
                 try {
                     foreach ($modules as $module) {
                         $this->requireModule($current, $module);
                     }
                     // The same real OwnerPolicy decision used by positive grants, under the original System root.
+                    if ($policy instanceof \PeanutAdmin\Modules\Document\Contract\DocumentCollaborationOwnerPolicy) {
+                        $policy->authorizeConnection($current);
+                    }
                     $policy->authorize($current, $action, $owner);
                     $revision = $this->composeRevision($current, $document, $action, $before, $owner);
                 } catch (BusinessException $error) {
@@ -82,20 +86,6 @@ final readonly class DocumentAuthorizationService
                         return ['status' => 'UNKNOWN'];
                     }
                     $permissionDenied = true;
-                } catch (\PeanutAdmin\Kernel\Module\ModuleException $error) {
-                    if (!in_array($error->errorCode, ['MODULE_TENANT_DISABLED', 'MODULE_TENANT_NOT_EFFECTIVE'], true)) {
-                        return ['status' => 'UNKNOWN'];
-                    }
-                    foreach ($modules as $module) {
-                        $record = $this->modules->tenantModule($current->tenantId, $module);
-                        if ($record === null) {
-                            return ['status' => 'UNKNOWN'];
-                        }
-                        $stale = $stale || $record->status === 'disabled' || !$record->isEffective(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
-                    }
-                    if (!$stale) {
-                        return ['status' => 'UNKNOWN'];
-                    }
                 }
             }
             if ($permissionDenied) {
@@ -120,7 +110,11 @@ final readonly class DocumentAuthorizationService
                 || $ownerVersion !== $policy->stateRevision($verifiedOwner)) {
                 return ['status' => 'UNKNOWN'];
             }
-            return ['status' => $stale || !hash_equals($issuedRevision, $revision) ? 'OLD_STALE' : 'CURRENT_FRESH'];
+            if ($stale) {
+                return ['status' => 'OLD_STALE'];
+            }
+            return ['status' => $revision === null ? 'UNKNOWN'
+                : (hash_equals($issuedRevision, $revision) ? 'CURRENT_FRESH' : 'OLD_STALE')];
         } catch (\Throwable) {
             // Source/fact/identity gates above are not hidden by this classification boundary.
             return ['status' => 'UNKNOWN'];
@@ -176,11 +170,12 @@ final readonly class DocumentAuthorizationService
         });
     }
 
-    public function requireModule(TenantContext $context, string $moduleKey): void
+    /** @return array{\PeanutAdmin\Kernel\Module\ModuleInstallationRecord, \PeanutAdmin\Kernel\Module\TenantModuleRecord} */
+    public function requireModule(TenantContext $context, string $moduleKey): array
     {
         $guard = new ModuleGuard($this->modules);
-        $guard->assertDeployment($moduleKey);
-        $guard->assertTenant($context->tenantId, $moduleKey, new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        return [$guard->assertDeployment($moduleKey),
+            $guard->assertTenant($context->tenantId, $moduleKey, new \DateTimeImmutable('now', new \DateTimeZone('UTC')))];
     }
 
     /** Deployment availability does not confer human or accepted-write authority. */
@@ -189,9 +184,10 @@ final readonly class DocumentAuthorizationService
         (new ModuleGuard($this->modules))->assertDeployment($moduleKey);
     }
 
-    public function owner(TenantContext $context, DocumentOwnerReference $reference, string $action, bool $lock): \PeanutAdmin\Modules\Document\Contract\DocumentOwnerState
+    /** @param-out array{mixed,mixed} $moduleState */
+    public function owner(TenantContext $context, DocumentOwnerReference $reference, string $action, bool $lock, ?array &$moduleState = null): \PeanutAdmin\Modules\Document\Contract\DocumentOwnerState
     {
-        $this->requireModule($context, $reference->moduleKey);
+        $moduleState = $this->requireModule($context, $reference->moduleKey);
         $policy = $this->owners->requirePolicy($reference);
         $owner = $policy->resolveOwner($context, $reference, $lock);
         if ($owner->tenantId !== $context->tenantId || $owner->reference != $reference) {
@@ -199,6 +195,22 @@ final readonly class DocumentAuthorizationService
         }
         $policy->authorize($context, $action, $owner);
         return $owner;
+    }
+
+    /** Authorize a read once, after capturing the current revision inputs. */
+    public function readDocument(TenantContext $context, int $id): array
+    {
+        if ($id < 1 || ($document = Document::where('id', $id)->find()) === null) {
+            throw BusinessException::notFound('DOCUMENT_NOT_FOUND', '文档不存在');
+        }
+        [$permissions, $modules] = $this->authorityScope($document, 'view');
+        $digest = $this->fence->currentDigest($context, $permissions, $modules);
+        $action = $document->status === 'archived' ? 'archive.read' : 'view';
+        $owner = $this->owner($context, self::reference($document), $action, false, $moduleState);
+        if ($action === 'view' ? $document->status !== 'active' || $owner->archived : !$owner->archived) {
+            throw BusinessException::forbidden('DOCUMENT_STATE_DENIED', '当前业务或文档状态不允许此操作');
+        }
+        return [$document, $this->composeRevision($context, $document, 'view', $digest, $owner, $moduleState)];
     }
 
     /** Owner row is locked before the Document row on all mutation paths. */
@@ -252,11 +264,17 @@ final readonly class DocumentAuthorizationService
         return $this->composeRevision($context, $document, $action, $digest, $owner);
     }
 
-    private function composeRevision(TenantContext $context, Document $document, string $action, string $digest, \PeanutAdmin\Modules\Document\Contract\DocumentOwnerState $owner): string
+    /** The caller has just authorized edit on this exact, locked business owner. */
+    public function lockedEditorRevision(TenantContext $context, Document $document, \PeanutAdmin\Modules\Document\Contract\DocumentOwnerState $owner, string $digest): string
+    {
+        return $this->composeRevision($context, $document, 'edit', $digest, $owner);
+    }
+
+    private function composeRevision(TenantContext $context, Document $document, string $action, string $digest, \PeanutAdmin\Modules\Document\Contract\DocumentOwnerState $owner, ?array $moduleState = null): string
     {
         [$permissions, $modules] = $this->authorityScope($document, $action);
         $guard = new ModuleGuard($this->modules);
-        $moduleState = [$guard->assertDeployment($owner->reference->moduleKey),$guard->assertTenant($context->tenantId, $owner->reference->moduleKey, new \DateTimeImmutable('now', new \DateTimeZone('UTC')))];
+        $moduleState ??= [$guard->assertDeployment($owner->reference->moduleKey),$guard->assertTenant($context->tenantId, $owner->reference->moduleKey, new \DateTimeImmutable('now', new \DateTimeZone('UTC')))];
         // Editing progress belongs to state_seq/CAS receipts, never to a connection's authorization grant.
         return hash('sha256', json_encode(['peanut.document.grant-authorization.v1', $context->tenantId, $context->memberId,
             (int) $document->id, $action, [$owner->reference->moduleKey, $owner->reference->objectType, $owner->reference->objectId, $owner->reference->slot],

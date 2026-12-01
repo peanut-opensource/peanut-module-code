@@ -165,7 +165,7 @@ export function beginWechatOAuth(data: {
   scene: 'oa' | 'open_pc';
   return_path: string;
 }) {
-  return http.post<OAuthBeginResult>('api/oauth/wechat/begin', data, false);
+  return http.post<OAuthBeginResult>('api/v1/oauth/member-o-auth/begin', data, false);
 }
 
 export function callbackWechatOAuth(data: {
@@ -173,12 +173,12 @@ export function callbackWechatOAuth(data: {
   code: string;
   state: string;
 }) {
-  return http.post<OAuthResult>('api/oauth/wechat/callback', data, false);
+  return http.post<OAuthResult>('api/v1/oauth/wechat/callback', data, false);
 }
 
 export function loginWechatMiniProgram(code: string) {
   return http.post<OAuthResult>(
-    'api/oauth/wechat/mini-program',
+    'api/v1/oauth/member-o-auth/mini-program',
     { code },
     false
   );
@@ -191,9 +191,9 @@ export function completeWechatOAuth(data: {
   mobile?: string;
   verification_code?: string;
 }) {
-  return http.post<OAuthResult>('api/oauth/wechat/complete', data, false);
+  return http.post<OAuthResult>('api/v1/oauth/member-o-auth/complete', data, false);
 }
 
 export function bindWechatIdentity(scene: 'mnp' | 'oa', code: string) {
-  return http.post('api/oauth/wechat/bind', { scene, code });
+  return http.post('api/v1/oauth/member-o-auth/bind', { scene, code });
 }

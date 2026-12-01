@@ -1,4 +1,5 @@
 export default {
+  'officialSettings.description': 'Review the settings available to this tenant and update editable values.',
   'officialSettings.title': 'Settings',
   'officialSettings.view': 'Settings view',
   'officialSettings.count': '{count} settings',

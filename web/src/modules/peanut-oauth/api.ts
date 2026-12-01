@@ -9,11 +9,11 @@ export interface WebPageConfig {
 }
 
 export function getWebPageConfig() {
-  return axios.get<WebPageConfig>('/adminapi/peanut.oauth.web-page.config');
+  return axios.get<WebPageConfig>('/adminapi/v1/oauth/web-page/get-config');
 }
 
 export function saveWebPageConfig(data: Omit<WebPageConfig, 'url'>) {
-  return axios.post('/adminapi/peanut.oauth.web-page.save', data);
+  return axios.post('/adminapi/v1/oauth/web-page/set-config', data);
 }
 
 export interface MiniProgramConfig {
@@ -33,7 +33,7 @@ export interface MiniProgramConfig {
 
 export function getMiniProgramConfig() {
   return axios.get<MiniProgramConfig>(
-    '/adminapi/peanut.oauth.mini-program.config'
+    '/adminapi/v1/oauth/mini-program/get-config'
   );
 }
 
@@ -43,7 +43,7 @@ export function saveMiniProgramConfig(
     'name' | 'original_id' | 'qr_code' | 'app_id' | 'app_secret'
   >
 ) {
-  return axios.post('/adminapi/peanut.oauth.mini-program.save', data);
+  return axios.post('/adminapi/v1/oauth/mini-program/set-config', data);
 }
 
 /** 微信公众号配置（敏感 AppSecret 与回调 Token 只返回固定掩码）。 */
@@ -71,12 +71,12 @@ export type OfficialAccountConfigForm = Pick<
 
 export function getOfficialAccountConfig() {
   return axios.get<OfficialAccountConfig>(
-    '/adminapi/peanut.oauth.official-account.config'
+    '/adminapi/v1/oauth/official-account/get-config'
   );
 }
 
 export function saveOfficialAccountConfig(data: OfficialAccountConfigForm) {
-  return axios.post('/adminapi/peanut.oauth.official-account.save', data);
+  return axios.post('/adminapi/v1/oauth/official-account/set-config', data);
 }
 
 export type OfficialAccountMenuType = 'click' | 'view' | 'miniprogram';
@@ -97,18 +97,18 @@ export interface OfficialAccountMenuResponse {
 
 export function getOfficialAccountMenu() {
   return axios.get<OfficialAccountMenuResponse>(
-    '/adminapi/peanut.oauth.official-account.menu.detail'
+    '/adminapi/v1/oauth/official-account-menu/detail'
   );
 }
 
 export function saveOfficialAccountMenu(menu: OfficialAccountMenuItem[]) {
-  return axios.post('/adminapi/peanut.oauth.official-account.menu.save', {
+  return axios.post('/adminapi/v1/oauth/official-account-menu/save', {
     menu,
   });
 }
 
 export function publishOfficialAccountMenu(menu: OfficialAccountMenuItem[]) {
-  return axios.post('/adminapi/peanut.oauth.official-account.menu.publish', {
+  return axios.post('/adminapi/v1/oauth/official-account-menu/save-and-publish', {
     menu,
   });
 }
@@ -155,35 +155,47 @@ export function getOfficialAccountReplyList(
   params: OfficialAccountReplyListParams
 ) {
   return axios.get<OfficialAccountReplyListResponse>(
-    '/adminapi/peanut.oauth.official-account.reply.list',
+    '/adminapi/v1/oauth/official-account-reply/lists',
     { params }
   );
 }
 
 export function getOfficialAccountReplyDetail(id: number) {
   return axios.get<OfficialAccountReplyRecord>(
-    '/adminapi/peanut.oauth.official-account.reply.detail',
+    '/adminapi/v1/oauth/official-account-reply/detail',
     { params: { id } }
   );
 }
 
-export function addOfficialAccountReply(data: OfficialAccountReplyForm) {
-  return axios.post('/adminapi/peanut.oauth.official-account.reply.add', data);
+export function addOfficialAccountReply(
+  data: OfficialAccountReplyForm,
+  signal?: AbortSignal
+) {
+  return axios.post('/adminapi/v1/oauth/official-account-reply/add', data, {
+    signal,
+  });
 }
 
-export function editOfficialAccountReply(data: OfficialAccountReplyForm) {
-  return axios.post('/adminapi/peanut.oauth.official-account.reply.edit', data);
+export function editOfficialAccountReply(
+  data: OfficialAccountReplyForm,
+  signal?: AbortSignal
+) {
+  return axios.post(
+    '/adminapi/v1/oauth/official-account-reply/edit',
+    data,
+    { signal }
+  );
 }
 
 export function deleteOfficialAccountReply(id: number) {
-  return axios.post('/adminapi/peanut.oauth.official-account.reply.delete', {
+  return axios.post('/adminapi/v1/oauth/official-account-reply/delete', {
     id,
   });
 }
 
 export function updateOfficialAccountReplyStatus(id: number, status: 0 | 1) {
   return axios.post(
-    '/adminapi/peanut.oauth.official-account.reply.update-status',
+    '/adminapi/v1/oauth/official-account-reply/update-status',
     {
       id,
       status,
@@ -204,10 +216,10 @@ export type OpenPlatformConfigForm = Pick<
 
 export function getOpenPlatformConfig() {
   return axios.get<OpenPlatformConfig>(
-    '/adminapi/peanut.oauth.open-platform.config'
+    '/adminapi/v1/oauth/open-platform/get-config'
   );
 }
 
 export function saveOpenPlatformConfig(data: OpenPlatformConfigForm) {
-  return axios.post('/adminapi/peanut.oauth.open-platform.save', data);
+  return axios.post('/adminapi/v1/oauth/open-platform/set-config', data);
 }

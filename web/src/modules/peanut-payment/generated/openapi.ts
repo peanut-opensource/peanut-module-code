@@ -4,45 +4,45 @@ import type { Client, ClientOptions } from 'openapi-fetch';
 import type { paths } from '@/generated/openapi';
 
 export interface ModuleApiOperations {
-  getPaymentSettings: paths['/adminapi/peanut.payment.settings.detail']['get'];
-  savePaymentSettings: paths['/adminapi/peanut.payment.settings.save']['post'];
-  getPaymentRechargeSettings: paths['/adminapi/peanut.payment.recharge-settings.detail']['get'];
-  savePaymentRechargeSettings: paths['/adminapi/peanut.payment.recharge-settings.save']['post'];
-  listPaymentRecharges: paths['/adminapi/peanut.payment.recharge.list']['get'];
-  refundPaymentRecharge: paths['/adminapi/peanut.payment.recharge.refund']['post'];
-  retryPaymentRefund: paths['/adminapi/peanut.payment.refund.retry']['post'];
-  getPaymentRefundStatistics: paths['/adminapi/peanut.payment.refund.stat']['get'];
-  listPaymentRefunds: paths['/adminapi/peanut.payment.refund.list']['get'];
-  listPaymentRefundLogs: paths['/adminapi/peanut.payment.refund.log']['get'];
-  receiveWechatPaymentCallback: paths['/api/payment/notify/wechat/{binding}']['post'];
-  receiveAlipayPaymentCallback: paths['/api/payment/notify/alipay/{binding}']['post'];
-  getMemberRechargeConfig: paths['/api/recharge/config']['get'];
-  createMemberRecharge: paths['/api/recharge/create']['post'];
-  prepayMemberRecharge: paths['/api/recharge/prepay']['post'];
-  getMemberRecharge: paths['/api/recharge/detail']['get'];
-  listMemberRecharges: paths['/api/recharge/lists']['get'];
+  getPaymentSettings: paths['/adminapi/v1/payment/pay-config/get-config']['get'];
+  savePaymentSettings: paths['/adminapi/v1/payment/pay-config/set-config']['post'];
+  getPaymentRechargeSettings: paths['/adminapi/v1/payment/recharge-setting/config']['get'];
+  savePaymentRechargeSettings: paths['/adminapi/v1/payment/recharge-setting/save']['post'];
+  listPaymentRecharges: paths['/adminapi/v1/payment/recharge/lists']['get'];
+  refundPaymentRecharge: paths['/adminapi/v1/payment/recharge/refund']['post'];
+  retryPaymentRefund: paths['/adminapi/v1/payment/recharge/refund-again']['post'];
+  getPaymentRefundStatistics: paths['/adminapi/v1/payment/refund/stat']['get'];
+  listPaymentRefunds: paths['/adminapi/v1/payment/refund/record']['get'];
+  listPaymentRefundLogs: paths['/adminapi/v1/payment/refund/log']['get'];
+  receiveWechatPaymentCallback: paths['/api/v1/payment/notify/wechat/{binding}']['post'];
+  receiveAlipayPaymentCallback: paths['/api/v1/payment/notify/alipay/{binding}']['post'];
+  getMemberRechargeConfig: paths['/api/v1/payment/member-recharge/config']['get'];
+  createMemberRecharge: paths['/api/v1/payment/member-recharge/create']['post'];
+  prepayMemberRecharge: paths['/api/v1/payment/member-recharge/prepay']['post'];
+  getMemberRecharge: paths['/api/v1/payment/member-recharge/detail']['get'];
+  listMemberRecharges: paths['/api/v1/payment/member-recharge/lists']['get'];
 }
 
 export function createModuleApi(client: Client<paths>) {
   const pathClient = wrapAsPathBasedClient(client);
   return {
-    getPaymentSettings: pathClient['/adminapi/peanut.payment.settings.detail'].GET,
-    savePaymentSettings: pathClient['/adminapi/peanut.payment.settings.save'].POST,
-    getPaymentRechargeSettings: pathClient['/adminapi/peanut.payment.recharge-settings.detail'].GET,
-    savePaymentRechargeSettings: pathClient['/adminapi/peanut.payment.recharge-settings.save'].POST,
-    listPaymentRecharges: pathClient['/adminapi/peanut.payment.recharge.list'].GET,
-    refundPaymentRecharge: pathClient['/adminapi/peanut.payment.recharge.refund'].POST,
-    retryPaymentRefund: pathClient['/adminapi/peanut.payment.refund.retry'].POST,
-    getPaymentRefundStatistics: pathClient['/adminapi/peanut.payment.refund.stat'].GET,
-    listPaymentRefunds: pathClient['/adminapi/peanut.payment.refund.list'].GET,
-    listPaymentRefundLogs: pathClient['/adminapi/peanut.payment.refund.log'].GET,
-    receiveWechatPaymentCallback: pathClient['/api/payment/notify/wechat/{binding}'].POST,
-    receiveAlipayPaymentCallback: pathClient['/api/payment/notify/alipay/{binding}'].POST,
-    getMemberRechargeConfig: pathClient['/api/recharge/config'].GET,
-    createMemberRecharge: pathClient['/api/recharge/create'].POST,
-    prepayMemberRecharge: pathClient['/api/recharge/prepay'].POST,
-    getMemberRecharge: pathClient['/api/recharge/detail'].GET,
-    listMemberRecharges: pathClient['/api/recharge/lists'].GET,
+    getPaymentSettings: pathClient['/adminapi/v1/payment/pay-config/get-config'].GET,
+    savePaymentSettings: pathClient['/adminapi/v1/payment/pay-config/set-config'].POST,
+    getPaymentRechargeSettings: pathClient['/adminapi/v1/payment/recharge-setting/config'].GET,
+    savePaymentRechargeSettings: pathClient['/adminapi/v1/payment/recharge-setting/save'].POST,
+    listPaymentRecharges: pathClient['/adminapi/v1/payment/recharge/lists'].GET,
+    refundPaymentRecharge: pathClient['/adminapi/v1/payment/recharge/refund'].POST,
+    retryPaymentRefund: pathClient['/adminapi/v1/payment/recharge/refund-again'].POST,
+    getPaymentRefundStatistics: pathClient['/adminapi/v1/payment/refund/stat'].GET,
+    listPaymentRefunds: pathClient['/adminapi/v1/payment/refund/record'].GET,
+    listPaymentRefundLogs: pathClient['/adminapi/v1/payment/refund/log'].GET,
+    receiveWechatPaymentCallback: pathClient['/api/v1/payment/notify/wechat/{binding}'].POST,
+    receiveAlipayPaymentCallback: pathClient['/api/v1/payment/notify/alipay/{binding}'].POST,
+    getMemberRechargeConfig: pathClient['/api/v1/payment/member-recharge/config'].GET,
+    createMemberRecharge: pathClient['/api/v1/payment/member-recharge/create'].POST,
+    prepayMemberRecharge: pathClient['/api/v1/payment/member-recharge/prepay'].POST,
+    getMemberRecharge: pathClient['/api/v1/payment/member-recharge/detail'].GET,
+    listMemberRecharges: pathClient['/api/v1/payment/member-recharge/lists'].GET,
   };
 }
 

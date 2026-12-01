@@ -1,8 +1,11 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.finance', 'menu.finance.refund']" />
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('menu.finance.refund') }}</h1>
+      <p class="pa-page-header__description">{{ $t('refund.page.description') }}</p>
+    </PageHeader>
 
-    <el-card shadow="never" style="margin-bottom: 16px">
+    <el-card class="general-card" shadow="never">
       <el-row :gutter="24">
         <el-col :span="6">
           <el-statistic
@@ -35,8 +38,8 @@
       </el-row>
     </el-card>
 
-    <el-card shadow="never" style="margin-bottom: 16px">
-      <el-form :model="formModel" inline>
+    <el-card class="general-card" shadow="never">
+      <el-form class="pa-page-filters pa-page-query" :model="formModel" @submit.prevent="search">
         <el-form-item :label="$t('refund.filter.sn')">
           <el-input
             v-model="formModel.sn"
@@ -74,7 +77,7 @@
             <el-option :label="$t('refund.filter.admin')" :value="1" />
           </el-select>
         </el-form-item>
-        <el-form-item :label="$t('refund.filter.time')">
+        <el-form-item class="pa-page-filter-range" :label="$t('refund.filter.time')">
           <el-date-picker
             v-model="formModel.timeRange"
             type="datetimerange"
@@ -83,7 +86,7 @@
             style="width: 360px"
           />
         </el-form-item>
-        <el-form-item>
+        <el-form-item class="pa-page-filters__actions">
           <el-space>
             <el-button type="primary" :icon="Search" @click="search">
               {{ $t('refund.filter.search') }}
@@ -94,9 +97,6 @@
           </el-space>
         </el-form-item>
       </el-form>
-    </el-card>
-
-    <el-card shadow="never">
       <el-tabs v-model="activeTab" @tab-change="handleTabChange">
         <el-tab-pane
           v-for="tab in tabs"
@@ -106,9 +106,15 @@
         />
       </el-tabs>
 
-      <el-table v-loading="loading" :data="list" row-key="id" border>
-        <el-table-column :label="$t('refund.col.sn')" prop="sn" width="200" />
-        <el-table-column :label="$t('refund.col.user')" width="180">
+      <el-table
+        v-loading="loading"
+        class="pa-page-table"
+        :data="list"
+        row-key="id"
+        border
+      >
+        <el-table-column :label="$t('refund.col.sn')" prop="sn" min-width="160" show-overflow-tooltip />
+        <el-table-column :label="$t('refund.col.user')" width="145">
           <template #default="{ row }">
             <el-space>
               <el-avatar :size="40" :src="row.avatar">
@@ -121,17 +127,18 @@
         <el-table-column
           :label="$t('refund.col.order_sn')"
           prop="order_sn"
-          width="200"
+          min-width="160"
+          show-overflow-tooltip
         />
-        <el-table-column :label="$t('refund.col.refund_amount')" width="120">
+        <el-table-column :label="$t('refund.col.refund_amount')" width="104">
           <template #default="{ row }"> ¥ {{ row.refund_amount }} </template>
         </el-table-column>
         <el-table-column
           :label="$t('refund.col.refund_type')"
           prop="refund_type_text"
-          width="110"
+          width="96"
         />
-        <el-table-column :label="$t('refund.col.refund_status')" width="110">
+        <el-table-column :label="$t('refund.col.refund_status')" width="96">
           <template #default="{ row }">
             <el-tag :type="statusType(row.refund_status)">
               {{ row.refund_status_text }}
@@ -141,11 +148,11 @@
         <el-table-column
           :label="$t('refund.col.create_time')"
           prop="create_time"
-          width="180"
+          width="165"
         />
         <el-table-column
           :label="$t('refund.col.action')"
-          width="180"
+          width="140"
           fixed="right"
         >
           <template #default="{ row }">
@@ -178,6 +185,7 @@
             </el-space>
           </template>
         </el-table-column>
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
       <div class="pagination-wrapper">
         <el-pagination
@@ -197,11 +205,17 @@
       :title="$t('refund.log.title')"
       size="760px"
     >
-      <el-table v-loading="logLoading" :data="logList" row-key="id" border>
+      <el-table
+        v-loading="logLoading"
+        class="pa-page-table"
+        :data="logList"
+        row-key="id"
+        border
+      >
         <el-table-column
           :label="$t('refund.log.col.sn')"
           prop="sn"
-          width="200"
+          min-width="200"
         />
         <el-table-column
           :label="$t('refund.log.col.refund_amount')"
@@ -229,13 +243,15 @@
           prop="handler"
           width="120"
         />
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
     </el-drawer>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
   import { onMounted, reactive, ref } from 'vue';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { ElMessage, type TagProps } from 'element-plus';
   import { Refresh, Search } from '@element-plus/icons-vue';
   import { useI18n } from 'vue-i18n';
@@ -382,10 +398,6 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    padding: 0 20px 20px 20px;
-  }
-
   .pagination-wrapper {
     display: flex;
     justify-content: flex-end;

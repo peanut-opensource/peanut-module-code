@@ -16,8 +16,7 @@ use SensitiveParameter;
 
 final class TenantAuthService
 {
-    private const ACCESS_LIFETIME = '+15 minutes';
-    private const REFRESH_LIFETIME = '+14 days';
+    private const REFRESH_LIFETIME = '+24 hours';
     private const CHALLENGE_LIFETIME = '+5 minutes';
     private const RATE_WINDOW = '-15 minutes';
     private const RATE_LIMIT = 20;
@@ -410,6 +409,12 @@ final class TenantAuthService
                 return new \PeanutAdmin\Kernel\Auth\AuthException('AUTH_REFRESH_REUSED', 401);
             }
 
+            if ($record->tokenStatus === 'active'
+                && $now >= $record->tokenExpiresAt && $record->tokenExpiresAt < $record->absoluteExpiresAt) {
+                // A refresh credential can expire before the development access session.
+                return new \PeanutAdmin\Kernel\Auth\AuthException('AUTH_SESSION_EXPIRED', 401);
+            }
+
             $invalid = $this->tokenFailure($record, 'refresh', $now)
                 ?? $this->sessionFailure($record, $now);
             if ($invalid !== null) {
@@ -418,7 +423,7 @@ final class TenantAuthService
                 return $invalid;
             }
 
-            $tokens = $this->issuePair($now, $record->absoluteExpiresAt);
+            $tokens = $this->issuePair($now, min($record->tokenExpiresAt, $record->absoluteExpiresAt), $record->absoluteExpiresAt);
             $this->repository->rotateTokens($record, $tokens, $now);
             $context = \PeanutAdmin\Kernel\Auth\TenantContext::fromValidatedSession($record->validated(), $requestId);
             $this->repository->recordSecurityEvent(
@@ -736,7 +741,8 @@ final class TenantAuthService
         string $requestId,
         DateTimeImmutable $now,
     ): TenantAuthentication {
-        $tokens = $this->issuePair($now, $now->modify(self::REFRESH_LIFETIME));
+        $refreshExpiry = $now->modify(self::REFRESH_LIFETIME);
+        $tokens = $this->issuePair($now, $refreshExpiry, SessionLifetime::newSessionExpiry($now, $refreshExpiry));
         $session = $this->repository->createSession(
             $choice,
             $this->tokens->key($now),
@@ -776,18 +782,18 @@ final class TenantAuthService
         );
     }
 
-    private function issuePair(DateTimeImmutable $now, DateTimeImmutable $absoluteExpiresAt): TenantTokenPair
-    {
-        $accessExpiresAt = $now->modify(self::ACCESS_LIFETIME);
-        if ($accessExpiresAt > $absoluteExpiresAt) {
-            $accessExpiresAt = $absoluteExpiresAt;
-        }
-
+    private function issuePair(
+        DateTimeImmutable $now,
+        DateTimeImmutable $refreshExpiry,
+        DateTimeImmutable $sessionExpiry,
+    ): TenantTokenPair {
+        $accessExpiry = SessionLifetime::accessExpiry($now, $sessionExpiry);
         return new TenantTokenPair(
             $this->tokens->tenantAccess(),
             $this->tokens->tenantRefresh(),
-            $accessExpiresAt,
-            $absoluteExpiresAt,
+            $accessExpiry,
+            $refreshExpiry,
+            $accessExpiry->getTimestamp() - $now->getTimestamp(),
         );
     }
 

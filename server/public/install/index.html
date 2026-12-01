@@ -1705,7 +1705,7 @@
         );
         $('environmentResult').replaceChildren();
         try {
-          const report = await jsonRequest('/installapi/environment');
+          const report = await jsonRequest('/installapi/v1/installation/environment');
           diagnostics(report);
           const ready = report.status === 'ready';
           summary(
@@ -1743,7 +1743,7 @@
         $('database').disabled = true;
         configuration = null;
         const value = configurationResponse(
-          await jsonRequest('/installapi/configuration')
+          await jsonRequest('/installapi/v1/installation/configuration')
         );
         configuration = value;
         identity(value);
@@ -1800,7 +1800,7 @@
         }
       }
       async function confirmCompletion() {
-        installation = await jsonRequest('/installapi/status');
+        installation = await jsonRequest('/installapi/v1/installation/status');
         diagnostics(installation);
         if (installation.state === 'installed') {
           clearCredentials();
@@ -1875,19 +1875,31 @@
         $('policyRetry').hidden = true;
         $('passwordHint').textContent = '正在读取密码要求…';
         try {
-          const value = await jsonRequest('/installapi/password-policy');
+          const value = await jsonRequest('/installapi/v1/installation/password-policy');
           if (
             !Number.isSafeInteger(value?.minimum_length) ||
             !Number.isSafeInteger(value?.maximum_length) ||
             value.minimum_length < 1 ||
             value.maximum_length < value.minimum_length ||
+            ![
+              'require_uppercase',
+              'require_lowercase',
+              'require_digit',
+              'require_special',
+            ].every((key) => typeof value[key] === 'boolean') ||
             value.length_unit !== 'utf8_bytes'
           )
             throw new Error('无法读取有效的密码要求');
           passwordPolicy = value;
-          $(
-            'passwordHint'
-          ).textContent = `密码长度为 ${value.minimum_length}–${value.maximum_length} 个 UTF-8 字节，建议使用较长且不重复的密码。`;
+          const required = [
+            value.require_uppercase && 'A-Z',
+            value.require_lowercase && 'a-z',
+            value.require_digit && '0-9',
+            value.require_special && 'ASCII 标点（不含空格）',
+          ].filter(Boolean);
+          $('passwordHint').textContent =
+            `密码长度为 ${value.minimum_length}–${value.maximum_length} 个 UTF-8 字节` +
+            (required.length ? '；须包含：' + required.join('、') : '');
           $('install').disabled = !databaseReady || attempted;
         } catch (error) {
           $('passwordHint').textContent =
@@ -1911,7 +1923,7 @@
         );
         $('databaseResult').replaceChildren();
         try {
-          installation = await jsonRequest('/installapi/database-check');
+          installation = await jsonRequest('/installapi/v1/installation/database-check');
           diagnostics(installation);
           if (installation.state === 'installed') {
             show('completePanel');
@@ -1990,7 +2002,7 @@
         $('executionRefresh').disabled = true;
         $('executionDatabaseRecheck').disabled = true;
         try {
-          installation = await jsonRequest('/installapi/status');
+          installation = await jsonRequest('/installapi/v1/installation/status');
           diagnostics(installation);
           if (installation.state === 'installed') {
             clearCredentials();
@@ -2103,7 +2115,7 @@
               database_password: $('databasePassword').value,
             });
           diagnostics(
-            await jsonRequest('/installapi/configure', {
+            await jsonRequest('/installapi/v1/installation/configure', {
               method: 'POST',
               headers: headers(),
               body: JSON.stringify(body),
@@ -2134,7 +2146,14 @@
           const length = new TextEncoder().encode($(id).value).length;
           $(id).setCustomValidity(
             length < passwordPolicy.minimum_length ||
-              length > passwordPolicy.maximum_length
+              length > passwordPolicy.maximum_length ||
+              (passwordPolicy.require_uppercase &&
+                !/[A-Z]/.test($(id).value)) ||
+              (passwordPolicy.require_lowercase &&
+                !/[a-z]/.test($(id).value)) ||
+              (passwordPolicy.require_digit && !/[0-9]/.test($(id).value)) ||
+              (passwordPolicy.require_special &&
+                !/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/.test($(id).value))
               ? $('passwordHint').textContent
               : ''
           );
@@ -2166,7 +2185,7 @@
               platform_email: $('platformEmail').value.trim(),
               platform_password: $('platformPassword').value,
             });
-          const result = await jsonRequest('/installapi/execute', {
+          const result = await jsonRequest('/installapi/v1/installation/execute', {
             method: 'POST',
             headers: headers(),
             body: JSON.stringify(body),
@@ -2199,7 +2218,7 @@
         }
       });
       // Discover identity without opening a database connection or persisting form values.
-      jsonRequest('/installapi/configuration')
+      jsonRequest('/installapi/v1/installation/configuration')
         .then(async (value) => {
           configuration = configurationResponse(value);
           identity(configuration);

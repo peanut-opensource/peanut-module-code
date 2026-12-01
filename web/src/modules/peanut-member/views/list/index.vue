@@ -1,24 +1,39 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.member', 'menu.member.list']" />
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('menu.member.list') }}</h1>
+      <p class="pa-page-header__description">{{ $t('member.page.description') }}</p>
+      <template #actions>
+        <el-button
+          v-permission="['peanut.member.add']"
+          type="primary"
+          @click="handleAdd"
+        >
+          <template #icon><Plus /></template>
+          {{ $t('member.operation.add') }}
+        </el-button>
+      </template>
+    </PageHeader>
 
-    <el-card class="general-card search-card">
-      <el-form :model="queryParams" inline>
+    <el-card class="general-card">
+      <el-form
+        class="pa-page-filters pa-page-query"
+        :model="queryParams"
+        @submit.prevent="search"
+      >
         <el-form-item prop="keyword" :label="$t('member.filter.userInfo')">
           <el-input
             v-model="queryParams.keyword"
             :placeholder="$t('member.filter.keyword')"
-            style="width: 240px"
             clearable
             @keyup.enter="search"
           />
         </el-form-item>
-        <el-form-item :label="$t('member.filter.createTime')">
+        <el-form-item class="pa-page-filter-range" :label="$t('member.filter.createTime')">
           <el-date-picker
             v-model="queryParams.createTime"
             type="daterange"
             value-format="YYYY-MM-DD"
-            style="width: 260px"
             clearable
           />
         </el-form-item>
@@ -26,7 +41,6 @@
           <el-select
             v-model="queryParams.channel"
             :placeholder="$t('member.filter.channel.all')"
-            style="width: 160px"
             clearable
           >
             <el-option
@@ -41,14 +55,13 @@
           <el-select
             v-model="queryParams.status"
             :placeholder="$t('member.filter.status.all')"
-            style="width: 160px"
             clearable
           >
             <el-option :value="'1'" :label="$t('member.status.normal')" />
             <el-option :value="'0'" :label="$t('member.status.disabled')" />
           </el-select>
         </el-form-item>
-        <el-form-item>
+        <el-form-item class="pa-page-filters__actions">
           <el-space>
             <el-button type="primary" @click="search">
               <template #icon><Search /></template>
@@ -58,31 +71,28 @@
               <template #icon><Refresh /></template>
               {{ $t('member.operation.reset') }}
             </el-button>
-            <el-button @click="openExport">
-              <template #icon><Download /></template>
-              {{ $t('member.operation.export') }}
-            </el-button>
           </el-space>
         </el-form-item>
       </el-form>
-    </el-card>
-
-    <el-card class="general-card">
-      <template #header>{{ $t('menu.member.list') }}</template>
-      <el-row style="margin-bottom: 16px">
-        <el-button
-          v-permission="['peanut.member.add']"
-          type="primary"
-          @click="handleAdd"
-        >
-          <template #icon><Plus /></template>
-          {{ $t('member.operation.add') }}
-        </el-button>
-      </el-row>
-      <el-table v-loading="loading" row-key="id" :data="renderData" border>
-        <el-table-column :label="$t('member.columns.avatar')" width="90">
+      <TableResultsToolbar>
+        <template #actions>
+          <TableActionsMenu :label="$t('member.tableActions')" placement="bottom">
+            <el-dropdown-item :icon="Download" @click="openExport">
+              {{ $t('member.operation.export') }}
+            </el-dropdown-item>
+          </TableActionsMenu>
+        </template>
+      </TableResultsToolbar>
+      <el-table
+        v-loading="loading"
+        class="pa-page-table"
+        row-key="id"
+        :data="renderData"
+        border
+      >
+        <el-table-column :label="$t('member.columns.avatar')" width="72">
           <template #default="{ row }">
-            <el-avatar :size="46" :src="row.avatar">
+            <el-avatar :size="40" :src="row.avatar">
               {{ row.nickname?.slice(0, 1) }}
             </el-avatar>
           </template>
@@ -90,29 +100,31 @@
         <el-table-column
           prop="nickname"
           :label="$t('member.columns.nickname')"
-          width="140"
+          width="120"
+          show-overflow-tooltip
         />
         <el-table-column
           prop="account"
           :label="$t('member.columns.account')"
-          width="160"
+          width="135"
+          show-overflow-tooltip
         />
         <el-table-column
           prop="mobile"
           :label="$t('member.columns.mobile')"
-          width="140"
+          width="120"
         />
         <el-table-column
           prop="channel"
           :label="$t('member.columns.channel')"
-          width="130"
+          width="100"
         />
         <el-table-column
           prop="create_time"
           :label="$t('member.columns.createTime')"
-          width="180"
+          width="165"
         />
-        <el-table-column :label="$t('member.columns.status')" width="90">
+        <el-table-column :label="$t('member.columns.status')" width="84">
           <template #default="{ row }">
             <el-tag :type="row.status === 1 ? 'success' : 'danger'">
               {{
@@ -126,9 +138,9 @@
         <el-table-column
           prop="balance"
           :label="$t('member.columns.balance')"
-          width="100"
+          width="90"
         />
-        <el-table-column :label="$t('member.columns.tags')" min-width="180">
+        <el-table-column :label="$t('member.columns.tags')" min-width="130">
           <template #default="{ row }">
             <el-space v-if="row.tags?.length" wrap>
               <el-tag v-for="tag in row.tags" :key="tag.id" size="small">
@@ -140,7 +152,7 @@
         </el-table-column>
         <el-table-column
           :label="$t('member.columns.operations')"
-          width="260"
+          width="140"
           fixed="right"
         >
           <template #default="{ row }">
@@ -169,6 +181,7 @@
             </el-space>
           </template>
         </el-table-column>
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
       <el-pagination
         v-model:current-page="pagination.current"
@@ -495,16 +508,19 @@
         </el-button>
       </template>
     </el-dialog>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
   import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { useI18n } from 'vue-i18n';
   import { useRoute } from 'vue-router';
   import { Download, Plus, Refresh, Search } from '@element-plus/icons-vue';
   import { ElMessage } from 'element-plus';
   import type { FormInstance } from 'element-plus';
+  import TableActionsMenu from '@/components/crud/TableActionsMenu.vue';
+  import TableResultsToolbar from '@/components/crud/TableResultsToolbar.vue';
   import useLoading from '@/hooks/loading';
   import { hasPermission } from '@/hooks/permission';
   import { useUserStore } from '@/store';
@@ -1037,14 +1053,6 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    padding: 0 20px 20px;
-  }
-
-  .search-card {
-    margin-bottom: 16px;
-  }
-
   .detail-summary {
     display: flex;
     align-items: center;

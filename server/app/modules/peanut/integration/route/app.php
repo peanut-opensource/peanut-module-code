@@ -17,34 +17,34 @@ if (($peanutRouteApplication ?? null) !== 'adminapi') {
 }
 
 Route::group(function (): void {
-    Route::get('api/v1/integration-security/machine-identities', [MachineIdentityController::class, 'index'])
+    Route::get('v1/integration/machine-identity/index', [MachineIdentityController::class, 'index'])
         ->option(['peanut_permission' => 'peanut.integration.machine.read']);
-    Route::post('api/v1/integration-security/machine-identities', [MachineIdentityController::class, 'create'])
+    Route::post('v1/integration/machine-identity/create', [MachineIdentityController::class, 'create'])
         ->option(['peanut_permission' => 'peanut.integration.machine.manage']);
-    Route::post('api/v1/integration-security/machine-identities/:identityKey/rotate', [MachineIdentityController::class, 'rotate'])
+    Route::post('v1/integration/machine-identity/rotate/:identityKey', [MachineIdentityController::class, 'rotate'])
         ->option(['peanut_permission' => 'peanut.integration.machine.manage']);
-    Route::delete('api/v1/integration-security/machine-identities/:identityKey', [MachineIdentityController::class, 'revoke'])
+    Route::delete('v1/integration/machine-identity/revoke/:identityKey', [MachineIdentityController::class, 'revoke'])
         ->option(['peanut_permission' => 'peanut.integration.machine.manage']);
 
-    Route::get('api/v1/integration-security/webhooks', [WebhookController::class, 'index'])
+    Route::get('v1/integration/webhook/index', [WebhookController::class, 'index'])
         ->option(['peanut_permission' => 'peanut.integration.webhook.read']);
-    Route::post('api/v1/integration-security/webhooks', [WebhookController::class, 'create'])
+    Route::post('v1/integration/webhook/create', [WebhookController::class, 'create'])
         ->option(['peanut_permission' => 'peanut.integration.webhook.manage']);
-    Route::post('api/v1/integration-security/webhooks/:endpointKey/rotate-secret', [WebhookController::class, 'rotateSecret'])
+    Route::post('v1/integration/webhook/rotate-secret/:endpointKey', [WebhookController::class, 'rotateSecret'])
         ->option(['peanut_permission' => 'peanut.integration.webhook.manage']);
-    Route::delete('api/v1/integration-security/webhooks/:endpointKey', [WebhookController::class, 'disable'])
+    Route::delete('v1/integration/webhook/disable/:endpointKey', [WebhookController::class, 'disable'])
         ->option(['peanut_permission' => 'peanut.integration.webhook.manage']);
 
-    Route::get('api/v1/integration-security/deliveries', [WebhookDeliveryController::class, 'index'])
+    Route::get('v1/integration/webhook-delivery/index', [WebhookDeliveryController::class, 'index'])
         ->option(['peanut_permission' => 'peanut.integration.delivery.read']);
-    Route::get('api/v1/integration-security/deliveries/:deliveryKey/attempts', [WebhookDeliveryController::class, 'attempts'])
+    Route::get('v1/integration/webhook-delivery/attempts/:deliveryKey', [WebhookDeliveryController::class, 'attempts'])
         ->option(['peanut_permission' => 'peanut.integration.delivery.read']);
 
-    Route::get('api/v1/integration-security/sessions', [SessionSecurityController::class, 'index'])
+    Route::get('v1/integration/session-security/index', [SessionSecurityController::class, 'index'])
         ->option(['peanut_permission' => 'peanut.integration.session.read']);
-    Route::post('api/v1/integration-security/sessions/:sessionKey/revoke', [SessionSecurityController::class, 'revoke'])
+    Route::post('v1/integration/session-security/revoke/:sessionKey', [SessionSecurityController::class, 'revoke'])
         ->option(['peanut_permission' => 'peanut.integration.session.revoke']);
-})->middleware(LoginMiddleware::class)
+})->completeMatch()->middleware(LoginMiddleware::class)
     ->middleware(OfficialModuleMiddleware::class, 'peanut.integration', 'http.admin')
     ->middleware(AuthMiddleware::class)
     ->middleware(OperationLogMiddleware::class);

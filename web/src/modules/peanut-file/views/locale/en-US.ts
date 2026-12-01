@@ -1,4 +1,6 @@
 export default {
+  'systemFile.search.action': 'Search files',
+  'systemFile.page.description': 'Find files by type, category, or source and manage uploads and visibility.',
   'menu.system.file': 'Material',
 
   'systemFile.tab.image': 'Image',
@@ -25,6 +27,7 @@ export default {
   'systemFile.error.categories':
     'Categories could not load. Retry or continue browsing all files.',
   'systemFile.error.files': 'Files could not load. Please retry.',
+  'systemFile.error.categorySave': 'Category could not be saved. Please retry.',
   'systemFile.op.upload': 'Upload',
   'systemFile.op.rename': 'Rename',
   'systemFile.op.move': 'Move',

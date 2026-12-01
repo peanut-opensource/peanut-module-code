@@ -12,18 +12,19 @@ use PeanutAdmin\Modules\Workflow\Application\WorkflowException;
 use PeanutAdmin\Modules\Workflow\Http\WorkflowHttpContext;
 use PeanutAdmin\Kernel\Api\ApiException;
 use think\response\Json;
+use think\App;
 
-/** @property-read WorkflowCommands $commands
- * @property-read WorkflowQueries $queries
- * @property-read WorkflowHttpContext $workflowContext
- * @property-read \PeanutAdmin\Modules\Workflow\Application\WorkflowNotificationDelivery $notifications
- */
 final class WorkflowController extends BaseAdminController
 {
-    protected string $commandsClass = WorkflowCommands::class;
-    protected string $queriesClass = WorkflowQueries::class;
-    protected string $workflowContextClass = WorkflowHttpContext::class;
-    protected string $notificationsClass = \PeanutAdmin\Modules\Workflow\Application\WorkflowNotificationDelivery::class;
+    public function __construct(
+        App $app,
+        private readonly WorkflowCommands $commands,
+        private readonly WorkflowQueries $queries,
+        private readonly WorkflowHttpContext $workflowContext,
+        private readonly \PeanutAdmin\Modules\Workflow\Application\WorkflowNotificationDelivery $notifications,
+    ) {
+        parent::__construct($app);
+    }
 
     public function summary(string $moduleKey, string $workflowKey): Json
     {
@@ -85,7 +86,7 @@ final class WorkflowController extends BaseAdminController
     {
         return $this->respond(function () use ($instanceKey): array {
             $request = $this->request->post();
-            $taskContext = array_key_exists('expected_job_revision', $request) ? $this->workflowContext->operation('peanut.task.jobs.manage', 'peanut.task-job', 'manage') : null;
+            $taskContext = array_key_exists('expected_job_revision', $request) ? $this->workflowContext->taskOperation('read') : null;
             return $this->commands->terminate($this->context('instance.terminate', 'terminate'), $instanceKey, $request, $this->idempotency(), $taskContext);
         });
     }
@@ -107,23 +108,23 @@ final class WorkflowController extends BaseAdminController
     }
     public function diagnostics(string $instanceKey): Json
     {
-        return $this->respond(fn() => $this->commands->taskDiagnostics($this->context('diagnostics.read', 'read'), $this->workflowContext->operation('peanut.task.jobs.read', 'peanut.task-job', 'read'), $instanceKey, $this->workflowContext->optionalOperation('peanut.task.jobs.manage', 'peanut.task-job', 'manage')));
+        return $this->respond(fn() => $this->commands->taskDiagnostics($this->context('diagnostics.read', 'read'), $this->workflowContext->taskOperation('read'), $instanceKey, $this->workflowContext->optionalTaskOperation('retry')));
     }
     public function notificationDiagnostics(string $instanceKey): Json
     {
-        return $this->respond(fn() => $this->notifications->diagnostics($this->context('diagnostics.read', 'read'), $this->workflowContext->operation('peanut.task.jobs.read', 'peanut.task-job', 'read'), $instanceKey, $this->integer($this->request->get('page', 1)), $this->integer($this->request->get('page_size', 20)), $this->workflowContext->optionalOperation('peanut.task.jobs.manage', 'peanut.task-job', 'manage')), true);
+        return $this->respond(fn() => $this->notifications->diagnostics($this->context('diagnostics.read', 'read'), $this->workflowContext->taskOperation('read'), $instanceKey, $this->integer($this->request->get('page', 1)), $this->integer($this->request->get('page_size', 20)), $this->workflowContext->optionalTaskOperation('retry')), true);
     }
     public function recoverNotification(string $instanceKey): Json
     {
         return $this->respond(fn() => $this->notifications->recover($this->context('diagnostics.retry', 'retry'),
-            $this->workflowContext->operation('peanut.task.jobs.manage', 'peanut.task-job', 'manage'), $instanceKey, $this->request->post(), $this->idempotency()));
+            $this->workflowContext->taskOperation('retry'), $instanceKey, $this->request->post(), $this->idempotency()));
     }
 
     private function serviceRecovery(string $instanceKey, bool $recover): Json
     {
         return $this->respond(function () use ($instanceKey, $recover): array {
             $context = $this->context($recover ? 'diagnostics.retry' : 'diagnostics.read', $recover ? 'retry' : 'read');
-            $taskContext = $this->workflowContext->operation('peanut.task.jobs.manage', 'peanut.task-job', 'manage');
+            $taskContext = $this->workflowContext->taskOperation($recover ? 'retry' : 'read');
             return $recover
                 ? $this->commands->recoverServiceTask($context, $taskContext, $instanceKey, $this->request->post(), $this->idempotency())
                 : $this->commands->reconcileTask($context, $taskContext, $instanceKey, $this->request->post(), $this->idempotency());

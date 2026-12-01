@@ -146,7 +146,7 @@ $bodyEditor = $bodyObject([
     'schema_version' => ['type' => 'string'], 'status' => ['type' => 'string', 'enum' => ['active']],
     'state_seq' => $bodySeq, 'auth_revision' => $bodyId, 'owner' => $bodyOwner, 'authorization_revision' => $bodyHash,
     'collaboration_enabled' => ['type' => 'boolean'], 'structured_content' => $schemaRef('DocumentStructuredContent'),
-    'digest' => $bodyHash, 'persisted_at' => ['type' => 'string'], 'can_edit' => ['type' => 'boolean', 'enum' => [true]],
+    'digest' => $bodyHash, 'persisted_at' => ['type' => 'string'], 'can_edit' => ['type' => 'boolean'],
     'can_download_original' => ['type' => 'boolean', 'enum' => [false]], 'capabilities' => $schemaRef('DocumentContentCapabilities'),
     'article_id' => $bodyId, 'owner_revision' => $bodyHash, 'saved_binding' => $bodyBinding + ['nullable' => true],
     'article_metadata' => $bodyObject([
@@ -172,7 +172,15 @@ $bodyOperation = $bodyObject([
 
 $articleContract = [
     'paths' => [
-        '/adminapi/peanut.article.document.html-preview' => ['get' => $operation(
+        // Existing authenticated Article Admin GET, present since the original
+        // module adoption. No proven deprecation; retain its actual wire contract
+        // without creating a new menu, route or permission.
+        '/adminapi/v1/article/hello/index' => ['get' => $operation(
+            'getArticleHello',
+            '读取既有受授权的文章模块 Hello 响应',
+            'ArticleHelloResponse',
+        )],
+        '/adminapi/v1/article/document/html-preview' => ['get' => $operation(
             'articleHtmlMigrationPreview',
             '读取未发布旧资讯的原 HTML 与当前来源版本供显式转换预览',
             'ArticleHtmlMigrationPreviewResponse',
@@ -180,7 +188,7 @@ $articleContract = [
             businessErrors: ['ARTICLE_HTML_MIGRATION_UNAVAILABLE'],
             errorStatuses: [404, 409, 422],
         )],
-        '/adminapi/peanut.article.document.html-migrate' => ['post' => $operation(
+        '/adminapi/v1/article/document/html-migrate' => ['post' => $operation(
             'migrateArticleHtml',
             '明确确认后原子接入可编辑草稿；原 HTML 保留，不发布或正式保存',
             'ArticleHtmlMigrationResponse',
@@ -188,21 +196,21 @@ $articleContract = [
             businessErrors: ['ARTICLE_HTML_INPUT_INVALID', 'ARTICLE_HTML_MEDIA_UNSUPPORTED', 'ARTICLE_HTML_SOURCE_CHANGED', 'ARTICLE_HTML_MIGRATION_UNAVAILABLE', 'ARTICLE_HTML_DOCUMENT_EXISTS', 'ARTICLE_HTML_REQUEST_CONFLICT', 'ARTICLE_HTML_ACTOR_DENIED'],
             errorStatuses: [404, 409, 422],
         )],
-        '/adminapi/peanut.article.document.editor' => ['get' => $operation(
+        '/adminapi/v1/article/document/editor' => ['get' => $operation(
             'articleBodyEditor',
             '读取当前人员获准编辑的既有正文',
             'ArticleBodyEditorResponse',
             [$identifierParameter('资讯 ID')],
             errorStatuses: [404, 409, 422],
         )],
-        '/adminapi/peanut.article.document.transport' => ['post' => $operation(
+        '/adminapi/v1/article/document/transport' => ['post' => $operation(
             'articleBodyTransport',
             '签发既有正文写票据（不含部署发现地址）',
             'ArticleBodyTransportResponse',
             requestSchema: 'ArticleIdentifierRequest',
             errorStatuses: [404, 409, 422, 503],
         )],
-        '/adminapi/peanut.article.document.save' => ['post' => $operation(
+        '/adminapi/v1/article/document/save' => ['post' => $operation(
             'saveArticleBody',
             '元数据与正文不可变版本原子绑定',
             'ArticleBodySaveResponse',
@@ -210,14 +218,14 @@ $articleContract = [
             businessErrors: ['ARTICLE_BODY_SAVE_OWNER_CHANGED', 'ARTICLE_BODY_SAVE_REQUEST_CONFLICT', 'DOCUMENT_SAVE_STATE_CHANGED', 'ARTICLE_PUBLIC_FIXED_VERSION_UNAVAILABLE'],
             errorStatuses: [404, 409, 422, 503],
         )],
-        '/adminapi/peanut.article.document.operation' => ['get' => $operation(
+        '/adminapi/v1/article/document/save-operation' => ['get' => $operation(
             'articleBodySaveOperation',
             '读取原人员的原保存请求；未完成时重放相同输入',
             'ArticleBodySaveOperationResponse',
             [$identifierParameter('资讯 ID'), ['in' => 'query', 'name' => 'request_id', 'required' => true, 'schema' => $bodyKey]],
             errorStatuses: [404, 409, 422],
         )],
-        '/adminapi/peanut.article.document' => ['post' => [
+        '/adminapi/v1/article/document/ensure' => ['post' => [
             'tags' => ['Article'],'operationId' => 'ensureArticleBodyDocument',
             'requestBody' => ['required' => true,'content' => ['application/json' => ['schema' => [
                 'type' => 'object','additionalProperties' => false,'required' => ['id','request_id'],
@@ -227,7 +235,7 @@ $articleContract = [
                 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/DocumentMetadataResponse']]]],
                 '401' => $responseRef('ArticleErrorResponse'),'403' => $responseRef('ArticleErrorResponse'),'404' => $responseRef('ArticleErrorResponse'),'409' => $responseRef('ArticleErrorResponse'),'422' => $responseRef('ArticleErrorResponse')],
         ]],
-        '/adminapi/peanut.article.category.list' => [
+        '/adminapi/v1/article/article-cate/lists' => [
             'get' => $operation(
                 'listArticleCategories',
                 '查询资讯分类',
@@ -237,7 +245,7 @@ $articleContract = [
                 errorStatuses: [400],
             ),
         ],
-        '/adminapi/peanut.article.category.all' => [
+        '/adminapi/v1/article/article-cate/all' => [
             'get' => $operation(
                 'listEnabledArticleCategories',
                 '查询全部启用资讯分类',
@@ -245,7 +253,7 @@ $articleContract = [
                 businessErrors: $categoryPermissionError,
             ),
         ],
-        '/adminapi/peanut.article.category.detail' => [
+        '/adminapi/v1/article/article-cate/detail' => [
             'get' => $operation(
                 'getArticleCategory',
                 '查询资讯分类详情',
@@ -254,7 +262,7 @@ $articleContract = [
                 businessErrors: $categoryPermissionError,
             ),
         ],
-        '/adminapi/peanut.article.category.add' => [
+        '/adminapi/v1/article/article-cate/add' => [
             'post' => $operation(
                 'createArticleCategory',
                 '创建资讯分类',
@@ -264,7 +272,7 @@ $articleContract = [
                 errorStatuses: [400],
             ),
         ],
-        '/adminapi/peanut.article.category.edit' => [
+        '/adminapi/v1/article/article-cate/edit' => [
             'post' => $operation(
                 'updateArticleCategory',
                 '更新资讯分类',
@@ -274,7 +282,7 @@ $articleContract = [
                 errorStatuses: [400, 404],
             ),
         ],
-        '/adminapi/peanut.article.category.delete' => [
+        '/adminapi/v1/article/article-cate/delete' => [
             'post' => $operation(
                 'deleteArticleCategory',
                 '软删除资讯分类',
@@ -284,7 +292,7 @@ $articleContract = [
                 errorStatuses: [400, 404, 409],
             ),
         ],
-        '/adminapi/peanut.article.category.update-status' => [
+        '/adminapi/v1/article/article-cate/update-status' => [
             'post' => $operation(
                 'updateArticleCategoryStatus',
                 '更新资讯分类启用状态',
@@ -294,7 +302,7 @@ $articleContract = [
                 errorStatuses: [400, 404],
             ),
         ],
-        '/adminapi/peanut.article.category.recycle.list' => [
+        '/adminapi/v1/article/article-cate/recycle-lists' => [
             'get' => $operation(
                 'listRecycledArticleCategories',
                 '查询已删除资讯分类',
@@ -304,7 +312,7 @@ $articleContract = [
                 errorStatuses: [400],
             ),
         ],
-        '/adminapi/peanut.article.category.recycle.detail' => [
+        '/adminapi/v1/article/article-cate/recycle-detail' => [
             'get' => $operation(
                 'getRecycledArticleCategory',
                 '查询已删除资讯分类详情',
@@ -313,7 +321,7 @@ $articleContract = [
                 businessErrors: $categoryPermissionError,
             ),
         ],
-        '/adminapi/peanut.article.category.restore' => [
+        '/adminapi/v1/article/article-cate/restore' => [
             'post' => $operation(
                 'restoreArticleCategories',
                 '恢复已删除资讯分类',
@@ -323,7 +331,7 @@ $articleContract = [
                 errorStatuses: [400],
             ),
         ],
-        '/adminapi/peanut.article.category.force-delete' => [
+        '/adminapi/v1/article/article-cate/force-delete' => [
             'post' => $operation(
                 'forceDeleteArticleCategories',
                 '永久删除资讯分类',
@@ -333,7 +341,7 @@ $articleContract = [
                 errorStatuses: [400],
             ),
         ],
-        '/adminapi/peanut.article.list' => [
+        '/adminapi/v1/article/article/lists' => [
             'get' => $operation(
                 'listAdminArticles',
                 '查询资讯',
@@ -343,7 +351,7 @@ $articleContract = [
                 errorStatuses: [400],
             ),
         ],
-        '/adminapi/peanut.article.detail' => [
+        '/adminapi/v1/article/article/detail' => [
             'get' => $operation(
                 'getAdminArticle',
                 '查询资讯详情',
@@ -352,7 +360,7 @@ $articleContract = [
                 businessErrors: $articlePermissionError,
             ),
         ],
-        '/adminapi/peanut.article.add' => [
+        '/adminapi/v1/article/article/add' => [
             'post' => $operation(
                 'createArticle',
                 '创建资讯',
@@ -362,7 +370,7 @@ $articleContract = [
                 errorStatuses: [400, 409],
             ),
         ],
-        '/adminapi/peanut.article.edit' => [
+        '/adminapi/v1/article/article/edit' => [
             'post' => $operation(
                 'updateArticle',
                 '更新资讯',
@@ -372,7 +380,7 @@ $articleContract = [
                 errorStatuses: [400, 404, 409],
             ),
         ],
-        '/adminapi/peanut.article.delete' => [
+        '/adminapi/v1/article/article/delete' => [
             'post' => $operation(
                 'deleteArticle',
                 '软删除资讯',
@@ -382,7 +390,7 @@ $articleContract = [
                 errorStatuses: [400, 404],
             ),
         ],
-        '/adminapi/peanut.article.update-status' => [
+        '/adminapi/v1/article/article/update-status' => [
             'post' => $operation(
                 'updateArticleStatus',
                 '更新资讯展示状态',
@@ -392,7 +400,7 @@ $articleContract = [
                 errorStatuses: [400, 404],
             ),
         ],
-        '/adminapi/peanut.article.recycle.list' => [
+        '/adminapi/v1/article/article/recycle-lists' => [
             'get' => $operation(
                 'listRecycledArticles',
                 '查询已删除资讯',
@@ -402,7 +410,7 @@ $articleContract = [
                 errorStatuses: [400],
             ),
         ],
-        '/adminapi/peanut.article.recycle.detail' => [
+        '/adminapi/v1/article/article/recycle-detail' => [
             'get' => $operation(
                 'getRecycledArticle',
                 '查询已删除资讯详情',
@@ -411,7 +419,7 @@ $articleContract = [
                 businessErrors: $articlePermissionError,
             ),
         ],
-        '/adminapi/peanut.article.restore' => [
+        '/adminapi/v1/article/article/restore' => [
             'post' => $operation(
                 'restoreArticles',
                 '恢复已删除资讯',
@@ -421,7 +429,7 @@ $articleContract = [
                 errorStatuses: [400],
             ),
         ],
-        '/adminapi/peanut.article.force-delete' => [
+        '/adminapi/v1/article/article/force-delete' => [
             'post' => $operation(
                 'forceDeleteArticles',
                 '永久删除资讯',
@@ -434,6 +442,25 @@ $articleContract = [
     ],
     'components' => [
         'schemas' => [
+            // HelloController::index -> BaseAdminController::data -> JsonResponseFactory.
+            // Keep the literal legacy payload; do not claim it is an Article list.
+            'ArticleHelloResponse' => [
+                'type' => 'object',
+                'additionalProperties' => false,
+                'required' => ['code', 'msg', 'data'],
+                'properties' => [
+                    'code' => ['type' => 'integer', 'enum' => [20000]],
+                    'msg' => ['type' => 'string', 'enum' => ['success']],
+                    'data' => [
+                        'type' => 'object',
+                        'additionalProperties' => false,
+                        'required' => ['message'],
+                        'properties' => [
+                            'message' => ['type' => 'string', 'enum' => ['Hello']],
+                        ],
+                    ],
+                ],
+            ],
             'ArticleHtmlMigrationRequest' => $bodyObject([
                 'id' => $positiveIntegerInput, 'request_id' => $bodyKey,
                 'confirmed' => ['type' => 'boolean', 'enum' => [true]],

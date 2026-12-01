@@ -29,7 +29,7 @@ final readonly class DepartmentAdminService
     {
         $query = Department::where('tenant_id', $tenantId);
         $total = (int) (clone $query)->count();
-        $rows = $query->field('id,parent_id,code,name,leader,leader_member_id,mobile,sort_order,status,revision,created_at,updated_at')
+        $rows = $query->field('id,parent_id,code,name,leader_member_id,mobile,sort_order,status,revision,created_at,updated_at')
             ->order('sort_order')->order('id')->limit($page->offset(), $page->pageSize)->select()->toArray();
 
         return ['items' => array_values(array_map($this->normalize(...), $rows)), 'total' => $total];
@@ -39,7 +39,7 @@ final readonly class DepartmentAdminService
     public function get(int $tenantId, int $departmentId): array
     {
         $row = Department::where('tenant_id', $tenantId)->where('id', $departmentId)
-            ->field('id,parent_id,code,name,leader,leader_member_id,mobile,sort_order,status,revision,created_at,updated_at')->find()?->toArray();
+            ->field('id,parent_id,code,name,leader_member_id,mobile,sort_order,status,revision,created_at,updated_at')->find()?->toArray();
 
         return $row === null ? throw AdminAccessException::notFound() : $this->normalize($row);
     }
@@ -63,7 +63,7 @@ final readonly class DepartmentAdminService
         }
         if ($flat) { $query->where('status', 'active'); }
         $total = (int) (clone $query)->count();
-        $rows = $query->field('id,parent_id,code,name,leader,leader_member_id,mobile,sort_order,status,revision,created_at,updated_at')
+        $rows = $query->field('id,parent_id,code,name,leader_member_id,mobile,sort_order,status,revision,created_at,updated_at')
             ->order('sort_order')->order('id')->limit($page->offset(), $page->pageSize)->select()->toArray();
         $matches = array_column($rows, null, 'id');
         $known = $matches;
@@ -83,13 +83,12 @@ final readonly class DepartmentAdminService
                 throw AdminAccessException::conflict('DEPARTMENT_PATH_INVALID', 'Department parent is missing from this tenant.');
             }
             foreach ($pending as $row) {
-                if ($row['status'] === 'archived') {
-                    throw AdminAccessException::conflict('DEPARTMENT_PATH_INVALID', 'Archived ancestor in department path.');
-                }
                 $known[(int) $row['id']] = $row;
             }
         }
         foreach ($matches as $row) {
+            // A historical match can have been archived before its parent.
+            $historical = $row['status'] === 'archived';
             $seen = [];
             for ($depth = 1; ; ++$depth) {
                 $id = (int) $row['id'];
@@ -97,7 +96,7 @@ final readonly class DepartmentAdminService
                     throw AdminAccessException::conflict('DEPARTMENT_PATH_INVALID', 'Department path exceeds depth or contains a cycle.');
                 }
                 $seen[$id] = true;
-                if ($depth > 1 && $row['status'] === 'archived') {
+                if (!$historical && $depth > 1 && $row['status'] === 'archived') {
                     throw AdminAccessException::conflict('DEPARTMENT_PATH_INVALID', 'Archived ancestor in department path.');
                 }
                 if ($row['parent_id'] === null) { break; }
@@ -114,8 +113,8 @@ final readonly class DepartmentAdminService
             $item = ['id' => (int) $row['id'], 'parent_id' => $row['parent_id'] === null ? null : (int) $row['parent_id'],
                 'name' => $row['name'], 'status' => $row['status'], 'sort_order' => (int) $row['sort_order'],
                 'structuralOnly' => $structural, 'selectable' => !$structural && $row['status'] === 'active',
-                'hasChildren' => isset($children[(int) $row['id']])];
-            return $structural ? $item : $item + array_intersect_key($row, array_flip(['code', 'leader', 'leader_member_id', 'mobile', 'revision', 'created_at', 'updated_at']));
+                'hasChildren' => $row['status'] !== 'archived' && isset($children[(int) $row['id']])];
+            return $structural ? $item : $item + array_intersect_key($row, array_flip(['code', 'leader_member_id', 'mobile', 'revision', 'created_at', 'updated_at']));
         };
         return ['items' => array_values(array_map(fn(array $r): array => $project($r, $activeOnly && $r['status'] !== 'active'), $matches)),
             'ancestors' => array_values(array_map(fn(array $r): array => $project($r, true), array_diff_key($known, $matches))), 'total' => $total];
@@ -156,7 +155,7 @@ final readonly class DepartmentAdminService
         string $mobile,
     ): array {
         [$leader, $mobile] = $this->contactFields($leader, $mobile);
-        return $this->transaction(function () use ($actor, $code, $name, $parentId, $sortOrder, $leader, $mobile): array {
+        return $this->transaction(function () use ($actor, $code, $name, $parentId, $sortOrder, $mobile): array {
             $this->lockTenant($actor->tenantId);
             if ($parentId !== null) {
                 $this->requireActive($actor->tenantId, $parentId, true);
@@ -170,7 +169,6 @@ final readonly class DepartmentAdminService
                 'parent_id' => $parentId,
                 'code' => $code,
                 'name' => $name,
-                'leader' => $leader,
                 'mobile' => $mobile,
                 'sort_order' => $sortOrder,
                 'status' => 'active',
@@ -204,7 +202,6 @@ final readonly class DepartmentAdminService
             $name,
             $sortOrder,
             $expectedRevision,
-            $leader,
             $mobile,
             $leaderMemberId,
         ): array {
@@ -222,7 +219,6 @@ final readonly class DepartmentAdminService
                 ->where('revision', $expectedRevision)->update([
                     'code' => $code,
                     'name' => $name,
-                    'leader' => $leader,
                     'leader_member_id' => $leaderMemberId,
                     'mobile' => $mobile,
                     'sort_order' => $sortOrder,
@@ -246,20 +242,22 @@ final readonly class DepartmentAdminService
         int $expectedRevision,
     ): array {
         return $this->transaction(function () use ($actor, $departmentId, $newParentId, $expectedRevision): array {
+            $this->lockTenant($actor->tenantId);
             $department = $this->requireDepartment($actor->tenantId, $departmentId, true);
             $this->assertRevision($department, $expectedRevision);
             if ($newParentId === $departmentId) {
                 throw AdminAccessException::invalid('DEPARTMENT_CYCLE', 'A department cannot be its own parent.');
             }
+            $tree = $this->tenantTreeGraph($actor->tenantId);
             $parentDepth = 0;
             if ($newParentId !== null) {
                 $this->requireActive($actor->tenantId, $newParentId, true);
-                if ($this->isDescendant($actor->tenantId, $departmentId, $newParentId)) {
+                if ($this->isDescendantInGraph($tree['children'], $departmentId, $newParentId)) {
                     throw AdminAccessException::invalid('DEPARTMENT_CYCLE', 'Department moves cannot create a cycle.');
                 }
-                $parentDepth = $this->depth($actor->tenantId, $newParentId);
+                $parentDepth = $this->depthInGraph($tree['parents'], $newParentId);
             }
-            if ($parentDepth + $this->subtreeDepth($actor->tenantId, $departmentId) > self::MAX_DEPTH) {
+            if ($parentDepth + $this->subtreeDepthInGraph($tree['children'], $departmentId) > self::MAX_DEPTH) {
                 throw AdminAccessException::invalid('DEPARTMENT_DEPTH_EXCEEDED', 'Department depth cannot exceed 10.');
             }
             $now = $this->now();
@@ -282,6 +280,7 @@ final readonly class DepartmentAdminService
     public function archive(TenantContext $actor, int $departmentId, int $expectedRevision): array
     {
         return $this->transaction(function () use ($actor, $departmentId, $expectedRevision): array {
+            $this->lockTenant($actor->tenantId);
             $department = $this->requireDepartment($actor->tenantId, $departmentId, true);
             $this->assertRevision($department, $expectedRevision);
             if ($department['status'] === 'archived') {
@@ -378,39 +377,85 @@ final readonly class DepartmentAdminService
 
     private function depth(int $tenantId, int $departmentId): int
     {
+        return $this->depthInGraph($this->tenantTreeGraph($tenantId)['parents'], $departmentId);
+    }
+
+    /** @return array{parents: array<int, ?int>, children: array<int, list<int>>} */
+    private function tenantTreeGraph(int $tenantId): array
+    {
+        $parents = [];
+        $children = [];
+        $rows = Department::where('tenant_id', $tenantId)->field('id,parent_id')->select()->toArray();
+        foreach ($rows as $row) {
+            $id = (int) $row['id'];
+            $parentId = $row['parent_id'] === null ? null : (int) $row['parent_id'];
+            $parents[$id] = $parentId;
+            if ($parentId !== null) {
+                $children[$parentId][] = $id;
+            }
+        }
+
+        return ['parents' => $parents, 'children' => $children];
+    }
+
+    /** @param array<int, ?int> $parents */
+    private function depthInGraph(array $parents, int $departmentId): int
+    {
         $depth = 0;
         $current = $departmentId;
-        while ($current !== 0 && $depth <= self::MAX_DEPTH) {
-            $parent = Department::where('tenant_id', $tenantId)->where('id', $current)->value('parent_id');
+        $seen = [];
+        while ($current !== 0 && $depth <= self::MAX_DEPTH && !isset($seen[$current])) {
+            $seen[$current] = true;
             ++$depth;
-            $current = $parent === null ? 0 : (int) $parent;
+            $parent = $parents[$current] ?? null;
+            $current = $parent === null ? 0 : $parent;
         }
 
         return $depth;
     }
 
-    private function subtreeDepth(int $tenantId, int $departmentId): int
+    /** @param array<int, list<int>> $children */
+    private function subtreeDepthInGraph(array $children, int $departmentId): int
     {
         $depth = 0;
         $frontier = [$departmentId];
+        $seen = [$departmentId => true];
         while ($frontier !== [] && $depth <= self::MAX_DEPTH) {
             ++$depth;
-            $frontier = array_map('intval', Department::where('tenant_id', $tenantId)
-                ->whereIn('parent_id', $frontier)->column('id'));
+            $next = [];
+            foreach ($frontier as $nodeId) {
+                foreach ($children[$nodeId] ?? [] as $childId) {
+                    if (!isset($seen[$childId])) {
+                        $seen[$childId] = true;
+                        $next[] = $childId;
+                    }
+                }
+            }
+            $frontier = $next;
         }
 
         return $depth;
     }
 
-    private function isDescendant(int $tenantId, int $departmentId, int $possibleDescendantId): bool
+    /** @param array<int, list<int>> $children */
+    private function isDescendantInGraph(array $children, int $departmentId, int $possibleDescendantId): bool
     {
         $frontier = [$departmentId];
+        $seen = [$departmentId => true];
         for ($depth = 0; $depth <= self::MAX_DEPTH && $frontier !== []; ++$depth) {
             if (in_array($possibleDescendantId, $frontier, true)) {
                 return true;
             }
-            $frontier = array_map('intval', Department::where('tenant_id', $tenantId)
-                ->whereIn('parent_id', $frontier)->column('id'));
+            $next = [];
+            foreach ($frontier as $nodeId) {
+                foreach ($children[$nodeId] ?? [] as $childId) {
+                    if (!isset($seen[$childId])) {
+                        $seen[$childId] = true;
+                        $next[] = $childId;
+                    }
+                }
+            }
+            $frontier = $next;
         }
 
         return false;
@@ -426,7 +471,7 @@ final readonly class DepartmentAdminService
             'parent_id' => $row['parent_id'] === null ? null : (string) $row['parent_id'],
             'code' => $row['code'],
             'name' => $row['name'],
-            'leader' => $row['leader'],
+            'leader' => (string) ($row['leader'] ?? ''),
             'leader_member_id' => $row['leader_member_id'] === null ? null : (string) $row['leader_member_id'],
             'mobile' => $row['mobile'],
             'sort_order' => (int) $row['sort_order'],

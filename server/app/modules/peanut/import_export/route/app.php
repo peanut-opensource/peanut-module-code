@@ -16,21 +16,21 @@ if (($peanutRouteApplication ?? null) !== 'adminapi') {
 }
 
 Route::group(function (): void {
-    Route::post('peanut.import-export.operation-log.export', [OperationLogExportController::class, 'export']);
-    Route::get('peanut.import-export.operation.status', [OperationLogExportController::class, 'exportStatus']);
-    Route::get('peanut.import-export.result.download', [OperationLogExportController::class, 'exportDownload']);
-    Route::get('peanut.import-export.configuration.export', [ConfigurationTransferController::class, 'export']);
-    Route::post('peanut.import-export.configuration.dry-run', [ConfigurationTransferController::class, 'dryRun']);
-    Route::post('peanut.import-export.configuration.apply', [ConfigurationTransferController::class, 'apply']);
-    Route::get('api/v1/import-export/operations', [ImportExportOperationController::class, 'index'])
+    Route::post('v1/import-export/operation-log-export/export', [OperationLogExportController::class, 'export'])->option(['peanut_permission' => 'peanut.import-export.operation-log.export']);
+    Route::get('v1/import-export/operation-log-export/export-status', [OperationLogExportController::class, 'exportStatus'])->option(['peanut_permission' => 'peanut.import-export.operation.status']);
+    Route::get('v1/import-export/operation-log-export/export-download', [OperationLogExportController::class, 'exportDownload'])->option(['peanut_permission' => 'peanut.import-export.result.download']);
+    Route::get('v1/import-export/configuration-transfer/export', [ConfigurationTransferController::class, 'export'])->option(['peanut_permission' => 'peanut.import-export.configuration.export']);
+    Route::post('v1/import-export/configuration-transfer/dry-run', [ConfigurationTransferController::class, 'dryRun'])->option(['peanut_permission' => 'peanut.import-export.configuration.dry-run']);
+    Route::post('v1/import-export/configuration-transfer/apply', [ConfigurationTransferController::class, 'apply'])->option(['peanut_permission' => 'peanut.import-export.configuration.apply']);
+    Route::get('v1/import-export/import-export-operation/index', [ImportExportOperationController::class, 'index'])
         ->option(['peanut_permission' => 'peanut.import-export.operations.read']);
-    Route::post('api/v1/import-export/imports', [ImportExportOperationController::class, 'submitImport'])
+    Route::post('v1/import-export/import-export-operation/submit-import', [ImportExportOperationController::class, 'submitImport'])
         ->option(['peanut_permission' => 'peanut.import-export.operations.create']);
-    Route::post('api/v1/import-export/exports', [ImportExportOperationController::class, 'submitExport'])
+    Route::post('v1/import-export/import-export-operation/submit-export', [ImportExportOperationController::class, 'submitExport'])
         ->option(['peanut_permission' => 'peanut.import-export.operations.create']);
-    Route::post('api/v1/import-export/operations/:operationKey/cancel', [ImportExportOperationController::class, 'cancel'])
+    Route::post('v1/import-export/import-export-operation/cancel/:operationKey', [ImportExportOperationController::class, 'cancel'])
         ->option(['peanut_permission' => 'peanut.import-export.operations.cancel']);
-    Route::get('api/v1/files/:fileKey/content', [ImportExportOperationController::class, 'download'])
+    Route::get('v1/import-export/import-export-operation/download/:fileKey', [ImportExportOperationController::class, 'download'])
         ->option(['peanut_permission' => 'peanut.import-export.operations.read']);
 })->middleware(LoginMiddleware::class)
     ->middleware(OfficialModuleMiddleware::class, 'peanut.import-export', 'http.admin')

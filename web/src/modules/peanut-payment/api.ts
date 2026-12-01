@@ -33,15 +33,15 @@ export interface RechargeSetting {
 }
 
 export const getPayConfig = () =>
-  axios.get<PayConfig>('/adminapi/peanut.payment.settings.detail');
+  axios.get<PayConfig>('/adminapi/v1/payment/pay-config/get-config');
 export const savePayConfig = (data: PayConfig) =>
-  axios.post('/adminapi/peanut.payment.settings.save', data);
+  axios.post('/adminapi/v1/payment/pay-config/set-config', data);
 export const getRechargeSetting = () =>
   axios.get<RechargeSetting>(
-    '/adminapi/peanut.payment.recharge-settings.detail'
+    '/adminapi/v1/payment/recharge-setting/config'
   );
 export const saveRechargeSetting = (data: RechargeSetting) =>
-  axios.post('/adminapi/peanut.payment.recharge-settings.save', data);
+  axios.post('/adminapi/v1/payment/recharge-setting/save', data);
 
 // ─── 充值订单 ────────────────────────────────────────────────────────────────
 export interface RechargeRecord {
@@ -99,17 +99,14 @@ export interface RechargeExportResult {
 }
 
 export function getRechargeList(params: RechargeParams) {
-  return axios.get<RechargeListRes>(
-    '/adminapi/peanut.payment.recharge.list',
-    {
-      params,
-    }
-  );
+  return axios.get<RechargeListRes>('/adminapi/v1/payment/recharge/lists', {
+    params,
+  });
 }
 
 export function getRechargeExportInfo(params: RechargeParams) {
   return axios.get<RechargeExportInfo>(
-    '/adminapi/peanut.payment.recharge.list',
+    '/adminapi/v1/payment/recharge/lists',
     {
       params: { ...params, export: 1 },
     }
@@ -118,7 +115,7 @@ export function getRechargeExportInfo(params: RechargeParams) {
 
 export function exportRecharge(params: RechargeParams) {
   return axios.get<RechargeExportResult>(
-    '/adminapi/peanut.payment.recharge.list',
+    '/adminapi/v1/payment/recharge/lists',
     { params: { ...params, export: 2 } }
   );
 }
@@ -129,7 +126,7 @@ export function refundRecharge(
   idempotencyKey = crypto.randomUUID()
 ) {
   return axios.post(
-    '/adminapi/peanut.payment.recharge.refund',
+    '/adminapi/v1/payment/recharge/refund',
     {
       recharge_id: rechargeId,
       ...(refundAmount === undefined ? {} : { refund_amount: refundAmount }),
@@ -207,23 +204,23 @@ export interface RefundLogRecord {
 }
 
 export function getRefundStat() {
-  return axios.get<RefundStat>('/adminapi/peanut.payment.refund.stat');
+  return axios.get<RefundStat>('/adminapi/v1/payment/refund/stat');
 }
 
 export function getRefundRecords(params: RefundParams) {
-  return axios.get<RefundListRes>('/adminapi/peanut.payment.refund.list', {
+  return axios.get<RefundListRes>('/adminapi/v1/payment/refund/record', {
     params,
   });
 }
 
 export function getRefundLog(recordId: number) {
-  return axios.get<RefundLogRecord[]>('/adminapi/peanut.payment.refund.log', {
+  return axios.get<RefundLogRecord[]>('/adminapi/v1/payment/refund/log', {
     params: { record_id: recordId },
   });
 }
 
 export function refundAgain(recordId: number) {
-  return axios.post('/adminapi/peanut.payment.refund.retry', {
+  return axios.post('/adminapi/v1/payment/recharge/refund-again', {
     record_id: recordId,
   });
 }

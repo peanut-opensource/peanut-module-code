@@ -2,14 +2,18 @@
   "name": "peanut-business/peanut-file",
   "description": "Official Tenant file and media module",
   "type": "library",
-  "version": "1.0.48",
+  "version": "1.0.50-rc.26",
   "license": "Apache-2.0",
   "require": {
+    "peanut-admin/module-composition-host": "^1.1",
     "php": "^8.3",
+    "aliyuncs/oss-sdk-php": "^2.4",
+    "qcloud/cos-sdk-v5": "^2.5",
+    "qiniu/php-sdk": "^7.4",
     "peanut-admin/core": "^5.0.2",
     "aws/aws-sdk-php": "^3.0",
     "peanut-business/peanut-identity": "^4.0.0-rc.32",
-    "peanut-business/peanut-content-tools": "1.0.1 || 1.0.2"
+    "peanut-business/peanut-content-tools": "^1.0.1"
   },
   "autoload": {
     "psr-4": {

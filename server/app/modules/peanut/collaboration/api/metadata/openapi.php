@@ -64,17 +64,17 @@ $operation = static function (string $name, array $input, string $response, bool
     return $out;
 };
 return ['paths' => [
-    '/adminapi/peanut.collaboration.transport' => ['post' => $operation('resolveCollaborationTransport', $object(['document_id' => $id,'mode' => $mode]), 'CollaborationTransportResponse', false)],
-    '/adminapi/internal/collaboration/v1/authorize' => ['post' => $operation('authorizeCollaborationConnection', $object(['token' => $text,'document_name' => $text]), 'CollaborationConnectionResponse')],
-    '/adminapi/internal/collaboration/v1/check' => ['post' => $operation('checkCollaborationConnection', $object(['connection_key' => $digest,'mode' => $mode]), 'CollaborationConnectionResponse')],
-    '/adminapi/internal/collaboration/v1/load' => ['post' => $operation('loadCollaborationDocument', $object($room + ['connection_key' => $digest]), 'CollaborationLoadResponse')],
-    '/adminapi/internal/collaboration/v1/store' => ['post' => $operation('storeCollaborationCapture', $store, 'CollaborationStoreResponse')],
-    '/adminapi/internal/collaboration/v1/receipt' => ['post' => $operation('queryCollaborationReceipt', $object($room + ['store_id' => $key,'capture_sha256' => $digest]), 'CollaborationReceiptResponse')],
-    '/adminapi/internal/collaboration/v1/references' => ['post' => $operation('reserveCollaborationReferences', $object($room + ['connection_key' => $digest,'file_keys' => $fileKeys,'request_id' => $key]), 'CollaborationReferenceResponse')],
-    '/adminapi/internal/collaboration/v1/target/prepare' => ['post' => $operation('prepareCollaborationTarget', $object($frozen), 'CollaborationTargetPreparationResponse')],
-    '/adminapi/internal/collaboration/v1/target' => ['post' => $operation('confirmCollaborationTarget', $target, 'CollaborationTargetResponse')],
-    '/adminapi/internal/collaboration/v1/recovery' => ['post' => $operation('recoverCollaborationRoom', $object(['protocol' => $protocol,'request_id' => $key] + $room), 'CollaborationRecoveryResponse')],
-    '/adminapi/internal/collaboration/v1/revoke' => ['post' => $operation('revokeCollaborationConnection', $object(['connection_key' => $digest]), 'CollaborationRevokeResponse')],
+    '/adminapi/v1/collaboration/transport/resolve' => ['post' => $operation('resolveCollaborationTransport', $object(['document_id' => $id,'mode' => $mode]), 'CollaborationTransportResponse', false)],
+    '/adminapi/v1/internal/collaboration/v1/authorize' => ['post' => $operation('authorizeCollaborationConnection', $object(['token' => $text,'document_name' => $text]), 'CollaborationConnectionResponse')],
+    '/adminapi/v1/internal/collaboration/v1/check' => ['post' => $operation('checkCollaborationConnection', $object(['connection_key' => $digest,'mode' => $mode]), 'CollaborationConnectionResponse')],
+    '/adminapi/v1/internal/collaboration/v1/load' => ['post' => $operation('loadCollaborationDocument', $object($room + ['connection_key' => $digest]), 'CollaborationLoadResponse')],
+    '/adminapi/v1/internal/collaboration/v1/store' => ['post' => $operation('storeCollaborationCapture', $store, 'CollaborationStoreResponse')],
+    '/adminapi/v1/internal/collaboration/v1/receipt' => ['post' => $operation('queryCollaborationReceipt', $object($room + ['store_id' => $key,'capture_sha256' => $digest]), 'CollaborationReceiptResponse')],
+    '/adminapi/v1/internal/collaboration/v1/references' => ['post' => $operation('reserveCollaborationReferences', $object($room + ['connection_key' => $digest,'file_keys' => $fileKeys,'request_id' => $key]), 'CollaborationReferenceResponse')],
+    '/adminapi/v1/internal/collaboration/v1/target/prepare' => ['post' => $operation('prepareCollaborationTarget', $object($frozen), 'CollaborationTargetPreparationResponse')],
+    '/adminapi/v1/internal/collaboration/v1/target' => ['post' => $operation('confirmCollaborationTarget', $target, 'CollaborationTargetResponse')],
+    '/adminapi/v1/internal/collaboration/v1/recovery' => ['post' => $operation('recoverCollaborationRoom', $object(['protocol' => $protocol,'request_id' => $key] + $room), 'CollaborationRecoveryResponse')],
+    '/adminapi/v1/internal/collaboration/v1/revoke' => ['post' => $operation('revokeCollaborationConnection', $object(['connection_key' => $digest]), 'CollaborationRevokeResponse')],
 ], 'components' => ['securitySchemes' => ['CollaborationServiceHmac' => ['type' => 'apiKey','in' => 'header','name' => 'X-Collaboration-Signature',
     'description' => 'Exact transport envelope v2 HMAC binds the real process holder. Service custody is not a human capability.']], 'schemas' => [
     'CollaborationTransportResponse' => $envelope($object(['document_name' => $text,'document_id' => $id,'mode' => $mode,'protocol' => $protocol,

@@ -6,6 +6,7 @@ namespace PeanutAdmin\Modules\Identity\Authorization;
 
 use PeanutAdmin\Kernel\Module\ManifestDocument;
 use PeanutAdmin\Kernel\Module\ModuleException;
+use PeanutAdmin\Modules\Identity\Menu\MenuRemovalReferences;
 use think\facade\Db;
 
 /**
@@ -23,6 +24,7 @@ final readonly class CatalogLifecycleService
      */
     public function refreshActiveCatalogIdentities(array $manifests): int
     {
+        \PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::invalidateRequestInstallations();
         $changed = 0;
         foreach ($manifests as $manifest) {
             $changed += Db::name('module_installation')
@@ -46,6 +48,7 @@ final readonly class CatalogLifecycleService
      */
     public function registerDeployedManifest(ManifestDocument $manifest, bool $invalidate = true): array
     {
+        \PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::invalidateRequestInstallations();
         $identity = [
             'key' => (string) $manifest->data['key'],
             'version' => (string) $manifest->data['version'],
@@ -86,6 +89,7 @@ final readonly class CatalogLifecycleService
     /** @param array<string,ManifestDocument> $manifests */
     public function beginPackageDeployment(array $manifests, bool $upgrade, string $now): void
     {
+        \PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::invalidateRequestInstallations();
         Db::transaction(function () use ($manifests, $upgrade, $now): void {
             foreach ($manifests as $manifest) {
                 $moduleKey = (string) $manifest->data['key'];
@@ -119,6 +123,7 @@ final readonly class CatalogLifecycleService
     /** @param array<string,ManifestDocument> $manifests */
     public function activatePackageDeployment(array $manifests, bool $upgrade, string $now, bool $invalidate = true): void
     {
+        \PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::invalidateRequestInstallations();
         Db::transaction(function () use ($manifests, $upgrade, $now, $invalidate): void {
             foreach ($manifests as $manifest) {
                 $moduleKey = (string) $manifest->data['key'];
@@ -146,6 +151,7 @@ final readonly class CatalogLifecycleService
     /** @param list<string> $moduleKeys */
     public function markPackageDeploymentFailed(array $moduleKeys, string $errorCode, string $now): void
     {
+        \PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::invalidateRequestInstallations();
         Db::transaction(function () use ($moduleKeys, $errorCode, $now): void {
             if ($moduleKeys !== []) {
                 Db::name('module_installation')->whereIn('module_key', $moduleKeys)->update([
@@ -162,6 +168,7 @@ final readonly class CatalogLifecycleService
     /** Disable only currently active members, preserving the original database-clock timestamp semantics. @param list<string> $moduleKeys */
     public function disableActivePackageModules(array $moduleKeys, bool $invalidate = true): void
     {
+        \PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::invalidateRequestInstallations();
         Db::transaction(function () use ($moduleKeys, $invalidate): void {
             if ($moduleKeys !== []) {
                 Db::name('module_installation')->whereIn('module_key', $moduleKeys)->where('status', 'active')->update([
@@ -180,6 +187,7 @@ final readonly class CatalogLifecycleService
     /** @param list<string> $moduleKeys */
     public function markPackageModulesForRecovery(array $moduleKeys, string $marker, string $now): void
     {
+        \PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::invalidateRequestInstallations();
         Db::transaction(function () use ($moduleKeys, $marker, $now): void {
             if ($moduleKeys !== []) {
                 Db::name('module_installation')->whereIn('module_key', $moduleKeys)->update([
@@ -196,7 +204,8 @@ final readonly class CatalogLifecycleService
     /** @param list<string> $moduleKeys */
     public function finalizePackageRemoval(array $moduleKeys, bool $purge, string $now): void
     {
-        Db::transaction(function () use ($moduleKeys, $purge, $now): void {
+        \PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::invalidateRequestInstallations();
+        Db::transaction(function () use ($moduleKeys, $now): void {
             if ($moduleKeys === []) {
                 return;
             }
@@ -214,55 +223,26 @@ final readonly class CatalogLifecycleService
     /** @param array<string, ManifestDocument> $manifests */
     public function retireMissing(array $manifests, bool $invalidate = true): void
     {
+        \PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::invalidateRequestInstallations();
         $moduleKeys = array_keys($manifests);
         if ($moduleKeys === []) {
             return;
         }
-        $declared = ['pa_permission' => [], 'pa_protected_resource' => [], 'pa_target_type' => [], 'pa_data_condition_definition' => []];
-        $operations = [];
+        $declared = ['pa_permission' => []];
         foreach ($manifests as $moduleKey => $manifest) {
             $catalog = is_array($manifest->data['catalog'] ?? null) ? $manifest->data['catalog'] : [];
-            foreach (['permissions' => 'pa_permission', 'protected_resources' => 'pa_protected_resource', 'target_types' => 'pa_target_type', 'data_conditions' => 'pa_data_condition_definition'] as $manifestKey => $table) {
-                foreach ((array) ($catalog[$manifestKey] ?? []) as $entry) {
-                    if (is_array($entry) && is_string($entry['key'] ?? null)) {
-                        $declared[$table][$moduleKey][] = $entry['key'];
-                    }
-                }
-            }
-            foreach ((array) ($catalog['protected_resources'] ?? []) as $resource) {
-                if (!is_array($resource) || !is_string($resource['key'] ?? null)) {
-                    continue;
-                }
-                foreach ((array) ($resource['operations'] ?? []) as $operation) {
-                    if (is_array($operation) && is_string($operation['key'] ?? null)) {
-                        $operations[$resource['key'] . "\0" . $operation['key']] = true;
-                    }
+            foreach ((array) ($catalog['permissions'] ?? []) as $entry) {
+                if (is_array($entry) && is_string($entry['key'] ?? null)) {
+                    $declared['pa_permission'][$moduleKey][] = $entry['key'];
                 }
             }
         }
-        Db::transaction(function () use ($declared, $operations, $moduleKeys, $invalidate): void {
+        Db::transaction(function () use ($declared, $moduleKeys, $invalidate): void {
             $now = $this->now();
             foreach ($declared as $table => $byModule) {
                 foreach ($moduleKeys as $moduleKey) {
                     $this->retireMissingKeys($table, $moduleKey, array_values(array_unique($byModule[$moduleKey] ?? [])), $now);
                 }
-            }
-            $rows = Db::table('pa_resource_operation')->alias('operation')
-                ->join('pa_protected_resource resource', 'resource.id=operation.protected_resource_id')
-                ->whereIn('resource.module_key', $moduleKeys)->where('operation.status', 'active')
-                ->field('operation.id,resource.key AS resource_key,operation.operation')->order('operation.id')->select()->toArray();
-            $missing = [];
-            foreach ($rows as $row) {
-                if (!isset($operations[(string) $row['resource_key'] . "\0" . (string) $row['operation']])) {
-                    $missing[] = (string) $row['id'];
-                }
-            }
-            if ($missing !== []) {
-                $this->deleteByForeignIds('pa_resource_operation_permission', 'resource_operation_id', $missing);
-                foreach (['pa_resource_operation_target_type', 'pa_resource_operation_condition'] as $table) {
-                    $this->updateByIds($table, $this->foreignIds($table, 'resource_operation_id', $missing), ['status' => 'retired']);
-                }
-                $this->updateByIds('pa_resource_operation', $missing, ['status' => 'retired', 'updated_at' => $now]);
             }
             if ($invalidate) {
                 app(ModuleAuthorizationCatalogSynchronizer::class)->invalidateTenantAuthorization($moduleKeys);
@@ -274,8 +254,8 @@ final readonly class CatalogLifecycleService
     public function activeModuleKeys(): array
     {
         $keys = [];
-        foreach (['pa_permission', 'pa_protected_resource', 'pa_target_type', 'pa_data_condition_definition', 'pa_menu_definition'] as $table) {
-            foreach (Db::table($table)->where('status', 'active')->distinct(true)->order('module_key')->column('module_key') as $key) {
+        foreach (['pa_permission', 'pa_system_menu'] as $table) {
+            foreach (Db::table($table)->where('status', 'active')->distinct(true)->order('module_key')->column('module_key') as $key) { // @phpstan-ignore peanut.rawDbQuery (The fixed table list contains only global permission and menu definitions.)
                 if (!in_array((string) $key, self::NON_MODULE_OWNERS, true)) {
                     $keys[(string) $key] = true;
                 }
@@ -293,37 +273,25 @@ final readonly class CatalogLifecycleService
     public function plan(array $moduleKeys, bool $purge): array
     {
         $permissions = $this->ids('pa_permission', $moduleKeys);
-        $resources = $this->ids('pa_protected_resource', $moduleKeys);
-        $targets = $this->ids('pa_target_type', $moduleKeys);
-        $conditions = $this->ids('pa_data_condition_definition', $moduleKeys);
-        $operations = $this->foreignIds('pa_resource_operation', 'protected_resource_id', $resources);
         $removed = [];
         $preserved = [];
-        $blockers = $this->crossModuleBlockers($moduleKeys, $permissions, $targets, $conditions, $operations, !$purge);
-        $this->append($removed, 'pa_api_endpoint', 'soft_retire', $this->activeIds('pa_api_endpoint', $moduleKeys));
+        $blockers = $this->crossModuleBlockers($moduleKeys, $permissions, $purge);
+        $this->append($removed, 'pa_system_api', 'soft_retire', $this->activeIds('pa_system_api', $moduleKeys));
         if ($purge) {
+            $menus = $this->menuRemovalRows($moduleKeys);
+            $blockers = [...$blockers, ...$this->menuRemovalBlockers($menus)];
             foreach ([
                 ['pa_role_permission', $this->roleBindingIds($permissions, false)],
                 ['pa_platform_role_permission', $this->roleBindingIds($permissions, true)],
                 ['pa_permission_api', $this->foreignIds('pa_permission_api', 'permission_id', $permissions)],
-                ['pa_menu_definition', $this->ids('pa_menu_definition', $moduleKeys)],
-                ['pa_resource_operation_permission', $this->foreignIds('pa_resource_operation_permission', 'resource_operation_id', $operations)],
-                ['pa_resource_operation_target_type', $this->foreignIds('pa_resource_operation_target_type', 'resource_operation_id', $operations)],
-                ['pa_resource_operation_condition', $this->foreignIds('pa_resource_operation_condition', 'resource_operation_id', $operations)],
-                ['pa_resource_operation', $operations], ['pa_protected_resource', $resources],
-                ['pa_target_type', $targets], ['pa_data_condition_definition', $conditions], ['pa_permission', $permissions],
+                ['pa_system_menu', array_column($menus, 'id')],
+                ['pa_permission', $permissions],
             ] as [$table, $ids]) {
                 $this->append($removed, $table, 'delete', $ids);
             }
         } else {
             foreach ([
-                ['pa_menu_definition', $this->activeIds('pa_menu_definition', $moduleKeys)],
-                ['pa_resource_operation_target_type', $this->activeForeignIds('pa_resource_operation_target_type', 'resource_operation_id', $operations)],
-                ['pa_resource_operation_condition', $this->activeForeignIds('pa_resource_operation_condition', 'resource_operation_id', $operations)],
-                ['pa_resource_operation', $this->activeForeignIds('pa_resource_operation', 'protected_resource_id', $resources)],
-                ['pa_protected_resource', $this->activeIds('pa_protected_resource', $moduleKeys)],
-                ['pa_target_type', $this->activeIds('pa_target_type', $moduleKeys)],
-                ['pa_data_condition_definition', $this->activeIds('pa_data_condition_definition', $moduleKeys)],
+                ['pa_system_menu', $this->activeIds('pa_system_menu', $moduleKeys)],
                 ['pa_permission', $this->activeIds('pa_permission', $moduleKeys)],
             ] as [$table, $ids]) {
                 $this->append($removed, $table, 'soft_retire', $ids);
@@ -340,29 +308,20 @@ final readonly class CatalogLifecycleService
     /** @param list<string> $moduleKeys */
     public function retire(array $moduleKeys, bool $invalidate = true): void
     {
+        \PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::invalidateRequestInstallations();
         Db::transaction(function () use ($moduleKeys, $invalidate): void {
             $now = $this->now();
             if ($moduleKeys !== []) {
-                Db::name('api_endpoint')->whereIn('module_key', $moduleKeys)->update([
+                Db::name('system_api')->whereIn('module_key', $moduleKeys)->where('status', 'active')->update([
                     'status' => 'retired', 'retired_at' => $now, 'updated_at' => $now,
                 ]);
             }
-            $permissions = $this->ids('pa_permission', $moduleKeys);
-            $resources = $this->ids('pa_protected_resource', $moduleKeys);
-            $operations = $this->foreignIds('pa_resource_operation', 'protected_resource_id', $resources);
+            $permissions = $this->activeIds('pa_permission', $moduleKeys);
             $this->updateByIds('pa_permission', $permissions, ['status' => 'retired', 'retired_at' => $now, 'updated_at' => $now]);
-            $this->updateByIds('pa_protected_resource', $resources, ['status' => 'retired', 'retired_at' => $now, 'updated_at' => $now]);
-            foreach (['pa_target_type', 'pa_data_condition_definition'] as $table) {
-                $this->updateByIds($table, $this->ids($table, $moduleKeys), ['status' => 'retired', 'updated_at' => $now]);
-            }
-            $this->updateByIds('pa_menu_definition', $this->ids('pa_menu_definition', $moduleKeys), [
+            $this->updateByIds('pa_system_menu', $this->activeIds('pa_system_menu', $moduleKeys), [
                 'status' => 'retired', 'updated_at' => $now,
                 'upstream_defaults_json' => Db::raw("JSON_SET(upstream_defaults_json, '$.status', 'retired')"),
             ]);
-            $this->updateByIds('pa_resource_operation', $operations, ['status' => 'retired', 'updated_at' => $now]);
-            foreach (['pa_resource_operation_target_type', 'pa_resource_operation_condition'] as $table) {
-                $this->updateByIds($table, $this->foreignIds($table, 'resource_operation_id', $operations), ['status' => 'retired']);
-            }
             if ($invalidate) {
                 app(ModuleAuthorizationCatalogSynchronizer::class)->invalidateTenantAuthorization($moduleKeys);
             }
@@ -372,27 +331,23 @@ final readonly class CatalogLifecycleService
     /** @param list<string> $moduleKeys */
     public function purge(array $moduleKeys, bool $invalidate = true): void
     {
+        \PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::invalidateRequestInstallations();
         Db::transaction(function () use ($moduleKeys, $invalidate): void {
             if ($moduleKeys !== []) {
-                Db::name('api_endpoint')->whereIn('module_key', $moduleKeys)->update([
+                Db::name('system_api')->whereIn('module_key', $moduleKeys)->where('status', 'active')->update([
                     'status' => 'retired', 'retired_at' => $this->now(), 'updated_at' => $this->now(),
                 ]);
             }
+            $menus = $this->menuRemovalRows($moduleKeys, true);
+            $blockers = $this->menuRemovalBlockers($menus, true);
+            if ($blockers !== []) {
+                throw new ModuleException($blockers[0]['code'], 'Menu bindings or role selections still reference this module; retire the module to preserve them.');
+            }
             $permissions = $this->ids('pa_permission', $moduleKeys);
-            $resources = $this->ids('pa_protected_resource', $moduleKeys);
-            $targets = $this->ids('pa_target_type', $moduleKeys);
-            $conditions = $this->ids('pa_data_condition_definition', $moduleKeys);
-            $operations = $this->foreignIds('pa_resource_operation', 'protected_resource_id', $resources);
             $this->deleteByForeignIds('pa_role_permission', 'permission_id', $permissions);
             $this->deleteByForeignIds('pa_platform_role_permission', 'permission_id', $permissions);
-            $this->deleteByIds('pa_menu_definition', $this->ids('pa_menu_definition', $moduleKeys));
-            foreach (['pa_resource_operation_permission', 'pa_resource_operation_target_type', 'pa_resource_operation_condition'] as $table) {
-                $this->deleteByForeignIds($table, 'resource_operation_id', $operations);
-            }
-            $this->deleteByIds('pa_resource_operation', $operations);
-            $this->deleteByIds('pa_protected_resource', $resources);
-            $this->deleteByIds('pa_target_type', $targets);
-            $this->deleteByIds('pa_data_condition_definition', $conditions);
+            $this->deleteByIds('pa_system_menu', array_column($menus, 'id'));
+            $this->deleteByForeignIds('pa_permission_api', 'permission_id', $permissions);
             $this->deleteByIds('pa_permission', $permissions);
             if ($invalidate) {
                 app(ModuleAuthorizationCatalogSynchronizer::class)->invalidateTenantAuthorization($moduleKeys);
@@ -400,28 +355,55 @@ final readonly class CatalogLifecycleService
         });
     }
 
+    /** @return list<array{id:int|string,key:string,scope:string}> */
+    private function menuRemovalRows(array $moduleKeys, bool $lock = false): array
+    {
+        return $moduleKeys === [] ? [] : Db::name('system_menu')->whereIn('module_key', $moduleKeys)
+            ->field('id,key,scope')->order('id')->lock($lock)->select()->toArray();
+    }
+
+    /** @return list<array{code:string,identifiers:list<string>}> */
+    private function menuRemovalBlockers(array $menus, bool $lock = false): array
+    {
+        $platformKeys = array_column(array_filter($menus, static fn(array $row): bool => $row['scope'] === 'platform'), 'key');
+        $references = MenuRemovalReferences::read(array_column($menus, 'id'), $platformKeys, $lock);
+        $blockers = [];
+        foreach ([
+            'menu_api_binding_state' => 'MODULE_CATALOG_MENU_API_CONFIGURATION_REFERENCE',
+            'menu_api_binding' => 'MODULE_CATALOG_MENU_API_BINDING_REFERENCE',
+            'tenant_role_node' => 'MODULE_CATALOG_TENANT_ROLE_NODE_REFERENCE',
+            'tenant_node_capability' => 'MODULE_CATALOG_TENANT_NODE_CAPABILITY_REFERENCE',
+            'platform_role_node' => 'MODULE_CATALOG_PLATFORM_ROLE_NODE_REFERENCE',
+        ] as $table => $code) {
+            if (($references[$table] ?? []) === []) {
+                continue;
+            }
+            $ids = array_map(static function (array $row): string {
+                return implode(';', array_map(static fn(string $field, mixed $value): string =>
+                    $field . '=' . $value, array_keys($row), array_values($row)));
+            }, $references[$table]);
+            sort($ids, SORT_STRING);
+            $blockers[] = ['code' => $code, 'identifiers' => $ids];
+        }
+        return $blockers;
+    }
+
     /** @return list<string> */
     private function ids(string $table, array $moduleKeys): array
     {
-        return $moduleKeys === [] ? [] : array_map('strval', Db::table($table)->whereIn('module_key', $moduleKeys)->order('id')->column('id'));
+        return $moduleKeys === [] ? [] : array_map('strval', Db::table($table)->whereIn('module_key', $moduleKeys)->order('id')->column('id')); // @phpstan-ignore peanut.rawDbQuery (The private lifecycle caller supplies an owned catalog table and selected module keys.)
     }
 
     /** @return list<string> */
     private function activeIds(string $table, array $moduleKeys): array
     {
-        return $moduleKeys === [] ? [] : array_map('strval', Db::table($table)->whereIn('module_key', $moduleKeys)->where('status', 'active')->order('id')->column('id'));
+        return $moduleKeys === [] ? [] : array_map('strval', Db::table($table)->whereIn('module_key', $moduleKeys)->where('status', 'active')->order('id')->column('id')); // @phpstan-ignore peanut.rawDbQuery (The private retirement plan enumerates active global catalog rows of the selected modules.)
     }
 
     /** @return list<string> */
     private function foreignIds(string $table, string $column, array $ids): array
     {
-        return $ids === [] ? [] : array_map('strval', Db::table($table)->whereIn($column, $ids)->order('id')->column('id'));
-    }
-
-    /** @return list<string> */
-    private function activeForeignIds(string $table, string $column, array $ids): array
-    {
-        return $ids === [] ? [] : array_map('strval', Db::table($table)->whereIn($column, $ids)->where('status', 'active')->order('id')->column('id'));
+        return $ids === [] ? [] : array_map('strval', Db::table($table)->whereIn($column, $ids)->order('id')->column('id')); // @phpstan-ignore peanut.rawDbQuery (The purge plan selects fixed catalog relations via IDs of the selected module permissions.)
     }
 
     /** @return list<string> */
@@ -432,7 +414,7 @@ final readonly class CatalogLifecycleService
         }
         $table = $platform ? 'pa_platform_role_permission' : 'pa_role_permission';
         $fields = $platform ? 'platform_role_id,permission_id' : 'tenant_id,role_id,permission_id';
-        $rows = Db::table($table)->whereIn('permission_id', $permissionIds)->field($fields)->select()->toArray();
+        $rows = Db::table($table)->whereIn('permission_id', $permissionIds)->field($fields)->select()->toArray(); // @phpstan-ignore peanut.rawDbQuery (Module-wide purge planning enumerates every role grant to the selected global permission IDs, including tenant grants.)
         $ids = array_map(static fn(array $row): string => $platform
             ? 'platform_role_id=' . $row['platform_role_id'] . ';permission_id=' . $row['permission_id']
             : 'tenant_id=' . $row['tenant_id'] . ';role_id=' . $row['role_id'] . ';permission_id=' . $row['permission_id'], $rows);
@@ -441,20 +423,31 @@ final readonly class CatalogLifecycleService
     }
 
     /** @return list<array{code:string,identifiers:list<string>}> */
-    private function crossModuleBlockers(array $moduleKeys, array $permissionIds, array $targetIds, array $conditionIds, array $operationIds, bool $activeOperationsOnly): array
+    private function crossModuleBlockers(array $moduleKeys, array $permissionIds, bool $purge): array
     {
         $checks = [];
         if ($moduleKeys !== [] && $permissionIds !== []) {
-            $checks['MODULE_CATALOG_EXTERNAL_MENU_REFERENCE'] = Db::table('pa_menu_definition')->whereNotIn('module_key', $moduleKeys)->whereIn('required_permission_id', $permissionIds)->order('id')->column('id');
-        }
-        if ($permissionIds !== []) {
-            $checks['MODULE_CATALOG_EXTERNAL_PERMISSION_REFERENCE'] = $this->externalOperationReferenceIds('pa_resource_operation_permission', 'permission_id', $permissionIds, $operationIds, $activeOperationsOnly);
-        }
-        if ($targetIds !== []) {
-            $checks['MODULE_CATALOG_EXTERNAL_TARGET_REFERENCE'] = $this->externalOperationReferenceIds('pa_resource_operation_target_type', 'target_type_id', $targetIds, $operationIds, $activeOperationsOnly);
-        }
-        if ($conditionIds !== []) {
-            $checks['MODULE_CATALOG_EXTERNAL_CONDITION_REFERENCE'] = $this->externalOperationReferenceIds('pa_resource_operation_condition', 'condition_definition_id', $conditionIds, $operationIds, $activeOperationsOnly);
+            $menu = Db::table('pa_system_menu');
+            $hasInstancePermission = in_array('instance_permission_id', $menu->getTableFields(), true);
+            $checks['MODULE_CATALOG_EXTERNAL_MENU_REFERENCE'] = $menu->whereNotIn('module_key', $moduleKeys)
+                ->where(static function ($query) use ($permissionIds, $hasInstancePermission): void {
+                    $query->whereIn('required_permission_id', $permissionIds);
+                    if ($hasInstancePermission) {
+                        $query->whereOr('instance_permission_id', 'in', $permissionIds);
+                    }
+                })
+                ->order('id')->column('id');
+            if ($purge) {
+                $planPermissions = Db::name('plan_permission')->alias('selection')
+                    ->join('permission permission', 'permission.key = selection.permission_key')
+                    ->whereIn('permission.id', $permissionIds)
+                    ->field('selection.plan_id,selection.permission_key')
+                    ->order('selection.plan_id,selection.permission_key')->select()->toArray();
+                $checks['MODULE_CATALOG_PLAN_PERMISSION_REFERENCE'] = array_map(
+                    static fn(array $row): string => 'plan_id=' . $row['plan_id'] . ';permission_key=' . $row['permission_key'],
+                    $planPermissions,
+                );
+            }
         }
         $blockers = [];
         foreach ($checks as $code => $ids) {
@@ -465,39 +458,15 @@ final readonly class CatalogLifecycleService
         return $blockers;
     }
 
-    /** With no selected operations, every reference to a selected definition is external.
-     * @return list<string>
-     */
-    private function externalOperationReferenceIds(string $table, string $column, array $definitionIds, array $operationIds, bool $activeOperationsOnly): array
-    {
-        $query = Db::table($table)->alias('reference')->whereIn('reference.' . $column, $definitionIds);
-        if ($operationIds !== []) {
-            $query->whereNotIn('reference.resource_operation_id', $operationIds);
-        }
-        // Retiring keeps historical references; purging must still reject every physical reference.
-        if ($activeOperationsOnly) {
-            $query->join('pa_resource_operation operation', 'operation.id=reference.resource_operation_id')
-                ->where('operation.status', 'active');
-        }
-        return array_map('strval', $query->order('reference.id')->column('reference.id'));
-    }
-
     private function append(array &$entries, string $table, string $action, array $ids, bool $includeEmpty = false): void
     {
         sort($ids, SORT_STRING);
         if ($ids !== [] || $includeEmpty) {
             $resource = match ($table) {
-                'pa_api_endpoint' => 'api-endpoints',
+                'pa_system_api' => 'api-endpoints',
                 'pa_permission_api' => 'permission-api-bindings',
                 'pa_permission' => 'permissions',
-                'pa_protected_resource' => 'protected-resources',
-                'pa_target_type' => 'target-types',
-                'pa_data_condition_definition' => 'data-conditions',
-                'pa_menu_definition' => 'menu-definitions',
-                'pa_resource_operation' => 'resource-operations',
-                'pa_resource_operation_permission' => 'operation-permissions',
-                'pa_resource_operation_target_type' => 'operation-targets',
-                'pa_resource_operation_condition' => 'operation-conditions',
+                'pa_system_menu' => 'menu-definitions',
                 'pa_role_permission' => 'tenant-role-grants',
                 'pa_platform_role_permission' => 'platform-role-grants',
                 default => throw new \LogicException('IDENTITY_CATALOG_RESOURCE_UNDECLARED'),
@@ -514,32 +483,32 @@ final readonly class CatalogLifecycleService
     private function updateByIds(string $table, array $ids, array $values): void
     {
         if ($ids !== []) {
-            Db::table($table)->whereIn('id', $ids)->update($values);
+            Db::table($table)->whereIn('id', $ids)->update($values); // @phpstan-ignore peanut.rawDbQuery (The lifecycle updates only IDs already selected from module-owned global catalog definitions.)
         }
     }
 
     private function deleteByIds(string $table, array $ids): void
     {
         if ($ids !== []) {
-            Db::table($table)->whereIn('id', $ids)->delete();
+            Db::table($table)->whereIn('id', $ids)->delete(); // @phpstan-ignore peanut.rawDbQuery (Purge deletes only IDs already selected from global definitions of the requested modules.)
         }
     }
 
     private function deleteByForeignIds(string $table, string $column, array $ids): void
     {
         if ($ids !== []) {
-            Db::table($table)->whereIn($column, $ids)->delete();
+            Db::table($table)->whereIn($column, $ids)->delete(); // @phpstan-ignore peanut.rawDbQuery (Module purge removes dependent bindings only for the selected global permission IDs, across all affected tenants.)
         }
     }
 
     private function retireMissingKeys(string $table, string $moduleKey, array $activeKeys, string $now): void
     {
-        $query = Db::table($table)->where('module_key', $moduleKey)->where('status', 'active');
+        $query = Db::table($table)->where('module_key', $moduleKey)->where('status', 'active'); // @phpstan-ignore peanut.rawDbQuery (Missing-key retirement targets the selected module's global permission catalog only.)
         if ($activeKeys !== []) {
             $query->whereNotIn('key', $activeKeys);
         }
         $values = ['status' => 'retired', 'updated_at' => $now];
-        if (in_array($table, ['pa_permission', 'pa_protected_resource'], true)) {
+        if ($table === 'pa_permission') {
             $values['retired_at'] = $now;
         }
         $query->update($values);

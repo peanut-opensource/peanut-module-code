@@ -43,9 +43,12 @@ final class DocumentRevisionCommentTest extends TestCase
     private DocumentCommands $commands;
     private DocumentQueries $queries;
     private DocumentRevisionComments $comments;
+    private DocumentCommentFixture\Audit $audit;
     private string $directory;
     private int $sequence = 0;
     private array $disabled = [];
+    private bool $collaborationEnabled = false;
+    private PeanutAdmin\Modules\Document\Contract\DocumentAcceptedWriteProvider $collaboration;
 
     protected function setUp(): void
     {
@@ -83,6 +86,11 @@ final class DocumentRevisionCommentTest extends TestCase
         DocumentCommentFixture\schema(
             $server . '/app/modules/peanut/document/database/migrations/20261107100007_document_revision_comments.php',
             ['document_comment_thread','document_comment_message','document_comment_operation'],
+            $server . '/app/modules/peanut/document/database/migrations/20261116000007_document_revision_suggestions.php',
+        );
+        DocumentCommentFixture\schema(
+            $server . '/app/modules/peanut/document/database/migrations/20261116000007_document_revision_suggestions.php',
+            ['document_change'],
         );
         $contexts = new ExecutionContextStore();
         $current = new CurrentExecutionContext($contexts);
@@ -109,7 +117,7 @@ final class DocumentRevisionCommentTest extends TestCase
         $modules->method('tenantModule')->willReturnCallback(fn(int $tenant, string $key) => new TenantModuleRecord(
             $tenant,
             $key,
-            $key === 'peanut.collaboration' || isset($this->disabled[$key]) ? 'disabled' : 'enabled',
+            ($key === 'peanut.collaboration' && !$this->collaborationEnabled) || isset($this->disabled[$key]) ? 'disabled' : 'enabled',
             null,
             null,
             1,
@@ -124,22 +132,24 @@ final class DocumentRevisionCommentTest extends TestCase
             self::assertSame([], $keys, 'Actual public source verification reaches the File boundary with no resources');
         });
         $unused = static fn(string $class): object => (new ReflectionClass($class))->newInstanceWithoutConstructor();
+        $this->collaboration = $this->createStub(PeanutAdmin\Modules\Document\Contract\DocumentAcceptedWriteProvider::class);
+        $this->app->instance($this->collaboration::class, $this->collaboration);
         $documents = new DocumentService(
             $this->authorization,
             $references,
             $this->createStub(FileDocumentSnapshots::class),
             $this->createStub(FileStorage::class),
-            new DocumentCommentFixture\Audit(),
+            $this->audit = new DocumentCommentFixture\Audit(),
             $unused(PeanutAdmin\Modules\ContentTools\Service\ContentCapabilitiesService::class),
             $contexts,
-            $unused(PeanutAdmin\Modules\Document\Service\DocumentAcceptedWriteRegistry::class),
+            new PeanutAdmin\Modules\Document\Service\DocumentAcceptedWriteRegistry($this->app, $this->collaboration::class),
             $owners,
             $this->fence,
             $modules,
         );
         $this->commands = $documents;
         $this->queries = $documents;
-        $this->comments = new DocumentRevisionCommentService($this->authorization, $documents, $owners, $this->fence);
+        $this->comments = new DocumentRevisionCommentService($this->authorization, $documents, $owners, $this->fence, $documents, $this->audit, $references);
         $this->app->instance(DocumentRevisionComments::class, $this->comments);
         $this->app->instance(DocumentRevisionCommentService::class, $this->comments);
         self::assertSame(DocumentRevisionCommentService::class, (new PeanutAdmin\Modules\Document\ModuleProvider())->bindings()[DocumentRevisionComments::class]);
@@ -208,7 +218,7 @@ final class DocumentRevisionCommentTest extends TestCase
     {
         $state = [];
         foreach (['document','document_state','document_revision','document_file_ref','document_resource_binding','document_operation',
-            'document_comment_thread','document_comment_message','document_comment_operation'] as $table) {
+            'document_comment_thread','document_comment_message','document_comment_operation','document_change'] as $table) {
             $state[$table] = Db::query('SELECT * FROM pa_' . $table . ' ORDER BY 1');
         }
         return $state;
@@ -226,6 +236,624 @@ final class DocumentRevisionCommentTest extends TestCase
         self::assertFalse(Db::connect()->getPdo()->inTransaction());
     }
 
+
+    /** Real Document orchestration/rows; the external collaboration transport and Yjs capture alone are synthetic. */
+    private function collaborativeSuggestion(string $failure): array
+    {
+        $revision = $this->revision();
+        $created = $this->suggestion($revision);
+        $this->collaborationEnabled = true;
+        Db::name('document')->where('id', $revision['document_id'])->update(['collaboration_enabled' => 1, 'lease_epoch' => 1]);
+        $baselineBinary = 'synthetic-external-yjs-baseline';
+        Db::name('document_state')->where('document_id', $revision['document_id'])->update([
+            'yjs_state_binary' => $baselineBinary, 'state_sha256' => hash('sha256', $baselineBinary),
+        ]);
+        $boundary = (object) ['failure' => $failure, 'prepare' => 0, 'drain' => 0, 'apply' => 0, 'consume' => 0, 'release' => 0];
+        $this->collaboration->method('prepareBusinessBarrier')->willReturnCallback(function ($actor, $id, $owner, $action, $operation, $hash, $seq, $auth, $ownerRevision) use ($boundary) {
+            self::assertTrue(Db::connect()->getPdo()->inTransaction());
+            ++$boundary->prepare;
+            $doc = Db::name('document')->where('id', $id)->find();
+            return new PeanutAdmin\Modules\Document\Contract\BusinessBarrierPlan([
+                'protocol' => 2, 'binding' => ['instance_id' => 'synthetic-comments', 'edition' => 'multi-tenant',
+                    'tenant_id' => $actor->tenantId, 'document_id' => $id,
+                    'owner' => ['module_key' => $owner->moduleKey, 'object_type' => $owner->objectType, 'object_id' => $owner->objectId, 'slot' => $owner->slot]],
+                'operation_id' => $operation, 'action' => $action, 'input_sha256' => $hash,
+                'barrier_key' => str_repeat('b', 64), 'room_key' => str_repeat('c', 64),
+                'service_instance_id' => 'synthetic-collaboration', 'control_mode' => 'native',
+                'holder_key' => '00000000-0000-4000-8000-000000000001', 'lease_epoch' => (int) $doc['lease_epoch'],
+                'base_state_seq' => $seq, 'base_auth_revision' => $auth, 'owner_revision' => $ownerRevision, 'deadline' => time() + 60,
+            ]);
+        });
+        $this->collaboration->method('drainBusinessBarrier')->willReturnCallback(static function ($plan) use ($boundary): void {
+            self::assertFalse(Db::connect()->getPdo()->inTransaction());
+            ++$boundary->drain;
+            if (in_array($boundary->failure, ['COLLABORATION_CONTROL_UNCONFIRMED', 'COLLABORATION_HOLDER_CHANGED'], true)) {
+                throw BusinessException::conflict($boundary->failure, 'Synthetic external drain refusal');
+            }
+        });
+        $this->collaboration->method('lockDrainedBusinessBarrier')->willReturnCallback(static function ($actor, $plan) use ($baselineBinary, $boundary) {
+            self::assertTrue(Db::connect()->getPdo()->inTransaction());
+            if (str_starts_with($boundary->failure, 'progress')) throw BusinessException::conflict('COLLABORATION_BARRIER_NOT_DURABLE', 'Synthetic native loaded-progress mismatch');
+            return new PeanutAdmin\Modules\Document\Contract\DrainedBusinessBarrier($plan, $plan->data['base_state_seq'], hash('sha256', $baselineBinary), null, 0);
+        });
+        $this->collaboration->method('lockUnsentSuggestionCancellation')->willReturnCallback(static fn($actor, $plan) =>
+            new PeanutAdmin\Modules\Document\Contract\UnsentSuggestionCancellation($plan, $plan->data['base_state_seq'], hash('sha256', $baselineBinary), 'store:previous-room', 1));
+        $this->collaboration->method('consumeUnsentSuggestionCancellation')->willReturnCallback(static function ($proof, $receipt) use ($boundary): void {
+            self::assertTrue(Db::connect()->getPdo()->inTransaction());
+            self::assertTrue($receipt->data['cancelled']);
+            self::assertArrayNotHasKey('revision_id', $receipt->data);
+            self::assertSame($proof->stateSeq, $receipt->data['state_seq']);
+            self::assertSame($proof->binarySha256, $receipt->data['binary_sha256']);
+            ++$boundary->consume;
+        });
+        $this->collaboration->method('applySuggestion')->willReturnCallback(static function ($plan, $candidate, $baselineHash) use ($boundary, $baselineBinary) {
+            self::assertFalse(Db::connect()->getPdo()->inTransaction());
+            ++$boundary->apply;
+            if (in_array($boundary->failure, ['cancel', 'cancel-release'], true)) throw BusinessException::conflict('SUGGESTION_BASELINE_CONFLICT', 'Synthetic signed pre-mutation refusal');
+            $projection = RichTextProjection::fromStructured($candidate);
+            $binary = 'synthetic-external-yjs-applied';
+            return new PeanutAdmin\Modules\Document\Contract\SuggestionAppliedCapture($plan, [
+                'protocol' => 2, 'operation_id' => $plan->data['operation_id'], 'input_sha256' => $plan->data['input_sha256'],
+                'room_key' => $plan->data['room_key'], 'holder_key' => $plan->data['holder_key'], 'lease_epoch' => $plan->data['lease_epoch'],
+                'phase' => 'suggestion_applied', 'base_state_seq' => $plan->data['base_state_seq'], 'actor_member_id' => 11,
+                'structured_content' => $candidate, 'baseline_binary_sha256' => hash('sha256', $baselineBinary),
+                'baseline_projection_sha256' => $baselineHash, 'binary_sha256' => hash('sha256', $binary),
+                'projection_sha256' => hash('sha256', $projection->json),
+                'reference_digest' => PeanutAdmin\Modules\Document\Contract\AcceptedStoreInput::referencesDigest($projection->fileReferences),
+                'binary_base64' => base64_encode($binary), 'snapshot_base64' => base64_encode('synthetic-external-yjs-snapshot'),
+            ]);
+        });
+        $this->collaboration->method('verifySuggestionCapture')->willReturnCallback(function ($actor, $capture) use ($boundary): void {
+            self::assertTrue(Db::connect()->getPdo()->inTransaction());
+            if ($boundary->failure === 'final-edit') $this->owner->denied['11:edit'] = true;
+        });
+        $this->collaboration->method('consumeBusinessBarrier')->willReturnCallback(static function ($proof, $receipt) use ($boundary): void {
+            self::assertTrue(Db::connect()->getPdo()->inTransaction());
+            ++$boundary->consume;
+        });
+        $this->collaboration->method('fencedReferenceReservations')->willReturn([]);
+        $this->collaboration->method('releaseBusinessBarrier')->willReturnCallback(static function ($plan, $receipt) use ($boundary): void {
+            self::assertFalse(Db::connect()->getPdo()->inTransaction());
+            ++$boundary->release;
+            if (in_array($boundary->failure, ['release', 'cancel-release', 'progress-release'], true)) throw BusinessException::conflict('COLLABORATION_RELEASE_UNCONFIRMED', 'Synthetic external lost release');
+        });
+        return [$revision, $created, $this->transition($created, 'collaboration-accept') + ['expected_state_seq' => 1], $boundary];
+    }
+
+    public function testLoadedProgressCancellationKeepsOriginalRequestUntilReleaseAckAndNeverApplies(): void
+    {
+        [$revision, $created, $input, $boundary] = $this->collaborativeSuggestion('progress-release');
+        $before = $this->state();
+        $this->unconfirmedSuggestion($revision, $input, 'COLLABORATION_RELEASE_UNCONFIRMED');
+        self::assertSame(0, $boundary->apply);
+        self::assertSame(1, $boundary->consume);
+        $after = $this->state();
+        self::assertSame($before['document_state'], $after['document_state']);
+        self::assertSame($before['document_revision'], $after['document_revision']);
+        self::assertSame($before['document_change'], $after['document_change']);
+        self::assertSame('pending', $after['document_comment_thread'][0]['decision']);
+        self::assertSame($before['document_comment_thread'][0]['candidate_json'], $after['document_comment_thread'][0]['candidate_json']);
+        $op = array_values(array_filter($after['document_operation'], static fn($row) => $row['action'] === 'suggestion.accept'))[0];
+        self::assertSame('completed', $op['phase']);
+        self::assertNull($op['released_at']);
+        self::assertTrue(json_decode($op['result_json'], true, 64, JSON_THROW_ON_ERROR)['cancelled']);
+        $original = $op['command_input_json'];
+        $boundary->failure = 'progress';
+        try {
+            $this->comments->acceptSuggestion($this->sessions->actor(), $revision['document_id'], $revision['revision_id'], $input);
+            self::fail('Cancellation is exposed only after its original release ACK');
+        } catch (BusinessException $error) {
+            self::assertSame(PeanutAdmin\Modules\Document\Contract\UnsentSuggestionCancellation::CODE, $error->errorCode);
+        }
+        $op = Db::name('document_operation')->where('document_id', $revision['document_id'])->where('action', 'suggestion.accept')->find();
+        self::assertNotNull($op['released_at']);
+        self::assertSame($original, $op['command_input_json']);
+        self::assertSame(1, $boundary->prepare);
+        self::assertSame(1, $boundary->drain);
+        self::assertSame(0, $boundary->apply);
+        self::assertSame(2, $boundary->release);
+    }
+
+    /** Real PHP provider/Document rows; only the original native drain receipt is synthetic. */
+    private function nativeLoadedProgressFixture(): array
+    {
+        [$revision, , $input] = $this->collaborativeSuggestion('COLLABORATION_CONTROL_UNCONFIRMED');
+        $this->unconfirmedSuggestion($revision, $input, 'COLLABORATION_CONTROL_UNCONFIRMED');
+        $server = dirname(__DIR__, 4);
+        DocumentCommentFixture\schema($server . '/app/modules/peanut/collaboration/database/migrations/20261102000008_initial_collaboration_schema.php',
+            ['collaboration_room','collaboration_connection','collaboration_barrier']);
+        $op = Db::name('document_operation')->where('document_id', $revision['document_id'])->where('action', 'suggestion.accept')->find();
+        $plan = new PeanutAdmin\Modules\Document\Contract\BusinessBarrierPlan(json_decode($op['barrier_plan_json'], true, 64, JSON_THROW_ON_ERROR));
+        $state = Db::name('document_state')->where('document_id', $revision['document_id'])->find();
+        $receipt = ['document_id' => $revision['document_id'],'store_id' => 'store:previous-room','lease_epoch' => $plan->data['lease_epoch'],
+            'state_seq' => (int) $state['state_seq'],'binary_sha256' => $state['state_sha256'],'target_progress' => 1];
+        Db::name('document_operation')->insert(['tenant_id' => 1,'document_id' => $revision['document_id'],'operation_id' => $receipt['store_id'],
+            'action' => 'collaboration.store','input_sha256' => str_repeat('a', 64),'result_json' => json_encode($receipt, JSON_THROW_ON_ERROR),'created_at' => '2026-11-16 00:00:00']);
+        Db::name('document_state')->where('document_id', $revision['document_id'])->update(['last_store_id' => $receipt['store_id']]);
+        $roomId = Db::name('collaboration_room')->insertGetId(['tenant_id' => 1,'instance_id' => $plan->data['binding']['instance_id'],
+            'edition' => 'multi-tenant','document_id' => $revision['document_id'],'room_key' => $plan->data['room_key'],
+            'binding_json' => json_encode($plan->data['binding'], JSON_THROW_ON_ERROR),'service_instance_id' => $plan->data['service_instance_id'],
+            'holder_key' => $plan->data['holder_key'],'lease_epoch' => $plan->data['lease_epoch'],'lease_expires_at' => '2026-11-16 00:01:00',
+            'status' => 'draining','persisted_state_seq' => $state['state_seq'],'baseline_sha256' => $state['state_sha256'],
+            'created_at' => '2026-11-16 00:00:00','updated_at' => '2026-11-16 00:00:00','protocol_version' => 2]);
+        $reply = array_intersect_key($plan->data, array_flip(['protocol','operation_id','input_sha256','room_key','holder_key','lease_epoch']))
+            + ['phase' => 'drained','store_id' => $receipt['store_id'],'state_seq' => (int) $state['state_seq'],
+                'binary_sha256' => $state['state_sha256'],'target_progress' => 0,'snapshot_base64' => base64_encode('synthetic-native-snapshot')];
+        Db::name('collaboration_barrier')->insert(['tenant_id' => 1,'room_id' => $roomId,'barrier_key' => $plan->data['barrier_key'],
+            'lease_epoch' => $plan->data['lease_epoch'],'purpose' => 'version','status' => 'draining','input_sha256' => $plan->hash(),
+            'business_plan_json' => json_encode($plan->data, JSON_THROW_ON_ERROR),'drained_receipt_json' => json_encode($reply, JSON_THROW_ON_ERROR),
+            'created_at' => '2026-11-16 00:00:00','expires_at' => '2026-11-16 00:01:00']);
+        $class = new ReflectionClass(PeanutAdmin\Modules\Collaboration\Service\NativeCollaborationProvider::class);
+        $provider = $class->newInstanceWithoutConstructor();
+        $contexts = $this->app->make(ExecutionContextStore::class);
+        foreach (['execution' => $contexts,'commits' => new PeanutAdmin\Modules\Document\Service\DocumentAcceptedCommitQuery($contexts),'businessProofs' => new WeakMap()] as $name => $value) {
+            $class->getProperty($name)->setValue($provider, $value);
+        }
+        return [$provider, $plan, $reply, $revision];
+    }
+
+    public function testNativeLoadedProgressProofOnlyCancelsUnchangedBytesAndSequence(): void
+    {
+        [$provider, $plan, $reply, $revision] = $this->nativeLoadedProgressFixture();
+        $before = $this->state();
+        $this->authorization->run($this->sessions->actor(), function (TenantContext $actor) use ($provider, $plan, $reply): void {
+            Db::transaction(function () use ($actor, $provider, $plan, $reply): void {
+                try {
+                    $provider->lockDrainedBusinessBarrier($actor, $plan);
+                    self::fail('Ordinary accepted-write proof must still reject the progress mismatch');
+                } catch (BusinessException $error) {
+                    self::assertSame('COLLABORATION_BARRIER_NOT_DURABLE', $error->errorCode);
+                }
+                $proof = $provider->lockUnsentSuggestionCancellation($actor, $plan);
+                self::assertNotInstanceOf(PeanutAdmin\Modules\Document\Contract\DrainedBusinessBarrier::class, $proof);
+                $result = ['document_id' => $plan->data['binding']['document_id'],'content_kind' => 'rich_text','schema_version' => RichTextProjection::SCHEMA,
+                    'status' => 'active','state_seq' => $proof->stateSeq,'auth_revision' => $plan->data['base_auth_revision'] + 1,
+                    'operation_id' => $plan->data['operation_id'],'phase' => 'completed','lease_epoch' => $plan->data['lease_epoch'] + 1,
+                    'binary_sha256' => $proof->binarySha256,'store_id' => $proof->storeId,'target_progress' => $proof->targetProgress,
+                    'cancelled' => true,'conflict_code' => PeanutAdmin\Modules\Document\Contract\UnsentSuggestionCancellation::CODE];
+                $receipt = new PeanutAdmin\Modules\Document\Contract\DocumentBusinessReceipt($plan, $result);
+                $forged = new PeanutAdmin\Modules\Document\Contract\UnsentSuggestionCancellation($plan, $proof->stateSeq, $proof->binarySha256, $proof->storeId, $proof->targetProgress);
+                try {
+                    $provider->consumeUnsentSuggestionCancellation($forged, $receipt);
+                    self::fail('Constructing a DTO cannot issue a consumable proof');
+                } catch (BusinessException $error) {
+                    self::assertSame('DOCUMENT_SUGGESTION_CANCELLATION_ONLY', $error->errorCode);
+                }
+                $accepted = $result;
+                unset($accepted['cancelled'], $accepted['conflict_code']);
+                $accepted += ['revision_id' => 99,'revision_no' => 2,'source_state_seq' => $proof->stateSeq,'digest' => str_repeat('a', 64)];
+                try {
+                    $provider->consumeUnsentSuggestionCancellation($proof, new PeanutAdmin\Modules\Document\Contract\DocumentBusinessReceipt($plan, $accepted));
+                    self::fail('Cancellation proof cannot consume an accepted revision');
+                } catch (BusinessException $error) {
+                    self::assertSame('DOCUMENT_SUGGESTION_CANCELLATION_ONLY', $error->errorCode);
+                }
+                foreach (['state_seq' => $proof->stateSeq + 1,'binary_sha256' => str_repeat('f', 64)] as $field => $changed) {
+                    try {
+                        $provider->consumeUnsentSuggestionCancellation($proof, new PeanutAdmin\Modules\Document\Contract\DocumentBusinessReceipt($plan, [$field => $changed] + $result));
+                        self::fail('Cancellation cannot change ' . $field);
+                    } catch (BusinessException $error) {
+                        self::assertSame('DOCUMENT_SUGGESTION_CANCELLATION_ONLY', $error->errorCode);
+                    }
+                }
+                Db::name('document')->where('id', $result['document_id'])->update(['auth_revision' => $result['auth_revision'],'lease_epoch' => $result['lease_epoch']]);
+                Db::name('document_operation')->where('operation_id', $plan->data['operation_id'])->update(['phase' => 'completed','result_json' => json_encode($result, JSON_THROW_ON_ERROR)]);
+                foreach (['suggestion_command_sha256','suggestion_capture','suggestion_rejected'] as $key) {
+                    Db::name('collaboration_barrier')->where('barrier_key', $plan->data['barrier_key'])->update(['drained_receipt_json' => json_encode([$key => null] + $reply, JSON_THROW_ON_ERROR)]);
+                    try {
+                        $provider->consumeUnsentSuggestionCancellation($proof, $receipt);
+                        self::fail('A dispatched command cannot consume a cancellation proof');
+                    } catch (BusinessException $error) {
+                        self::assertSame('DOCUMENT_SUGGESTION_APPLICATION_UNCONFIRMED', $error->errorCode);
+                    }
+                }
+                Db::name('collaboration_barrier')->where('barrier_key', $plan->data['barrier_key'])->update(['drained_receipt_json' => json_encode($reply, JSON_THROW_ON_ERROR)]);
+                $provider->consumeUnsentSuggestionCancellation($proof, $receipt);
+                $barrier = Db::name('collaboration_barrier')->where('barrier_key', $plan->data['barrier_key'])->find();
+                self::assertSame($reply, json_decode($barrier['drained_receipt_json'], true, 64, JSON_THROW_ON_ERROR));
+                self::assertTrue(json_decode($barrier['business_result_json'], true, 64, JSON_THROW_ON_ERROR)['cancelled']);
+                try {
+                    $provider->consumeUnsentSuggestionCancellation($proof, $receipt);
+                    self::fail('The same proof is single use');
+                } catch (BusinessException $error) {
+                    self::assertSame('DOCUMENT_SUGGESTION_CANCELLATION_ONLY', $error->errorCode);
+                }
+            });
+        });
+        $after = $this->state();
+        foreach (['document_state','document_revision','document_change'] as $table) self::assertSame($before[$table], $after[$table]);
+    }
+
+    #[DataProvider('nativeProgressCancellationRefusals')]
+    public function testNativeLoadedProgressCancellationRejectsAnyOtherMismatch(string $change): void
+    {
+        [$provider, $plan, $reply, $revision] = $this->nativeLoadedProgressFixture();
+        if ($change === 'other-action') $plan = new PeanutAdmin\Modules\Document\Contract\BusinessBarrierPlan(['action' => 'version.restore'] + $plan->data);
+        if (in_array($change, ['suggestion_command_sha256','suggestion_capture','suggestion_rejected'], true)) $reply[$change] = null;
+        if ($change === 'drained-progress') $reply['target_progress'] = 1;
+        if ($change === 'drained-sequence') ++$reply['state_seq'];
+        if ($change === 'drained-binary') $reply['binary_sha256'] = str_repeat('f', 64);
+        Db::name('collaboration_barrier')->where('barrier_key', $plan->data['barrier_key'])->update(['drained_receipt_json' => json_encode($reply, JSON_THROW_ON_ERROR)]);
+        $store = Db::name('document_operation')->where('operation_id', $reply['store_id'])->find();
+        $receipt = json_decode($store['result_json'], true, 64, JSON_THROW_ON_ERROR);
+        if ($change === 'store-progress') $receipt['target_progress'] = 0;
+        if ($change === 'store-epoch') ++$receipt['lease_epoch'];
+        Db::name('document_operation')->where('operation_id', $reply['store_id'])->update(['result_json' => json_encode($receipt, JSON_THROW_ON_ERROR)]);
+        if ($change === 'store-action') Db::name('document_operation')->where('operation_id', $reply['store_id'])->update(['action' => 'collaboration.baseline']);
+        if ($change === 'actual-bytes') Db::name('document_state')->where('document_id', $revision['document_id'])->update(['yjs_state_binary' => 'changed']);
+        if ($change === 'room-baseline') Db::name('collaboration_room')->where('room_key', $plan->data['room_key'])->update(['baseline_sha256' => str_repeat('f', 64)]);
+        $before = $this->state();
+        $this->authorization->run($this->sessions->actor($change === 'other-actor' ? 22 : 11), function (TenantContext $actor) use ($provider, $plan, $change): void {
+            Db::transaction(function () use ($actor, $provider, $plan, $change): void {
+                try {
+                    $provider->lockUnsentSuggestionCancellation($actor, $plan);
+                    self::fail('Only the confirmed pre-dispatch loaded-progress defect is cancelable');
+                } catch (BusinessException $error) {
+                    self::assertSame(in_array($change, ['other-action','other-actor'], true) ? 'DOCUMENT_SUGGESTION_COMMAND_INVALID' : 'COLLABORATION_BARRIER_NOT_DURABLE', $error->errorCode);
+                }
+            });
+        });
+        self::assertSame($before, $this->state());
+        self::assertSame('draining', Db::name('collaboration_barrier')->value('status'));
+    }
+
+    public static function nativeProgressCancellationRefusals(): array
+    {
+        return array_map(static fn($case) => [$case], ['suggestion_command_sha256','suggestion_capture','suggestion_rejected',
+            'drained-progress','drained-sequence','drained-binary','store-progress','store-epoch','store-action','actual-bytes','room-baseline','other-action','other-actor']);
+    }
+
+    public function testLoadedBaselineUsesAStableZeroProgressReceiptInsteadOfOldStoreProgress(): void
+    {
+        [, $plan] = $this->nativeLoadedProgressFixture();
+        $before = $this->state();
+        $this->authorization->run($this->sessions->actor(), function () use ($plan): void {
+            Db::transaction(function () use ($plan): void {
+                $doc = PeanutAdmin\Modules\Document\Model\Document::find($plan->data['binding']['document_id']);
+                $state = PeanutAdmin\Modules\Document\Model\DocumentState::where('document_id', $doc->id)->find();
+                $baseline = new ReflectionMethod(DocumentService::class, 'baselineReceipt');
+                $storeId = $baseline->invoke($this->commands, $doc, $state);
+                self::assertStringStartsWith('baseline:', $storeId);
+                self::assertSame($storeId, $baseline->invoke($this->commands, $doc, $state));
+                $op = Db::name('document_operation')->where('operation_id', $storeId)->find();
+                self::assertSame('collaboration.baseline', $op['action']);
+                $receipt = json_decode($op['result_json'], true, 64, JSON_THROW_ON_ERROR);
+                self::assertSame(0, $receipt['target_progress']);
+                self::assertSame((int) $state->state_seq, $receipt['state_seq']);
+                self::assertSame($state->state_sha256, $receipt['binary_sha256']);
+            });
+        });
+        $after = $this->state();
+        foreach (['document','document_state','document_revision','document_change'] as $table) self::assertSame($before[$table], $after[$table]);
+    }
+
+    private function unconfirmedSuggestion(array $revision, array $input, string $reason): void
+    {
+        try {
+            $this->comments->acceptSuggestion($this->sessions->actor(), $revision['document_id'], $revision['revision_id'], $input);
+            self::fail('Expected original application uncertainty');
+        } catch (BusinessException $error) {
+            self::assertSame('DOCUMENT_SUGGESTION_APPLICATION_UNCONFIRMED', $error->errorCode);
+            self::assertStringContainsString($reason, $error->getMessage());
+        }
+        self::assertFalse(Db::connect()->getPdo()->inTransaction());
+    }
+
+    #[DataProvider('collaborationUncertainDrainReasons')]
+    public function testCollaborativeSuggestionDrainUncertaintyRetainsOriginalRequest(string $reason): void
+    {
+        [$revision, $created, $input, $boundary] = $this->collaborativeSuggestion($reason);
+        $this->unconfirmedSuggestion($revision, $input, $reason);
+        self::assertSame(1, $boundary->prepare);
+        self::assertSame(0, $boundary->apply);
+        $state = $this->state();
+        self::assertCount(1, $state['document_revision']);
+        self::assertSame('pending', $state['document_comment_thread'][0]['decision']);
+        self::assertSame($input['request_id'], $state['document_comment_thread'][0]['accept_request_id']);
+        $op = array_values(array_filter($state['document_operation'], static fn($row) => $row['action'] === 'suggestion.accept'))[0];
+        self::assertSame('attention', $op['phase']);
+        self::assertNull($op['released_at']);
+        $boundary->failure = '';
+        $accepted = $this->comments->acceptSuggestion($this->sessions->actor(), $revision['document_id'], $revision['revision_id'], $input);
+        self::assertSame('accepted', $accepted['suggestion']['decision']);
+        self::assertSame(1, $boundary->prepare, 'Retry must reuse the original barrier');
+        self::assertCount(2, $this->state()['document_revision']);
+    }
+
+    public static function collaborationUncertainDrainReasons(): array
+    {
+        return [['COLLABORATION_CONTROL_UNCONFIRMED'], ['COLLABORATION_HOLDER_CHANGED']];
+    }
+
+    public function testCollaborativeSuggestionFinalEditRefusalIsUnconfirmedAfterExternalApply(): void
+    {
+        [$revision, $created, $input, $boundary] = $this->collaborativeSuggestion('final-edit');
+        $this->unconfirmedSuggestion($revision, $input, 'COMMENT_FIXTURE_EDIT_DENIED');
+        self::assertSame(1, $boundary->apply);
+        $state = $this->state();
+        self::assertCount(1, $state['document_revision']);
+        self::assertCount(1, $state['document_comment_operation']);
+        self::assertSame('pending', $state['document_comment_thread'][0]['decision']);
+        self::assertSame($input['request_id'], $state['document_comment_thread'][0]['accept_request_id']);
+        self::assertSame(0, $boundary->release);
+    }
+
+    public function testCollaborativeSuggestionCommittedReleaseUncertaintyReplaysReceiptWithoutApplyingAgain(): void
+    {
+        [$revision, $created, $input, $boundary] = $this->collaborativeSuggestion('release');
+        $this->unconfirmedSuggestion($revision, $input, 'COLLABORATION_RELEASE_UNCONFIRMED');
+        $state = $this->state();
+        self::assertCount(2, $state['document_revision']);
+        self::assertCount(2, $state['document_comment_operation']);
+        self::assertSame('accepted', $state['document_comment_thread'][0]['decision']);
+        $op = array_values(array_filter($state['document_operation'], static fn($row) => $row['action'] === 'suggestion.accept'))[0];
+        self::assertSame('completed', $op['phase']);
+        self::assertNull($op['released_at']);
+        $receipt = json_decode($state['document_comment_operation'][1]['result_json'], true, 64, JSON_THROW_ON_ERROR);
+        $boundary->failure = '';
+        $accepted = $this->comments->acceptSuggestion($this->sessions->actor(), $revision['document_id'], $revision['revision_id'], $input);
+        self::assertSame($receipt, $accepted);
+        foreach (['document_revision', 'document_comment_thread', 'document_comment_message', 'document_comment_operation', 'document_change'] as $table) {
+            self::assertSame($state[$table], $this->state()[$table], 'Release retry cannot apply or decide a second time');
+        }
+        self::assertSame(1, $boundary->prepare);
+        self::assertSame(1, $boundary->drain);
+        self::assertSame(1, $boundary->apply);
+        self::assertSame(1, $boundary->consume);
+        self::assertSame(2, $boundary->release);
+    }
+
+    public function testCollaborativeSuggestionConfirmedPreMutationCancellationKeepsOriginalRejection(): void
+    {
+        [$revision, $created, $input, $boundary] = $this->collaborativeSuggestion('cancel');
+        try {
+            $this->comments->acceptSuggestion($this->sessions->actor(), $revision['document_id'], $revision['revision_id'], $input);
+            self::fail('Expected confirmed refusal');
+        } catch (BusinessException $error) {
+            self::assertSame('SUGGESTION_BASELINE_CONFLICT', $error->errorCode);
+        }
+        $state = $this->state();
+        self::assertCount(1, $state['document_revision']);
+        self::assertCount(1, $state['document_comment_operation']);
+        self::assertSame('pending', $state['document_comment_thread'][0]['decision']);
+        self::assertNull($state['document_comment_thread'][0]['accept_request_id']);
+        $op = array_values(array_filter($state['document_operation'], static fn($row) => $row['action'] === 'suggestion.accept'))[0];
+        self::assertSame('completed', $op['phase']);
+        self::assertNotNull($op['released_at']);
+        self::assertTrue(json_decode($op['result_json'], true, 64, JSON_THROW_ON_ERROR)['cancelled']);
+        self::assertSame(1, $boundary->release);
+        $before = $this->state();
+        $this->owner->denied['11:edit'] = true;
+        $this->rejected('COMMENT_FIXTURE_EDIT_DENIED', fn() => $this->comments->acceptSuggestion($this->sessions->actor(), $revision['document_id'], $revision['revision_id'], array_replace($input, ['request_id' => 'never-prepared'])));
+        self::assertSame($before, $this->state(), 'Before preparation refusal stays deterministic and writes nothing');
+    }
+
+    public function testCollaborativeSuggestionCancelledReleaseUncertaintyRequiresOriginalRequestRecovery(): void
+    {
+        [$revision, $created, $input, $boundary] = $this->collaborativeSuggestion('cancel-release');
+        $this->unconfirmedSuggestion($revision, $input, 'COLLABORATION_RELEASE_UNCONFIRMED');
+        $state = $this->state();
+        self::assertCount(1, $state['document_revision']);
+        self::assertSame('pending', $state['document_comment_thread'][0]['decision']);
+        $op = array_values(array_filter($state['document_operation'], static fn($row) => $row['action'] === 'suggestion.accept'))[0];
+        self::assertSame('completed', $op['phase']);
+        self::assertNull($op['released_at']);
+        self::assertTrue(json_decode($op['result_json'], true, 64, JSON_THROW_ON_ERROR)['cancelled']);
+        $boundary->failure = '';
+        try {
+            $this->comments->acceptSuggestion($this->sessions->actor(), $revision['document_id'], $revision['revision_id'], $input);
+            self::fail('Confirmed cancellation must return its original rejection');
+        } catch (BusinessException $error) {
+            self::assertSame('SUGGESTION_BASELINE_CONFLICT', $error->errorCode);
+        }
+        self::assertSame(1, $boundary->prepare);
+        self::assertSame(1, $boundary->apply);
+        self::assertSame(2, $boundary->release);
+        self::assertCount(1, $this->state()['document_revision']);
+        self::assertCount(1, $this->state()['document_comment_operation']);
+    }
+
+    private function suggestion(array $revision, string $request = 'suggest-create'): array
+    {
+        return $this->comments->createSuggestion($this->sessions->actor(), $revision['document_id'], $revision['revision_id'],
+            $this->input($this->source($revision), $request) + ['candidate_content' => self::projection('建议正文😀')]);
+    }
+
+    public function testSuggestionAcceptCreatesNewFixedRevisionAndKeepsOriginalCandidateAndReceipt(): void
+    {
+        $revision = $this->revision();
+        $source = $this->source($revision);
+        $before = $this->state();
+        $created = $this->suggestion($revision);
+        foreach (['document', 'document_state', 'document_revision', 'document_change'] as $table) {
+            self::assertSame($before[$table], $this->state()[$table], 'Creating a suggestion never applies or approves its text');
+        }
+        self::assertSame('pending', $created['suggestion']['decision']);
+        self::assertNull($created['suggestion']['result_revision_id']);
+        self::assertSame('open', $created['status']);
+        $candidate = RichTextProjection::canonical(self::projection('建议正文😀'));
+        self::assertSame($candidate, $created['suggestion']['candidate_content']);
+        $input = $this->transition($created, 'suggest-accept') + ['expected_state_seq' => 1];
+        $accepted = $this->comments->acceptSuggestion($this->sessions->actor(22), $revision['document_id'], $revision['revision_id'], $input);
+        self::assertSame('accepted', $accepted['suggestion']['decision']);
+        self::assertSame('open', $accepted['status'], 'Decision does not resolve discussion');
+        self::assertSame(22, $accepted['actor_member_id']);
+        self::assertSame(2, $accepted['result_state_seq']);
+        self::assertNotSame($revision['revision_id'], $accepted['result_revision_id']);
+        self::assertSame($candidate, $accepted['suggestion']['candidate_content']);
+        self::assertSame($created['suggestion']['candidate_sha256'], $accepted['suggestion']['candidate_sha256']);
+        self::assertSame($source, $this->source($revision), 'Original fixed version and anchor remain immutable');
+        $snapshot = $this->queries->versionSnapshot($this->sessions->actor(), $revision['document_id'], $accepted['result_revision_id']);
+        self::assertSame($candidate, $snapshot->structuredContent);
+        self::assertSame(2, $snapshot->sourceStateSeq);
+        self::assertCount(2, $this->state()['document_revision']);
+        $persisted = $this->state();
+        $auditCount = count($this->audit->events);
+        self::assertSame($accepted, $this->comments->acceptSuggestion($this->sessions->actor(22), $revision['document_id'], $revision['revision_id'], $input));
+        self::assertSame($persisted, $this->state());
+        self::assertCount($auditCount, $this->audit->events);
+        self::assertSame($created, $this->suggestion($revision), 'Creation replay retains the original pending receipt');
+        $this->rejected('DOCUMENT_COMMENT_REQUEST_CONFLICT', fn() => $this->comments->createSuggestion($this->sessions->actor(), $revision['document_id'], $revision['revision_id'],
+            $this->input($source, 'suggest-create') + ['candidate_content' => self::projection('Changed request candidate')]));
+        $this->owner->denied['22:edit'] = true;
+        $this->rejected('COMMENT_FIXTURE_EDIT_DENIED', fn() => $this->comments->acceptSuggestion($this->sessions->actor(22), $revision['document_id'], $revision['revision_id'], $input));
+        unset($this->owner->denied['22:edit']);
+        $this->rejected('DOCUMENT_COMMENT_REQUEST_CONFLICT', fn() => $this->comments->acceptSuggestion($this->sessions->actor(), $revision['document_id'], $revision['revision_id'], $input));
+        $this->rejected('DOCUMENT_COMMENT_REQUEST_CONFLICT', fn() => $this->comments->acceptSuggestion($this->sessions->actor(22), $revision['document_id'], $revision['revision_id'], array_replace($input, ['expected_state_seq' => 2])));
+        $this->rejected('DOCUMENT_SUGGESTION_ALREADY_DECIDED', fn() => $this->comments->rejectSuggestion($this->sessions->actor(), $revision['document_id'], $revision['revision_id'], $this->transition($accepted, 'reject-accepted')));
+        $changes = $this->queries->changes($this->sessions->actor(), $revision['document_id'], 1);
+        self::assertCount(1, $changes['items']);
+        $change = $changes['items'][0];
+        self::assertSame('suggestion.accept', $change['kind']);
+        self::assertSame(22, $change['actor_member_id']);
+        self::assertSame('suggest-accept', $change['operation_id']);
+        self::assertSame($source['text'], $change['before_text']);
+        self::assertSame("建议正文😀\nend", $change['after_text']);
+        self::assertSame($created['suggestion']['candidate_sha256'], $change['to_projection_sha256']);
+        self::assertSame($change['change_id'], $changes['next_before_change_id']);
+        $previous = $this->queries->changes($this->sessions->actor(), $revision['document_id'], 1, $changes['next_before_change_id']);
+        self::assertSame('solo.save', $previous['items'][0]['kind']);
+        self::assertNull($previous['next_before_change_id']);
+    }
+
+    public function testSuggestionDiscussionAndRejectionAreIndependentAndNeverApplyCandidate(): void
+    {
+        $revision = $this->revision();
+        $created = $this->suggestion($revision);
+        $actor = $this->sessions->actor(22);
+        $resolved = $this->comments->resolve($actor, $revision['document_id'], $revision['revision_id'], $this->transition($created, 'suggest-resolve'));
+        self::assertSame('pending', $resolved['suggestion']['decision']);
+        $before = $this->state();
+        $input = $this->transition($resolved, 'suggest-reject');
+        $rejected = $this->comments->rejectSuggestion($actor, $revision['document_id'], $revision['revision_id'], $input);
+        self::assertSame('resolved', $rejected['status']);
+        self::assertSame('rejected', $rejected['suggestion']['decision']);
+        self::assertSame($created['suggestion']['candidate_content'], $rejected['suggestion']['candidate_content']);
+        self::assertNull($rejected['suggestion']['result_revision_id']);
+        foreach (['document', 'document_state', 'document_revision', 'document_change'] as $table) self::assertSame($before[$table], $this->state()[$table]);
+        $persisted = $this->state();
+        self::assertSame($rejected, $this->comments->rejectSuggestion($actor, $revision['document_id'], $revision['revision_id'], $input));
+        self::assertSame($persisted, $this->state());
+        $this->rejected('DOCUMENT_SUGGESTION_ALREADY_DECIDED', fn() => $this->comments->acceptSuggestion($actor, $revision['document_id'], $revision['revision_id'], $this->transition($rejected, 'accept-rejected') + ['expected_state_seq' => 1]));
+        $reopened = $this->comments->reopen($actor, $revision['document_id'], $revision['revision_id'], $this->transition($rejected, 'reopen-rejected'));
+        self::assertSame('rejected', $reopened['suggestion']['decision']);
+        $detail = $this->comments->thread($actor, $revision['document_id'], $revision['revision_id'], $created['thread_id']);
+        self::assertSame(['suggest', 'resolve', 'reject', 'reopen'], array_column($detail['messages'], 'action'));
+        self::assertSame($reopened['suggestion'], $detail['thread']['suggestion']);
+    }
+
+    public function testSuggestionAcceptRejectsChangedDraftEvenWithCurrentSequence(): void
+    {
+        $revision = $this->revision();
+        $created = $this->suggestion($revision);
+        $actor = $this->sessions->actor();
+        $this->commands->saveSolo($actor, $revision['document_id'], 1, self::projection('New independent draft'), 'independent-save');
+        $this->rejected('DOCUMENT_STATE_SEQ_CONFLICT', fn() => $this->comments->acceptSuggestion($actor, $revision['document_id'], $revision['revision_id'], $this->transition($created, 'stale-sequence') + ['expected_state_seq' => 1]));
+        $this->rejected('DOCUMENT_SUGGESTION_BASE_CHANGED', fn() => $this->comments->acceptSuggestion($actor, $revision['document_id'], $revision['revision_id'], $this->transition($created, 'changed-baseline') + ['expected_state_seq' => 2]));
+        self::assertSame('pending', $this->comments->thread($actor, $revision['document_id'], $revision['revision_id'], $created['thread_id'])['thread']['suggestion']['decision']);
+    }
+
+    #[DataProvider('suggestionCommands')]
+    public function testSuggestionCommandsEnforceCurrentEditTenantAndSession(string $action): void
+    {
+        $revision = $this->revision();
+        $created = $this->suggestion($revision);
+        $actor = $this->sessions->actor(22);
+        $input = $action === 'createSuggestion'
+            ? $this->input($this->source($revision), 'other-create') + ['candidate_content' => self::projection('Other candidate')]
+            : $this->transition($created, 'other-decision') + ($action === 'acceptSuggestion' ? ['expected_state_seq' => 1] : []);
+        $call = fn(TenantContext $current) => $this->comments->$action($current, $revision['document_id'], $revision['revision_id'], $input);
+        $this->owner->denied['22:edit'] = true;
+        $this->rejected('COMMENT_FIXTURE_EDIT_DENIED', fn() => $call($actor));
+        unset($this->owner->denied['22:edit']);
+        $this->rejected('DOCUMENT_NOT_FOUND', fn() => $call($this->sessions->actor(33)));
+        $this->sessions->revoked[22] = true;
+        $this->rejected('DOCUMENT_SESSION_DENIED', fn() => $call($actor));
+        unset($this->sessions->revoked[22]);
+        ++$this->sessions->revision;
+        $this->rejected('DOCUMENT_AUTHORIZATION_STALE', fn() => $call($actor));
+    }
+
+    public static function suggestionCommands(): array
+    {
+        return [['createSuggestion'], ['acceptSuggestion'], ['rejectSuggestion']];
+    }
+
+    public function testSuggestionAcceptStorageFailureRollsBackDraftVersionDecisionAndChangeThenRetries(): void
+    {
+        $revision = $this->revision();
+        $created = $this->suggestion($revision);
+        $input = $this->transition($created, 'retry-accept') + ['expected_state_seq' => 1];
+        $before = $this->state();
+        Db::execute("CREATE TRIGGER suggestion_receipt_failure BEFORE INSERT ON pa_document_comment_operation WHEN NEW.action = 'accept' BEGIN SELECT RAISE(ABORT, 'SUGGESTION_STORAGE_FAILURE'); END");
+        try {
+            $this->comments->acceptSuggestion($this->sessions->actor(), $revision['document_id'], $revision['revision_id'], $input);
+            self::fail('Storage error was hidden');
+        } catch (think\db\exception\PDOException $error) {
+            self::assertStringContainsString('SUGGESTION_STORAGE_FAILURE', $error->getMessage());
+        }
+        self::assertSame($before, $this->state());
+        self::assertFalse(Db::connect()->getPdo()->inTransaction());
+        Db::execute('DROP TRIGGER suggestion_receipt_failure');
+        $accepted = $this->comments->acceptSuggestion($this->sessions->actor(), $revision['document_id'], $revision['revision_id'], $input);
+        self::assertSame('accepted', $accepted['suggestion']['decision']);
+        self::assertCount(2, $this->state()['document_revision']);
+        self::assertCount(2, $this->state()['document_change']);
+    }
+
+    public function testSuggestionChangeSourceReadUsesCurrentDocumentAccess(): void
+    {
+        $revision = $this->revision();
+        $this->rejected('DOCUMENT_NOT_FOUND', fn() => $this->queries->changes($this->sessions->actor(33), $revision['document_id']));
+        $this->owner->denied['22:view'] = true;
+        $this->rejected('COMMENT_FIXTURE_VIEW_DENIED', fn() => $this->queries->changes($this->sessions->actor(22), $revision['document_id']));
+        $this->rejected('DOCUMENT_CHANGE_PAGE_INVALID', fn() => $this->queries->changes($this->sessions->actor(), $revision['document_id'], 101));
+    }
+
+    public function testSuggestionCanFillEmptyFixedRevisionWithoutWeakeningCommentAnchor(): void
+    {
+        $actor = $this->sessions->actor();
+        $owner = $this->owner->add(1, 'empty-note');
+        $document = $this->commands->create($actor, $owner, 'rich_text', 'empty-create');
+        $empty = json_decode(RichTextProjection::empty()->json, true, 64, JSON_THROW_ON_ERROR);
+        $saved = $this->commands->saveSolo($actor, $document['document_id'], 0, $empty, 'empty-save');
+        $revision = $this->authorization->run($actor, fn(TenantContext $current) =>
+            $this->commands->freeze($current, $document['document_id'], $saved['state_seq'], 'Empty fixed baseline', 'empty-freeze'));
+        $source = $this->source($revision);
+        self::assertSame('', $source['text']);
+        $anchor = array_replace($this->input($source, 'empty-suggest'), ['end_offset' => 0, 'quote' => '']);
+        $this->rejected('DOCUMENT_COMMENT_INPUT_INVALID', fn() => $this->comments->createThread($actor, $revision['document_id'], $revision['revision_id'], $anchor));
+        $created = $this->comments->createSuggestion($actor, $revision['document_id'], $revision['revision_id'], $anchor + ['candidate_content' => self::projection('First draft')]);
+        $accepted = $this->comments->acceptSuggestion($actor, $revision['document_id'], $revision['revision_id'], $this->transition($created, 'empty-accept') + ['expected_state_seq' => 1]);
+        self::assertSame('accepted', $accepted['suggestion']['decision']);
+        self::assertSame('', $this->source($revision)['text']);
+        self::assertSame(RichTextProjection::canonical(self::projection('First draft')),
+            $this->queries->versionSnapshot($actor, $revision['document_id'], $accepted['result_revision_id'])->structuredContent);
+        $nonempty = $this->revision();
+        $invalid = array_replace($this->input($this->source($nonempty), 'nonempty-zero-anchor'), ['end_offset' => 0, 'quote' => '']);
+        $this->rejected('DOCUMENT_COMMENT_RANGE_INVALID', fn() => $this->comments->createSuggestion($actor, $nonempty['document_id'], $nonempty['revision_id'], $invalid + ['candidate_content' => self::projection('Invalid anchor')]));
+    }
+
+    public function testSuggestionFinalEditRecheckRollsBackAppliedStateAndLeavesOriginalAcceptRetryable(): void
+    {
+        $revision = $this->revision();
+        $created = $this->suggestion($revision);
+        $input = $this->transition($created, 'final-edit-accept') + ['expected_state_seq' => 1];
+        $afterWriteReached = false;
+        $this->fence->onLock = function () use ($revision, &$afterWriteReached): void {
+            if ((int) Db::name('document')->where('id', $revision['document_id'])->value('state_seq') === 2) {
+                $afterWriteReached = true;
+                $this->owner->denied['11:edit'] = true;
+            }
+        };
+        $this->rejected('COMMENT_FIXTURE_EDIT_DENIED', fn() => $this->comments->acceptSuggestion($this->sessions->actor(), $revision['document_id'], $revision['revision_id'], $input));
+        self::assertTrue($afterWriteReached, 'Revocation must happen after real draft/version/decision writes');
+        $this->fence->onLock = null;
+        unset($this->owner->denied['11:edit']);
+        $accepted = $this->comments->acceptSuggestion($this->sessions->actor(), $revision['document_id'], $revision['revision_id'], $input);
+        self::assertSame('accepted', $accepted['suggestion']['decision']);
+        self::assertCount(2, $this->state()['document_revision']);
+    }
 
     #[DataProvider('readEndpoints')]
     public function testLockedOwnerKeepsFixedRevisionReadable(string $endpoint): void
@@ -839,7 +1467,7 @@ final class DocumentRevisionCommentTest extends TestCase
         $actor = $this->sessions->actor(22);
         $call = function (array $body) use ($actor): array {
             $this->app->instance(think\Request::class, (new think\Request())->withPost($body));
-            return $this->authorization->run($actor, fn() => (new DocumentRevisionCommentController($this->app))->createThread()->getData()['data']);
+            return $this->authorization->run($actor, fn() => (new DocumentRevisionCommentController($this->app, $this->comments))->createThread()->getData()['data']);
         };
         $this->rejected('DOCUMENT_COMMENT_INPUT_INVALID', fn() => $call($input + ['actor_member_id' => 11]));
         $result = $call($input);
@@ -875,6 +1503,35 @@ final class DocumentRevisionCommentTest extends TestCase
     public static function finalChanges(): array
     {
         return [['session', 'DOCUMENT_SESSION_DENIED'], ['source', 'DOCUMENT_VERSION_DIGEST_INVALID']];
+    }
+
+    public function testHistoricalDetailAndCapabilitiesRejectUncommittedOrCorruptVersions(): void
+    {
+        $revision = $this->revision();
+        $actor = $this->sessions->actor();
+        $reads = [
+            fn() => $this->queries->detail($actor, $revision['document_id'], $revision['revision_id']),
+            fn() => $this->queries->capabilities($actor, $revision['document_id'], 'view', $revision['revision_id']),
+        ];
+        foreach ($reads as $read) {
+            try {
+                Db::transaction($read);
+                self::fail('Historical reads must reject a caller-owned transaction');
+            } catch (BusinessException $error) {
+                self::assertSame(409, $error->httpStatus);
+                self::assertSame('DOCUMENT_VERSION_NOT_COMMITTED', $error->errorCode);
+            }
+        }
+        Db::name('document_revision')->where('id', $revision['revision_id'])->update(['snapshot_sha256' => str_repeat('0', 64)]);
+        foreach ($reads as $read) {
+            try {
+                $read();
+                self::fail('Historical reads must reject a corrupt version digest');
+            } catch (BusinessException $error) {
+                self::assertSame(409, $error->httpStatus);
+                self::assertSame('DOCUMENT_VERSION_DIGEST_INVALID', $error->errorCode);
+            }
+        }
     }
 
     public function testExistingPreparedVersionAndSaveBoundaryCannotBeBypassedByComments(): void

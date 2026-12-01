@@ -1,70 +1,72 @@
 <template>
-  <div class="container">
-    <!-- 搜索栏 -->
-    <el-card shadow="never" style="margin-bottom: 16px">
-      <div class="filter-grid">
-        <el-input
-          v-model="filterForm.receiver"
-          :placeholder="$t('noticeLog.filter.receiver')"
-          clearable
-          @keyup.enter="handleSearch"
-        />
-        <el-select
-          v-model="filterForm.scene_id"
-          :placeholder="$t('noticeLog.filter.scene')"
-          clearable
-          style="width: 100%"
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('menu.notice.log') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('noticeLog.page.description') }}
+      </p>
+    </PageHeader>
+    <el-card class="general-card" shadow="never">
+      <el-form
+        class="pa-page-filters pa-page-query notice-log-filters"
+        :model="filterForm"
+        @submit.prevent="handleSearch"
+      >
+        <el-form-item
+          v-for="field in filterFields"
+          :key="field.key"
+          :prop="field.key"
+          :label="field.label"
+          :class="{ 'pa-page-filter-range': field.kind === 'dateRange' }"
         >
-          <el-option
-            v-for="scene in sceneOptions"
-            :key="scene.id"
-            :value="String(scene.id)"
-            :label="scene.name"
+          <el-input
+            v-if="field.kind === 'text'"
+            v-model="filterForm[field.key]"
+            :aria-label="field.label"
+            :placeholder="field.label"
+            clearable
           />
-        </el-select>
-        <el-select
-          v-model="filterForm.channel"
-          :placeholder="$t('noticeLog.filter.channel')"
-          clearable
-          style="width: 100%"
-        >
-          <el-option :label="$t('noticeLog.channel.1')" value="1" />
-          <el-option :label="$t('noticeLog.channel.2')" value="2" />
-          <el-option :label="$t('noticeLog.channel.3')" value="3" />
-        </el-select>
-        <el-select
-          v-model="filterForm.status"
-          :placeholder="$t('noticeLog.filter.status')"
-          clearable
-          style="width: 100%"
-        >
-          <el-option :label="$t('noticeLog.status.0')" value="0" />
-          <el-option :label="$t('noticeLog.status.1')" value="1" />
-          <el-option :label="$t('noticeLog.status.2')" value="2" />
-        </el-select>
-        <el-date-picker
-          v-model="filterForm.timeRange"
-          type="datetimerange"
-          value-format="YYYY-MM-DD HH:mm:ss"
-          range-separator="-"
-          style="width: 100%"
-          :start-placeholder="$t('noticeLog.filter.time')"
-          :end-placeholder="$t('noticeLog.filter.time')"
-        />
-        <el-space>
-          <el-button type="primary" :icon="Search" @click="handleSearch">
+          <el-select
+            v-else-if="field.kind === 'select'"
+            v-model="filterForm[field.key]"
+            :aria-label="field.label"
+            :placeholder="field.label"
+            clearable
+          >
+            <el-option
+              v-for="option in field.options"
+              :key="option.value"
+              :value="option.value"
+              :label="option.label"
+            />
+          </el-select>
+          <el-date-picker
+            v-else
+            v-model="filterForm[field.key]"
+            type="datetimerange"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            range-separator="-"
+            :start-placeholder="field.label"
+            :end-placeholder="field.label"
+            clearable
+          />
+        </el-form-item>
+        <div class="pa-page-filters__actions">
+          <el-button type="primary" :icon="Search" native-type="submit">
             {{ $t('noticeLog.form.search') }}
           </el-button>
           <el-button @click="handleReset">
             {{ $t('noticeLog.form.reset') }}
           </el-button>
-        </el-space>
-      </div>
-    </el-card>
-
-    <!-- 表格 -->
-    <el-card shadow="never">
-      <el-table v-loading="loading" :data="tableData" row-key="id" border>
+        </div>
+      </el-form>
+      <el-table
+        v-loading="loading"
+        class="pa-page-table"
+        :data="tableData"
+        row-key="id"
+        border
+      >
         <el-table-column label="ID" prop="id" width="70" />
         <el-table-column
           :label="$t('noticeLog.columns.scene')"
@@ -132,6 +134,7 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
       <div class="pagination-wrapper">
         <el-pagination
@@ -160,11 +163,12 @@
         </el-descriptions-item>
       </el-descriptions>
     </el-dialog>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
   import { reactive, ref, computed, onMounted } from 'vue';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { useI18n } from 'vue-i18n';
   import { Search } from '@element-plus/icons-vue';
   import type { TagProps } from 'element-plus';
@@ -188,13 +192,57 @@
     showTotal: true,
   });
 
-  const filterForm = reactive({
+  const initialFilters = () => ({
     receiver: '',
     channel: '',
     status: '',
     scene_id: '',
     timeRange: [] as string[],
   });
+
+  const filterForm = reactive(initialFilters());
+
+  type FilterField =
+    | { kind: 'text'; key: 'receiver'; label: string }
+    | {
+        kind: 'select';
+        key: 'scene_id' | 'channel' | 'status';
+        label: string;
+        options: Array<{ label: string; value: string }>;
+      }
+    | { kind: 'dateRange'; key: 'timeRange'; label: string };
+
+  const filterFields = computed<FilterField[]>(() => [
+    { kind: 'text', key: 'receiver', label: t('noticeLog.filter.receiver') },
+    {
+      kind: 'select',
+      key: 'scene_id',
+      label: t('noticeLog.filter.scene'),
+      options: sceneOptions.value.map(({ id, name }) => ({
+        value: String(id),
+        label: name,
+      })),
+    },
+    {
+      kind: 'select',
+      key: 'channel',
+      label: t('noticeLog.filter.channel'),
+      options: ['1', '2', '3'].map((value) => ({
+        value,
+        label: t(`noticeLog.channel.${value}`),
+      })),
+    },
+    {
+      kind: 'select',
+      key: 'status',
+      label: t('noticeLog.filter.status'),
+      options: ['0', '1', '2'].map((value) => ({
+        value,
+        label: t(`noticeLog.status.${value}`),
+      })),
+    },
+    { kind: 'dateRange', key: 'timeRange', label: t('noticeLog.filter.time') },
+  ]);
 
   const fetchData = async () => {
     loading.value = true;
@@ -232,11 +280,7 @@
     fetchData();
   };
   const handleReset = () => {
-    filterForm.receiver = '';
-    filterForm.channel = '';
-    filterForm.status = '';
-    filterForm.scene_id = '';
-    filterForm.timeRange = [];
+    Object.assign(filterForm, initialFilters());
     handleSearch();
   };
   const onPageChange = (page: number) => {
@@ -306,26 +350,9 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    padding: 0 20px 20px;
-  }
-
-  .filter-grid {
-    display: grid;
-    grid-template-columns: 1.4fr repeat(3, 1fr) 1.6fr auto;
-    gap: 12px;
-    align-items: center;
-  }
-
   .pagination-wrapper {
     display: flex;
     justify-content: flex-end;
     margin-top: 16px;
-  }
-
-  @media (max-width: 1200px) {
-    .filter-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
   }
 </style>

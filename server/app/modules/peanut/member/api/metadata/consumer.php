@@ -3,11 +3,14 @@
 declare(strict_types=1);
 
 $common = require dirname(__DIR__, 5) . '/api/metadata/application/common.php';
-extract($common, EXTR_SKIP);
+$ref = $common['ref'];
+$responseRef = $common['responseRef'];
+$emptySuccess = $common['emptySuccess'];
+$operation = $common['operation'];
 $applicationError = $responseRef('ErrorResponse');
 $legacyPaths = json_decode(<<<'JSON'
 {
-    "/api/sms/sendCode": {
+    "/api/v1/member/member-verification/send-code": {
         "x-peanut-required-modules": [
             "peanut.member",
             "peanut.notification"
@@ -59,12 +62,12 @@ $legacyPaths = json_decode(<<<'JSON'
     }
 }
 JSON, true, 512, JSON_THROW_ON_ERROR);
-$legacyPaths['/api/sms/sendCode']['post']['responses']['200'] += $emptySuccess;
+$legacyPaths['/api/v1/member/member-verification/send-code']['post']['responses']['200'] += $emptySuccess;
 
 return [
     'paths' => [
         ...$legacyPaths,
-        '/api/login/logout' => ['x-peanut-required-modules' => ['peanut.member'], 'post' => $operation(
+        '/api/v1/member/member-login/logout' => ['x-peanut-required-modules' => ['peanut.member'], 'post' => $operation(
             'logoutMemberSession',
             'Auth',
             ['200' => $emptySuccess, '401' => $applicationError],

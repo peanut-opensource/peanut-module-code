@@ -116,7 +116,7 @@ The frontend package exports `@peanut-admin/peanut-file/optional-runtime`:
   and `retry`. It performs no HTTP or persistence itself.
 - `createFileAssetRuntime({ canRead, request? })` exposes reactive `state`,
   `load(page?)`, `select(asset)` and `dispose()`. Its default request reads
-  `GET /adminapi/api/v1/files/assets?page_no=1&page_size=24` with the current
+  `GET /adminapi/v1/file/file/assets?page_no=1&page_size=24` with the current
   token. The canonical response is `{ data: { items }, meta: { request_id,
   page, page_size, total } }`, validated by `parseAssetList`. A custom request
   receives `(page, pageSize, signal)` and returns a native `Response`.
@@ -277,8 +277,8 @@ before doing the next step. A timeout is followed by a status query, not another
 batch submission. The ordinary upload purpose remains its default route, rather
 than an override of an existing object's current visibility.
 
-The current complete physical route is local `public/storage` to
-`private/storage`, with controlled delivery and direct-storage denial in both
+The current complete physical route is local `storage/public` to
+`storage/private`, with controlled delivery and direct-storage denial in both
 the PHP development ingress and deployment Nginx configuration. Private bytes
 are verified before source deletion; interrupted copies are reconciled at their
 fixed private target. Other origins reject preflight until their actual version,

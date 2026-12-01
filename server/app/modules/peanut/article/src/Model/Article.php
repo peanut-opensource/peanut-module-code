@@ -6,9 +6,18 @@ namespace PeanutAdmin\Modules\Article\Model;
 
 use app\common\model\TenantOwnedModel;
 use app\common\services\HtmlSanitizerService;
-use think\facade\Db;
 use think\model\concern\SoftDelete;
 
+/**
+ * @property int|string|null $body_document_id
+ * @property int|string|null $body_revision_id
+ * @property string|null $body_snapshot_sha256
+ * @property int|string|null $body_source_state_seq
+ * @property string|null $content
+ * @property int $id
+ * @property int $cid
+ * @property int $is_show
+ */
 class Article extends TenantOwnedModel
 {
     use SoftDelete;
@@ -63,9 +72,14 @@ class Article extends TenantOwnedModel
             'a.click_virtual', 'a.click_actual',
         ])->fieldRaw(
             'ROW_NUMBER() OVER (PARTITION BY a.cid ORDER BY a.sort DESC, a.id DESC) AS category_rank',
-        )->whereIn('a.cid', $categoryIds)->where('a.is_show', 1)->buildSql();
+        )->whereIn('a.cid', $categoryIds)->where('a.is_show', 1);
 
-        return Db::table($ranked . ' ranked')
+        // Use the same connection for the derived table. The inner model query owns tenant and soft-delete scope.
+        $connection = $ranked->getConnection();
+        if (!$connection instanceof \think\db\Connection) {
+            throw new \LogicException('ARTICLE_QUERY_CONNECTION_UNSUPPORTED');
+        }
+        return $connection->newQuery()->table($ranked->buildSql() . ' ranked')
             ->where('category_rank', '<=', $limit)
             ->order(['cid' => 'asc', 'sort' => 'desc', 'id' => 'desc'])
             ->select()->toArray();

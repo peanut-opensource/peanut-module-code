@@ -22,7 +22,6 @@ use PeanutAdmin\Kernel\Module\TenantModuleRecord;
 use PeanutAdmin\Modules\File\Service\FileAdministrationService;
 use PeanutAdmin\Modules\File\Service\FileAuthorizationService;
 use PeanutAdmin\Modules\File\Service\FileDocumentReferenceRegistry;
-use PeanutAdmin\Modules\File\Service\FileService;
 use PeanutAdmin\Modules\File\Service\Storage\StorageService;
 use PeanutAdmin\Modules\Identity\Contract\TenantSessionAccess;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -55,19 +54,27 @@ final class FileRenameTenantBoundaryTest extends TestCase
 
         $sessions = $this->createStub(TenantSessionAccess::class);
         $sessions->method('revalidateSession')->willReturnCallback(static fn() => $current->tenantAdmin());
+        $sessions->method('revalidateManagementSession')->willReturnCallback(static fn() => ['context' => $current->tenantAdmin(), 'active_credential' => true]);
         $authorization = $this->createStub(AdminAuthorizationQuery::class);
         $authorization->method('principal')->willReturnCallback(static fn(TenantContext $actor) => AdminPrincipal::fromArray([
             'id' => $actor->memberId, 'tenant_id' => $actor->tenantId, 'account_id' => $actor->accountId, 'authorization_revision' => 1,
         ]));
-        $authorization->method('decide')->willReturnCallback(static fn($actor, $principal, string $key) =>
-            in_array($key, ['peanut.file.manage', 'peanut.file.rename'], true)
-                ? PermissionDecision::allow($key) : PermissionDecision::deny($key, 'NOT_GRANTED'));
+        $decision = static fn(string $key) => in_array($key, ['peanut.file.manage', 'peanut.file.rename'], true)
+            ? PermissionDecision::allow($key) : PermissionDecision::deny($key, 'NOT_GRANTED');
+        $authorization->method('decide')->willReturnCallback(static fn($actor, $principal, string $key) => $decision($key));
+        $authorization->method('decisions')->willReturnCallback(static function (TenantContext $actor, array $keys) use ($decision): array {
+            $decisions = [];
+            foreach ($keys as $key) {
+                $decisions[$key] = $decision($key);
+            }
+            return $decisions;
+        });
         $modules = $this->createStub(ModuleRuntimeRepository::class);
         $modules->method('installation')->willReturn(new ModuleInstallationRecord('peanut.file', '1.0', 'active', 1, str_repeat('a', 64)));
         $modules->method('tenantModule')->willReturnCallback(static fn(int $tenant, string $key) => new TenantModuleRecord($tenant, $key, 'enabled', null, null, 1));
         $access = new FileAuthorizationService($authorization, $sessions, $modules, $store, new FileDocumentReferenceRegistry($app, null));
         $storage = (new \ReflectionClass(StorageService::class))->newInstanceWithoutConstructor();
-        $files = new FileAdministrationService($storage, $current, new FileService($storage, 'https://test.invalid'), $access);
+        $files = new FileAdministrationService($storage, $current, $access);
         $rename = static function (int $tenant, int $id, string $name) use ($store, $files): void {
             $actor = TenantContext::fromValidatedSession(new ValidatedTenantSession(
                 $tenant, 'file-test-' . $tenant, $tenant, $tenant, $tenant, 'admin-web', new \DateTimeImmutable('2031-01-01T00:00:00Z'), 1, 1,

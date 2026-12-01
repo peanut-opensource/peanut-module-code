@@ -1,9 +1,9 @@
+import randomUuid from '@/utils/random-uuid';
 import {
   HocuspocusProvider,
   HocuspocusProviderWebsocket,
 } from '@hocuspocus/provider';
 import * as Y from 'yjs';
-import randomUuid from '@/utils/random-uuid';
 import {
   LocalEditTracker,
   coversSnapshot,

@@ -10,6 +10,7 @@ use PeanutAdmin\Modules\Identity\Auth\PlatformAuthPrincipal;
 use PeanutAdmin\Modules\Identity\Auth\PlatformAuthRepository;
 use PeanutAdmin\Modules\Identity\Auth\PlatformSessionAuthenticationRecord;
 use PeanutAdmin\Modules\Identity\Auth\PlatformTokenPair;
+use PeanutAdmin\Modules\Identity\Auth\SessionLifetime;
 use PeanutAdmin\Kernel\Auth\ValidatedPlatformSession;
 use PeanutAdmin\Modules\Identity\Identity\AccountStatus;
 use PeanutAdmin\Modules\Identity\Identity\CredentialStatus;
@@ -133,7 +134,7 @@ final class ThinkPhpPlatformAuthRepository implements PlatformAuthRepository
             $userAgentHash,
             $now,
         );
-        if ($credentialLocked && $principal !== null) {
+        if ($credentialLocked) {
             $this->recordEvent(
                 'credential_locked',
                 'denied',
@@ -187,8 +188,8 @@ final class ThinkPhpPlatformAuthRepository implements PlatformAuthRepository
             'operator_security_revision' => $principal->operatorSecurityRevision,
             'issued_at' => $this->format($now),
             'last_seen_at' => $this->format($now),
-            'idle_expires_at' => $this->format(min($now->modify('+8 hours'), $tokens->refreshExpiresAt)),
-            'absolute_expires_at' => $this->format($tokens->refreshExpiresAt),
+            'idle_expires_at' => $this->format(SessionLifetime::idleExpiry($now, $tokens->accessExpiresAt, $tokens->refreshExpiresAt)),
+            'absolute_expires_at' => $this->format(max($tokens->accessExpiresAt, $tokens->refreshExpiresAt)),
             'ip_address' => $ipAddress,
             'user_agent_hash' => $userAgentHash,
             'created_at' => $this->format($now),
@@ -300,7 +301,7 @@ final class ThinkPhpPlatformAuthRepository implements PlatformAuthRepository
         ]);
         PlatformSession::where('id', $refresh->sessionId)->update([
             'last_seen_at' => $this->format($now),
-            'idle_expires_at' => $this->format(min($now->modify('+8 hours'), $refresh->absoluteExpiresAt)),
+            'idle_expires_at' => $this->format(SessionLifetime::idleExpiry($now, $tokens->accessExpiresAt, $tokens->refreshExpiresAt)),
             'updated_at' => $this->format($now),
         ]);
     }

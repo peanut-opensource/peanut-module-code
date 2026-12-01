@@ -14,11 +14,17 @@ use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Kernel\Module\ModuleRuntimeRepository;
 use PeanutAdmin\Kernel\Module\ModuleInstallationRecord;
 use PeanutAdmin\Kernel\Module\TenantModuleRecord;
+use PeanutAdmin\Modules\ContentTools\Contract\SurfaceAdapterRegistration;
+use PeanutAdmin\Modules\ContentTools\Service\ContentCapabilitiesService;
+use PeanutAdmin\Modules\ContentTools\Service\ContentToolRegistry;
 use PeanutAdmin\Modules\File\Contract\Dto\BusinessEvidenceCommand;
 use PeanutAdmin\Modules\File\Contract\Dto\BusinessEvidenceFile;
 use PeanutAdmin\Modules\File\Contract\Dto\BusinessEvidenceFact;
 use PeanutAdmin\Modules\File\Contract\Dto\UploadFile;
+use PeanutAdmin\Modules\File\Contract\FileDocumentReferencePolicy;
+use PeanutAdmin\Modules\File\Service\FileAdministrationService;
 use PeanutAdmin\Modules\File\Service\FileAuthorizationService;
+use PeanutAdmin\Modules\File\Service\FileDerivativeService;
 use PeanutAdmin\Modules\File\Service\Storage\StorageService;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -31,6 +37,8 @@ use think\facade\Db;
 final class BusinessEvidenceTest extends TestCase
 {
     private StorageService $storage;
+    private FileAdministrationService $administration;
+    private FileDerivativeService $derivatives;
     private Drivers $drivers;
     private BusinessEvidenceFixture\Audit $audit;
     private ExecutionContextStore $contexts;
@@ -38,20 +46,35 @@ final class BusinessEvidenceTest extends TestCase
     private string $root;
     private string $server;
     private array $deniedPermissions = [];
+    private int $fileDecisionBatches = 0;
+    private int $fileSessionChecks = 0;
+    private array $filePermissionChecks = [];
+    private array $documentPreviewChecks = [];
+    private bool $documentPreviewAllowed = true;
     private bool $businessAllowed = true;
     private bool $moduleEnabled = true;
     private int $liveRevision = 1;
+    private bool $activeCredential = true;
+    private FileAuthorizationService $fileAuthorization;
     private int $liveTenantRevision = 1;
 
     protected function setUp(): void
     {
         $this->server = dirname(__DIR__, 3);
+        require_once $this->server . '/vendor/topthink/framework/src/helper.php';
         require_once __DIR__ . '/BusinessEvidenceSupport.php';
         require_once __DIR__ . '/../Peanut/File/SnapshotRecoveryReceiptSupport.php';
         class_alias(Drivers::class, 'PeanutAdmin\\Modules\\File\\Composition\\Storage\\StorageDriverFactory');
         class_alias(BusinessEvidenceFixture\Audit::class, 'app\\common\\services\\audit\\AuditContractHost');
         class_alias(BusinessEvidenceFixture\Directory::class, 'PeanutAdmin\\Modules\\Identity\\Contract\\AdminDirectoryQuery');
         $server = $this->server;
+        spl_autoload_register(static function (string $class) use ($server): void {
+            $prefix = 'PeanutAdmin\\Modules\\ContentTools\\';
+            if (str_starts_with($class, $prefix)) {
+                $path = $server . '/app/modules/peanut/content_tools/src/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+                if (is_file($path)) require_once $path;
+            }
+        }, true, true);
         spl_autoload_register(static function (string $class) use ($server): void {
             $prefix = 'PeanutAdmin\\Modules\\File\\';
             if (str_starts_with($class, $prefix)) {
@@ -67,7 +90,8 @@ final class BusinessEvidenceTest extends TestCase
         $this->actor = $this->actor();
         $this->connect();
         SnapshotRecoveryReceiptFixture\schema($server . '/app/modules/peanut/file/database/migrations/20261101010003_initial_file_schema.php',
-            ['storage_account', 'storage_space', 'storage_route', 'file_object', 'file_immutable_snapshot', 'file_reference', 'file', 'file_derivative']);
+            ['storage_account', 'storage_space', 'storage_route', 'file_object', 'file_immutable_snapshot', 'file_reference', 'file', 'file_derivative', 'file_image_asset',
+                'file_delivery_grant', 'file_delivery_nonce']);
         // SQLite RTRIM reproduces ascii_bin's PAD SPACE equality for the original reference identity.
         $referenceSchema = Db::query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'file_reference'")[0]['sql'];
         $referenceSchema = preg_replace('/(`(?:file_key|owner_module_key|owner_type|owner_id)` TEXT)/', '$1 COLLATE RTRIM', $referenceSchema);
@@ -85,31 +109,68 @@ final class BusinessEvidenceTest extends TestCase
         Db::execute('CREATE TABLE business_fact (owner_key TEXT PRIMARY KEY, digest TEXT)');
         Db::execute('CREATE TABLE business_outbox (command_key TEXT PRIMARY KEY, file_key TEXT)');
         $sessions = $this->createStub(PeanutAdmin\Modules\Identity\Contract\TenantSessionAccess::class);
-        $sessions->method('revalidateSession')->willReturnCallback(fn(int $tenant, int $account, int $member, string $session, string $client, string $request): TenantContext =>
-            $this->actor($tenant, $account, $member, $this->liveRevision, $this->liveTenantRevision));
+        $sessions->method('revalidateSession')->willReturnCallback(function (int $tenant, int $account, int $member): TenantContext {
+            $this->fileSessionChecks++;
+            return $this->actor($tenant, $account, $member, $this->liveRevision, $this->liveTenantRevision);
+        });
+        $sessions->method('revalidateManagementSession')->willReturnCallback(function (int $tenant, int $account, int $member): array {
+            $this->fileSessionChecks++;
+            return ['context' => $this->actor($tenant, $account, $member, $this->liveRevision, $this->liveTenantRevision), 'active_credential' => $this->activeCredential];
+        });
         $authorization = $this->createStub(AdminAuthorizationQuery::class);
         $authorization->method('principal')->willReturnCallback(fn(TenantContext $context): AdminPrincipal => AdminPrincipal::fromArray([
             'id' => $context->memberId, 'account_id' => $context->accountId, 'tenant_id' => $context->tenantId]));
-        $authorization->method('decide')->willReturnCallback(fn($context, $principal, string $permission): PermissionDecision =>
-            in_array($permission, $this->deniedPermissions, true) ? PermissionDecision::deny($permission, 'synthetic role revoked') : PermissionDecision::allow($permission));
+        $authorization->method('decide')->willReturnCallback(function ($context, $principal, string $permission): PermissionDecision {
+            $this->filePermissionChecks[] = $permission;
+            return in_array($permission, $this->deniedPermissions, true)
+                ? PermissionDecision::deny($permission, 'synthetic role revoked') : PermissionDecision::allow($permission);
+        });
+        $authorization->method('decisions')->willReturnCallback(function (TenantContext $actor, array $permissions): array {
+            $this->fileDecisionBatches++;
+            $results = [];
+            foreach ($permissions as $permission) {
+                $results[$permission] = in_array($permission, $this->deniedPermissions, true)
+                    ? PermissionDecision::deny($permission, 'synthetic role revoked')
+                    : PermissionDecision::allow($permission);
+            }
+            return $results;
+        });
         $modules = $this->createStub(ModuleRuntimeRepository::class);
-        $modules->method('installation')->willReturn(new ModuleInstallationRecord('peanut.file', '1.0.45', 'active', 1, str_repeat('a', 64)));
+        $modules->method('installation')->willReturnCallback(static fn(string $key): ModuleInstallationRecord =>
+            new ModuleInstallationRecord($key, '1.0.45', 'active', 1, str_repeat('a', 64)));
         $modules->method('tenantModule')->willReturnCallback(fn(int $tenant, string $key): TenantModuleRecord =>
             new TenantModuleRecord($tenant, $key, $this->moduleEnabled ? 'enabled' : 'disabled', null, null, 1));
         $db = think\Container::getInstance()->make(think\DbManager::class);
         $app = new think\App($this->root . '/');
         $app->instance(think\DbManager::class, $db);
-        $registry = new PeanutAdmin\Modules\File\Service\FileDocumentReferenceRegistry($app, null);
+        $documentPolicy = $this->createStub(FileDocumentReferencePolicy::class);
+        $documentPolicy->method('authorizePreview')->willReturnCallback(function (TenantContext $context, int $documentId, string $fileKey): array {
+            $this->documentPreviewChecks[] = [$context->tenantId, $context->memberId, $documentId, $fileKey];
+            if (!$this->documentPreviewAllowed) {
+                throw BusinessException::forbidden('DOCUMENT_FILE_REFERENCE_DENIED', 'Synthetic document reference denied');
+            }
+            return ['inherit_preview' => true, 'authorization_revision' => 'synthetic-document-revision', 'reference_digest' => 'synthetic-document-reference'];
+        });
+        $app->instance(FileDocumentReferencePolicy::class, $documentPolicy);
+        $registry = new PeanutAdmin\Modules\File\Service\FileDocumentReferenceRegistry($app, FileDocumentReferencePolicy::class);
         $fileAuthorization = new FileAuthorizationService($authorization, $sessions, $modules, $this->contexts, $registry);
+        $this->fileAuthorization = $fileAuthorization;
         $directory = new BusinessEvidenceFixture\Directory();
         $this->drivers = new Drivers($this->root);
         $this->audit = new BusinessEvidenceFixture\Audit();
-        $capabilities = (new ReflectionClass(PeanutAdmin\Modules\ContentTools\Service\ContentCapabilitiesService::class))->newInstanceWithoutConstructor();
+        $tools = ContentToolRegistry::withBuiltins();
+        self::assertSame(realpath($server . '/app/modules/peanut/content_tools/src/Service/ContentToolRegistry.php'),
+            (new ReflectionClass(ContentToolRegistry::class))->getFileName());
+        $tools->register(new SurfaceAdapterRegistration('fixture.text', 'peanut.content-tools', '1.0.0', ['file_resource'], ['text/plain'], ['view']));
+        $capabilities = new ContentCapabilitiesService($tools);
+        $execution = new CurrentExecutionContext($this->contexts);
         $this->storage = new StorageService($this->drivers, str_repeat('s', 32), 'https://synthetic.invalid', $directory, $fileAuthorization,
-            new CurrentExecutionContext($this->contexts), $this->audit, $capabilities, $registry);
+            $execution, $this->audit, $capabilities, $registry);
+        $this->administration = new FileAdministrationService($this->storage, $execution, $fileAuthorization);
+        $this->derivatives = new FileDerivativeService($execution, $fileAuthorization, $this->storage);
         Db::name('storage_account')->insert(['id' => 1, 'account_key' => 'synthetic-local', 'driver' => 'local', 'name' => 'test', 'status' => 'active']);
         Db::name('storage_space')->insert(['id' => 1, 'space_key' => 'synthetic-private', 'name' => 'test', 'account_id' => 1,
-            'access_type' => 'private', 'local_path' => 'private/storage', 'status' => 'active']);
+            'access_type' => 'private', 'local_path' => 'storage/private', 'status' => 'active']);
         Db::name('storage_route')->insert(['route_key' => 'default.private', 'access_type' => 'private', 'space_id' => 1]);
         file_put_contents($this->root . '/source.txt', 'SYNTHETIC supplier payment evidence');
     }
@@ -218,7 +279,152 @@ final class BusinessEvidenceTest extends TestCase
 
     private function path(string $key): string
     {
-        return $this->root . '/private/storage/' . Db::name('file_object')->where('file_key', $key)->value('object_key');
+        return $this->root . '/storage/private/' . Db::name('file_object')->where('file_key', $key)->value('object_key');
+    }
+
+    public function testUploadedBmpAndIcoHaveAuthorizedImagePreviewCapability(): void
+    {
+        Db::name('storage_space')->insert(['id' => 2, 'space_key' => 'synthetic-public', 'name' => 'test', 'account_id' => 1,
+            'access_type' => 'public', 'local_path' => 'storage/public', 'status' => 'active']);
+        Db::name('storage_route')->insert(['route_key' => 'default.public', 'access_type' => 'public', 'space_id' => 2]);
+        $db = think\Container::getInstance()->make(think\DbManager::class);
+        $policy = new \app\common\tenancy\MultiTenantDataScopePolicy(new CurrentExecutionContext($this->contexts));
+        think\Model::maker(static function (think\Model $model) use ($db, $policy): void {
+            $model->setOption('db', $db);
+            if ($model instanceof \app\common\model\TenantOwnedModel) $model->setDataScopePolicy($policy);
+        });
+        $this->within(function (): void {
+            $service = new \PeanutAdmin\Modules\File\Service\FileUploadService(
+                $this->storage, new CurrentExecutionContext($this->contexts),
+            );
+            $fixtures = [
+                'bmp' => ['Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABABgAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AA==', 'image/bmp'],
+                'ico' => ['AAABAAEAAQEAAAEAIABEAAAAFgAAAIlQTkcNChoKAAAADUlIRFIAAAABAAAAAQgEAAAAtRwMAgAAAAtJREFUeNpj/P8fAAMDAgDvmvdbAAAAAElFTkSuQmCC', 'image/vnd.microsoft.icon'],
+            ];
+            foreach ($fixtures as $ext => [$encoded, $mime]) {
+                $source = $this->root . '/owned-preview.' . $ext;
+                file_put_contents($source, base64_decode($encoded, true));
+                $stored = $service->image($this->actor, new UploadFile($source, 'owned-preview.' . $ext,
+                    filesize($source), $mime, $ext), 0, $this->actor->memberId);
+                self::assertSame($mime, Db::name('file_object')->where('file_key', $stored['file_key'])->value('media_type'));
+            }
+            $list = $this->administration->lists(['type' => 10, 'page_no' => 1, 'page_size' => 10]);
+            self::assertCount(2, $list->items);
+            $seen = [];
+            foreach ($list->items as $item) {
+                $mime = $item['verified_mime_type'];
+                $seen[] = $mime;
+                self::assertSame('ready', $item['visibility_state']);
+                self::assertSame('available', $item['preview_state'], $mime);
+                self::assertSame('builtin.image', $item['capabilities']['viewerAdapterId'], $mime);
+                self::assertSame($mime, $item['preview_access']['media_type'], $mime);
+                self::assertSame('original', $item['preview_access']['bytes'], $mime);
+                parse_str((string) parse_url($item['preview_access']['url'], PHP_URL_QUERY), $delivery);
+                $served = $this->storage->authorizedDownload($this->actor->tenantId, $item['file_key'], (string) $delivery['token']);
+                self::assertSame('inline', $served['disposition'], $mime);
+                self::assertSame($mime, $served['media_type'], $mime);
+            }
+            self::assertEqualsCanonicalizing(array_column($fixtures, 1), $seen);
+            $this->deniedPermissions = ['peanut.file.download-original'];
+            foreach ($this->administration->lists(['type' => 10])->items as $item) {
+                self::assertSame('preview_unavailable', $item['preview_state']);
+                self::assertArrayNotHasKey('preview_access', $item);
+            }
+        });
+    }
+
+    public function testGeneratedWavUsesAuthorizedInlineAudioPreview(): void
+    {
+        Db::name('storage_space')->insert(['id' => 2, 'space_key' => 'synthetic-public', 'name' => 'test', 'account_id' => 1,
+            'access_type' => 'public', 'local_path' => 'storage/public', 'status' => 'active']);
+        Db::name('storage_route')->insert(['route_key' => 'default.public', 'access_type' => 'public', 'space_id' => 2]);
+        $db = think\Container::getInstance()->make(think\DbManager::class);
+        $policy = new \app\common\tenancy\MultiTenantDataScopePolicy(new CurrentExecutionContext($this->contexts));
+        think\Model::maker(static function (think\Model $model) use ($db, $policy): void {
+            $model->setOption('db', $db);
+            if ($model instanceof \app\common\model\TenantOwnedModel) $model->setDataScopePolicy($policy);
+        });
+        $this->within(function (): void {
+            $source = $this->root . '/owned-preview.wav';
+            file_put_contents($source, base64_decode('UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQQAAAAAAAAA', true));
+            self::assertSame('audio/x-wav', (new \finfo(FILEINFO_MIME_TYPE))->file($source));
+            $service = new \PeanutAdmin\Modules\File\Service\FileUploadService(
+                $this->storage, new CurrentExecutionContext($this->contexts),
+            );
+            $stored = $service->file($this->actor, new UploadFile($source, 'owned-preview.wav',
+                filesize($source), 'audio/x-wav', 'wav'), 0, $this->actor->memberId);
+            $list = $this->administration->lists(['type' => 30, 'page_no' => 1, 'page_size' => 10]);
+            self::assertCount(1, $list->items);
+            $item = $list->items[0];
+            self::assertSame($stored['file_key'], $item['file_key']);
+            self::assertSame('available', $item['preview_state']);
+            self::assertSame('builtin.audio', $item['capabilities']['viewerAdapterId']);
+            parse_str((string) parse_url($item['preview_access']['url'], PHP_URL_QUERY), $delivery);
+            $served = $this->storage->authorizedDownload($this->actor->tenantId, $item['file_key'], (string) $delivery['token']);
+            self::assertSame('audio/x-wav', $served['media_type']);
+            self::assertSame('inline', $served['disposition']);
+            $this->deniedPermissions = ['peanut.file.download-original'];
+            $revoked = $this->administration->lists(['type' => 30])->items[0];
+            self::assertSame('preview_unavailable', $revoked['preview_state']);
+            self::assertArrayNotHasKey('preview_access', $revoked);
+        });
+    }
+
+    public function testPreviewableWebpAndGifMaterialUploadsFollowPublicPurposeAndRejectSpoofedExtensions(): void
+    {
+        // Material images are PUBLIC by the existing StoragePurpose contract;
+        // use only the isolated fixture route and its disposable local directory.
+        Db::name('storage_space')->insert(['id' => 2, 'space_key' => 'synthetic-public', 'name' => 'test', 'account_id' => 1,
+            'access_type' => 'public', 'local_path' => 'storage/public', 'status' => 'active']);
+        Db::name('storage_route')->insert(['route_key' => 'default.public', 'access_type' => 'public', 'space_id' => 2]);
+        // Match the real host tenant-scope auto-fill for File::createModel.
+        $db = think\Container::getInstance()->make(think\DbManager::class);
+        $policy = new \app\common\tenancy\MultiTenantDataScopePolicy(new CurrentExecutionContext($this->contexts));
+        think\Model::maker(static function (think\Model $model) use ($db, $policy): void {
+            $model->setOption('db', $db);
+            if ($model instanceof \app\common\model\TenantOwnedModel) {
+                $model->setDataScopePolicy($policy);
+            }
+        });
+        $this->within(function (): void {
+            $service = new \PeanutAdmin\Modules\File\Service\FileUploadService(
+                $this->storage, new CurrentExecutionContext($this->contexts),
+            );
+            $samples = [
+                'webp' => ['UklGRk4AAABXRUJQVlA4IEIAAABQAwCdASpAADAAPpFIoEwlpCMiIqgAsBIJZwAAFCsf27U0mAD+9Vi///ucD//ZwP/9nA/jr/9eqWuTo/lpbBwAAAA=', 'image/webp', 64, 48],
+                'gif' => ['R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'image/gif', 1, 1],
+                'png' => ['iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a91sAAAAASUVORK5CYII=', 'image/png', 1, 1],
+            ];
+            foreach ($samples as $extension => [$encoded, $mime, $width, $height]) {
+                $source = $this->root . '/material.' . $extension;
+                file_put_contents($source, base64_decode($encoded, true));
+                $uploaded = new UploadFile($source, 'material.' . $extension, (int) filesize($source), $mime, $extension);
+                $stored = $service->image($this->actor, $uploaded, 0, $this->actor->memberId);
+                self::assertSame(10, $stored['type']);
+                self::assertSame('ready', Db::name('file_object')->where('file_key', $stored['file_key'])->value('status'));
+                self::assertSame('public', Db::name('file_object')->where('file_key', $stored['file_key'])->value('access_type'));
+                self::assertSame($mime, Db::name('file_object')->where('file_key', $stored['file_key'])->value('media_type'));
+                $asset = Db::name('file_image_asset')->where('file_key', $stored['file_key'])->find();
+                self::assertSame([$width, $height, $mime], [(int) $asset['width'], (int) $asset['height'], $asset['media_type']]);
+                self::assertFileExists($this->root . '/storage/public/' . Db::name('file_object')->where('file_key', $stored['file_key'])->value('object_key'));
+            }
+            $before = (int) Db::name('file_object')->count();
+            $spoof = $this->root . '/material.webp';
+            $this->denied(
+                fn() => $service->image($this->actor, new UploadFile($spoof, 'mismatched.jpg', (int) filesize($spoof), 'image/webp', 'jpg'), 0),
+                'FILE_IMAGE_INVALID',
+            );
+            $this->denied(
+                fn() => $service->image($this->actor, new UploadFile($spoof, 'unsupported.avif', (int) filesize($spoof), 'image/avif', 'avif'), 0),
+                'FILE_EXTENSION_NOT_ALLOWED',
+            );
+            $this->denied(
+                fn() => $service->video($this->actor, new UploadFile($spoof, 'unsupported.webm', (int) filesize($spoof), 'video/webm', 'webm'), 0),
+                'FILE_EXTENSION_NOT_ALLOWED',
+            );
+            self::assertSame($before, (int) Db::name('file_object')->count(), 'Rejected inputs cannot reserve storage');
+            self::assertSame(3, $this->drivers->puts, 'Only validated material images are written');
+        });
     }
 
     public function testTrustedMetadataAndIdempotentOriginalKey(): void
@@ -312,6 +518,22 @@ final class BusinessEvidenceTest extends TestCase
         });
     }
 
+    public function testStaleManagementRevisionPrecedesInactiveCredential(): void
+    {
+        $this->within(function (): void {
+            $this->liveRevision = 2;
+            $this->activeCredential = false;
+            $this->denied(fn() => $this->fileAuthorization->requireManagementPermission($this->actor, 'peanut.file.visibility.change'), 'FILE_AUTHORIZATION_STALE');
+            $this->liveRevision = 1;
+            try {
+                $this->fileAuthorization->requireManagementPermission($this->actor, 'peanut.file.visibility.change');
+                self::fail('Inactive credential accepted');
+            } catch (DomainException $error) {
+                self::assertSame('TENANT_ADMIN_PRINCIPAL_UNAVAILABLE', $error->getMessage());
+            }
+        });
+    }
+
     public function testTransactionsAndBusinessAuthorityAreMandatory(): void
     {
         $this->within(function (): void {
@@ -353,6 +575,233 @@ final class BusinessEvidenceTest extends TestCase
             $this->denied(fn() => $this->store(), 'FILE_ACCESS_DENIED');
             self::assertSame('pending_write', Db::name('file_object')->value('status'));
         });
+    }
+
+    public function testPreviewPageChecksMissingObjectsAndPermissionsInInputOrder(): void
+    {
+        $this->within(function (): void {
+            $first = $this->store()->fileKey;
+            $missing = str_repeat('A', 26);
+            $this->deniedPermissions = ['peanut.file.list'];
+            $this->denied(fn() => $this->storage->resolvePreviewPage($this->actor, [$missing, $first], null), 'FILE_NOT_FOUND');
+            self::assertSame(0, $this->fileDecisionBatches);
+            $this->denied(fn() => $this->storage->resolvePreviewPage($this->actor, [$first, $missing], null), 'FILE_ACCESS_DENIED');
+            self::assertSame(1, $this->fileDecisionBatches);
+        });
+    }
+
+    public function testPreviewPageUsesOneDecisionBatchAndNeverExposesOriginalWithoutPermission(): void
+    {
+        $this->within(function (): void {
+            $first = $this->store()->fileKey;
+            $second = $this->store($this->command('upload-2'))->fileKey;
+            $this->deniedPermissions = ['peanut.file.download-original'];
+            $previews = $this->storage->resolvePreviewPage($this->actor, [3 => $first, 5 => $second], null);
+            self::assertSame([
+                3 => ['file_key' => $first, 'state' => 'preview_unavailable', 'can_download_original' => false, 'url' => null],
+                5 => ['file_key' => $second, 'state' => 'preview_unavailable', 'can_download_original' => false, 'url' => null],
+            ], $previews);
+            self::assertSame(1, $this->fileDecisionBatches);
+        });
+    }
+
+    public function testFileListReturnsOnlyTheIssuedPreviewAndSelectorKeepsItsOwnProjection(): void
+    {
+        $this->within(function (): void {
+            $path = $this->pngFixture();
+            $key = $this->storage->storePath(1, 11, 'document.snapshot', $path, 'source.png', 'image/png')['file_key'];
+            Db::name('file')->insert(['tenant_id' => 1, 'file_key' => $key, 'type' => 10, 'name' => 'source.png']);
+
+            $row = $this->administration->lists(['type' => 10])->items[0];
+            $receipt = $row['preview_access'];
+            self::assertEqualsCanonicalizing(['file_key', 'delivery_file_key', 'source_sha256', 'media_type', 'state', 'purpose', 'bytes', 'variant_key', 'expires_at', 'url', 'capabilities'], array_keys($receipt));
+            self::assertSame([$key, $key, hash_file('sha256', $path), 'image/png', 'preview', 'original', null, $row['url']],
+                [$receipt['file_key'], $receipt['delivery_file_key'], $receipt['source_sha256'], $receipt['media_type'], $receipt['purpose'], $receipt['bytes'], $receipt['variant_key'], $receipt['url']]);
+            self::assertGreaterThan(time() * 1000, $receipt['expires_at']);
+            self::assertSame(1, Db::name('file_delivery_grant')->count());
+            $asset = $this->administration->imageAssets([])->items[0];
+            self::assertSame(['id', 'file_key', 'original_name', 'media_type', 'width', 'height', 'preview_uri', 'variants'], array_keys($asset));
+            self::assertSame($key, $asset['file_key']);
+
+            $this->deniedPermissions = ['peanut.file.download-original'];
+            $unavailable = $this->administration->lists(['type' => 10])->items[0];
+            self::assertArrayNotHasKey('preview_access', $unavailable);
+            self::assertSame('', $unavailable['url']);
+        });
+    }
+
+    public function testFilePageOriginalPreviewExpiresAndRejectsATenantRoleRevisionChange(): void
+    {
+        $this->within(function (): void {
+            $key = $this->claimedSnapshot()[0];
+            $page = $this->storage->resolvePreviewPage($this->actor, [$key], null)[0];
+            self::assertSame(['available', 'original', true], [$page['state'], $page['bytes'], $page['can_download_original']]);
+            parse_str((string) parse_url($page['url'], PHP_URL_QUERY), $delivery);
+            $this->deniedPermissions = ['peanut.file.download-original'];
+            $this->liveTenantRevision++;
+            $this->denied(fn() => $this->storage->authorizedDownload(1, $key, $delivery['token']), 'FILE_DELIVERY_REVOKED');
+            $current = $this->storage->resolvePreviewPage($this->actor, [$key], null)[0];
+            self::assertSame(['preview_unavailable', false, null], [$current['state'], $current['can_download_original'], $current['url']]);
+
+            $this->deniedPermissions = [];
+            $fresh = $this->storage->resolvePreviewPage($this->actor, [$key], null)[0];
+            parse_str((string) parse_url($fresh['url'], PHP_URL_QUERY), $delivery);
+            Db::name('file_delivery_grant')->where('file_key', $key)->update(['expires_at' => '2000-01-01 00:00:00']);
+            $this->denied(fn() => $this->storage->authorizedDownload(1, $key, $delivery['token']), 'FILE_DELIVERY_REVOKED');
+        });
+    }
+
+    public function testOriginalPreviewDeliveryRechecksTheIndependentPermissionInTheCurrentSession(): void
+    {
+        $this->within(function (): void {
+            $key = $this->claimedSnapshot()[0];
+            $preview = $this->storage->resolveAuthorized($this->actor, $key, 'preview');
+            self::assertSame(['preview', 'original'], [$preview['purpose'], $preview['bytes']]);
+            parse_str((string) parse_url($preview['url'], PHP_URL_QUERY), $delivery);
+
+            $this->deniedPermissions = ['peanut.file.download-original'];
+            $this->liveTenantRevision++;
+            $this->fileSessionChecks = 0;
+            $this->filePermissionChecks = [];
+            $this->denied(fn() => $this->storage->authorizedDownload(1, $key, $delivery['token']), 'FILE_ACCESS_DENIED');
+            self::assertSame(2, $this->fileSessionChecks);
+            self::assertSame(['peanut.file.list', 'peanut.file.download-original'], $this->filePermissionChecks);
+
+            $this->deniedPermissions = [];
+            $allowed = $this->storage->resolveAuthorized($this->actor, $key, 'preview');
+            parse_str((string) parse_url($allowed['url'], PHP_URL_QUERY), $delivery);
+            $opened = $this->storage->authorizedDownload(1, $key, $delivery['token']);
+            self::assertSame(file_get_contents($this->root . '/source.txt'), file_get_contents($opened['path']));
+        });
+    }
+
+    public function testDerivativePreviewDeliversOnlyDerivativeBytesWithoutOriginalPermission(): void
+    {
+        $this->within(function (): void {
+            $source = $this->pngFixture();
+            $variant = $this->pngFixture(true);
+            $key = $this->storage->storePath(1, 11, 'document.snapshot', $source, 'source.png', 'image/png')['file_key'];
+            $derivative = $this->storage->storePath(1, 11, 'document.snapshot', $variant, 'small.png', 'image/png')['file_key'];
+            Db::name('file_image_asset')->insert(['tenant_id' => 1, 'file_key' => $key,
+                'width' => 1, 'height' => 1, 'media_type' => 'image/png', 'created_at' => '2026-11-20 00:00:00', 'updated_at' => '2026-11-20 00:00:00']);
+            $this->derivatives->bind($this->actor, $key, 'small', $derivative, 1, 1, 'image/png');
+            $this->deniedPermissions = ['peanut.file.download-original'];
+            $preview = $this->storage->resolveAuthorized($this->actor, $key, 'preview', null, 'small', 'builtin.image');
+            self::assertSame(['derivative', $derivative, false], [$preview['bytes'], $preview['delivery_file_key'], $preview['can_download_original']]);
+            parse_str((string) parse_url($preview['url'], PHP_URL_QUERY), $delivery);
+
+            $this->filePermissionChecks = [];
+            $opened = $this->storage->authorizedDownload(1, $derivative, $delivery['token']);
+            self::assertSame(['image/png', 'inline'], [$opened['media_type'], $opened['disposition']]);
+            self::assertSame(file_get_contents($variant), file_get_contents($opened['path']));
+            self::assertSame(['peanut.file.list'], $this->filePermissionChecks);
+        });
+    }
+
+    public function testPublicDeliveryUsesItsOwnGrantWithoutAnAdminSessionOrOriginalPermission(): void
+    {
+        Db::name('storage_space')->insert(['id' => 2, 'space_key' => 'synthetic-public', 'name' => 'test', 'account_id' => 1,
+            'access_type' => 'public', 'local_path' => 'storage/public', 'status' => 'active']);
+        Db::name('storage_route')->insert(['route_key' => 'default.public', 'access_type' => 'public', 'space_id' => 2]);
+        $png = $this->pngFixture();
+        $file = $this->within(fn() => $this->storage->storePath(1, 11, 'material.image', $png, 'public.png', 'image/png'));
+        parse_str((string) parse_url($file['url'], PHP_URL_QUERY), $delivery);
+
+        $this->deniedPermissions = ['peanut.file.list', 'peanut.file.download-original'];
+        $opened = $this->storage->authorizedDownload(1, $file['file_key'], $delivery['token']);
+        self::assertSame(file_get_contents($png), file_get_contents($opened['path']));
+        self::assertSame(0, $this->fileSessionChecks);
+        self::assertSame([], $this->filePermissionChecks);
+    }
+
+    private function pngFixture(bool $variant = false): string
+    {
+        $path = $this->root . ($variant ? '/variant.png' : '/source.png');
+        $encoded = $variant
+            ? 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgUPj/HwADYgIfC7ax5wAAAABJRU5ErkJggg=='
+            : 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a91sAAAAASUVORK5CYII=';
+        file_put_contents($path, base64_decode($encoded, true));
+        return $path;
+    }
+
+    public function testFixedSnapshotIssuesTheExistingContextualGrantThroughOneFileSessionCheck(): void
+    {
+        $this->within(function (): void {
+            $snapshot = $this->claimedSnapshot();
+            $this->deniedPermissions = ['peanut.file.list'];
+            $preview = Db::transaction(fn() => $this->storage->previewDocumentSnapshot($this->actor, 42, ...$snapshot));
+            self::assertSame(1, $this->fileSessionChecks);
+            self::assertSame(['peanut.file.download-original'], $this->filePermissionChecks);
+            self::assertSame([[1, 11, 42, $snapshot[0]]], $this->documentPreviewChecks);
+            self::assertSame(['available', 'original', true], [$preview['state'], $preview['bytes'], $preview['can_download_original']]);
+            $grant = Db::name('file_delivery_grant')->where('file_key', $snapshot[0])->find();
+            self::assertSame([42, 'preview', 'synthetic-document-reference', $preview['authorization_revision']],
+                [$grant['document_id'], $grant['operation'], $grant['reference_digest'], $grant['authorization_revision']]);
+
+            $existing = Db::transaction(fn() => $this->storage->resolveAuthorized($this->actor, $snapshot[0], 'preview', 42));
+            $volatile = array_flip(['url', 'expires_at']);
+            self::assertSame(array_diff_key($existing, $volatile), array_diff_key($preview, $volatile));
+            parse_str((string) parse_url($preview['url'], PHP_URL_QUERY), $delivery);
+            $opened = $this->storage->authorizedDownload(1, $snapshot[0], $delivery['token']);
+            self::assertSame(file_get_contents($this->root . '/source.txt'), file_get_contents($opened['path']));
+
+            $pending = Db::transaction(fn() => $this->storage->previewDocumentSnapshot($this->actor, 42, ...$snapshot));
+            $this->documentPreviewAllowed = false;
+            parse_str((string) parse_url($pending['url'], PHP_URL_QUERY), $delivery);
+            $this->denied(fn() => $this->storage->authorizedDownload(1, $snapshot[0], $delivery['token']), 'DOCUMENT_FILE_REFERENCE_DENIED');
+            $this->denied(fn() => Db::transaction(fn() => $this->storage->previewDocumentSnapshot($this->actor, 42, ...$snapshot)), 'DOCUMENT_FILE_REFERENCE_DENIED');
+            self::assertSame(3, Db::name('file_delivery_grant')->count());
+        });
+    }
+
+    public function testFixedSnapshotVerifiesActorAndClaimBeforeGrantAndKeepsOriginalPermissionIndependent(): void
+    {
+        $this->within(function (): void {
+            $snapshot = $this->claimedSnapshot();
+            $preview = fn(int $documentId, array $expected, ?TenantContext $context = null): array =>
+                $this->storage->previewDocumentSnapshot($context ?? $this->actor, $documentId, ...$expected);
+            $this->denied(fn() => $preview(42, $snapshot), 'FILE_REFERENCE_TRANSACTION_REQUIRED');
+            Db::transaction(function () use ($preview, $snapshot): void {
+                // A matching document context cannot bypass the immutable snapshot's exact binding facts.
+                $this->denied(fn() => $preview(43, $snapshot), 'FILE_DOCUMENT_SNAPSHOT_CHANGED');
+                $this->denied(fn() => $preview(42, [$snapshot[0], str_repeat('a', 64), $snapshot[2]]), 'FILE_DOCUMENT_SNAPSHOT_CHANGED');
+                $this->denied(fn() => $preview(42, [$snapshot[0], $snapshot[1], 'application/pdf']), 'FILE_DOCUMENT_SNAPSHOT_CHANGED');
+                $this->denied(fn() => $preview(42, $snapshot, $this->actor(member: 12)), 'FILE_REFERENCE_CONTEXT_MISMATCH');
+                self::assertSame([], $this->documentPreviewChecks);
+                $this->deniedPermissions = ['peanut.file.download-original'];
+                self::assertSame(['file_key' => $snapshot[0], 'state' => 'preview_unavailable', 'can_download_original' => false, 'url' => null], $preview(42, $snapshot));
+                self::assertSame(0, Db::name('file_delivery_grant')->count());
+            });
+        });
+    }
+
+    public function testFixedSnapshotKeepsSensitivePreviewDenialsInOrder(): void
+    {
+        $this->within(function (): void {
+            $snapshot = $this->claimedSnapshot('document.snapshot-sensitive');
+            $preview = fn(): array => Db::transaction(fn() => $this->storage->previewDocumentSnapshot($this->actor, 42, ...$snapshot));
+            $this->deniedPermissions = ['peanut.file.list'];
+            $this->denied($preview, 'FILE_ACCESS_DENIED');
+            $this->deniedPermissions = [];
+            $this->denied($preview, 'FILE_CONTEXTUAL_ACCESS_DENIED');
+            self::assertSame([], $this->documentPreviewChecks);
+            self::assertSame(0, Db::name('file_delivery_grant')->count());
+        });
+    }
+
+    private function claimedSnapshot(string $purpose = 'document.snapshot'): array
+    {
+        $stored = $this->storage->storePath(1, 11, $purpose, $this->root . '/source.txt', 'snapshot.txt', 'text/plain');
+        $key = $stored['file_key'];
+        $this->fileSessionChecks = 0;
+        $this->filePermissionChecks = [];
+        $sha = hash_file('sha256', $this->root . '/source.txt');
+        Db::name('file_immutable_snapshot')->insert([
+            'file_key' => $key, 'tenant_id' => 1, 'capture_id' => str_repeat('b', 64), 'source_file_key' => 'fixture-source',
+            'source_revision' => 1, 'source_sha256' => $sha, 'verified_mime_type' => 'text/plain', 'created_by_member_id' => 11,
+            'created_at' => '2026-11-20 00:00:00', 'status' => 'claimed', 'claimed_document_id' => 42,
+        ]);
+        return [$key, $sha, 'text/plain'];
     }
 
     public function testCrossTenantAndOtherActorCannotObserveOrRetainOriginal(): void

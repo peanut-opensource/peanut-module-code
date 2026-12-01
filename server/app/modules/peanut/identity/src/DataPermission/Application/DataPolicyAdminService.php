@@ -6,73 +6,71 @@ namespace PeanutAdmin\Modules\Identity\DataPermission\Application;
 
 use DateTimeImmutable;
 use DateTimeZone;
-use PeanutAdmin\Modules\Identity\DataPermission\Model\DataPermissionConditionRecord;
-use PeanutAdmin\Modules\Identity\DataPermission\Model\DataPermissionGroupRecord;
-use PeanutAdmin\Modules\Identity\DataPermission\Model\DataPermissionPolicyRecord;
-use PeanutAdmin\Modules\Identity\DataPermission\Model\DataPermissionTargetRecord;
-use PeanutAdmin\Modules\Identity\DataPermission\Model\DataPermissionTargetSetRecord;
+use PeanutAdmin\DataPermission\Catalog\ResourceOperation;
+use PeanutAdmin\DataPermission\Exception\DataAuthorizationException;
 use PeanutAdmin\DataPermission\Target\TargetResolverRegistry;
 use PeanutAdmin\DataPermission\Target\TypedResourceTargetSet;
 use PeanutAdmin\Kernel\Auth\TenantContext;
-use PeanutAdmin\Modules\Identity\Audit\AuditService;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
-use PeanutAdmin\Modules\Identity\Authorization\Model\ProtectedResourceRecord;
-use PeanutAdmin\Modules\Identity\Authorization\Model\ResourceOperationConditionRecord;
-use PeanutAdmin\Modules\Identity\Authorization\Model\TargetTypeRecord;
-use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
+use PeanutAdmin\Kernel\Authorization\TenantAuthorizationEvaluator;
+use PeanutAdmin\Modules\Identity\Audit\AuditService;
+use PeanutAdmin\Modules\Identity\DataPermission\Catalog\ThinkPhpResourceOperationCatalog;
+use PeanutAdmin\Modules\Identity\DataPermission\Model\DataPermissionPolicyRecord;
+use PeanutAdmin\Modules\Identity\DataPermission\Policy\ThinkPhpPolicyRepository;
 use PeanutAdmin\Modules\Identity\Persistence\Model\Department;
 use PeanutAdmin\Modules\Identity\Persistence\Model\Role;
 use PeanutAdmin\Modules\Identity\Persistence\Model\Tenant;
 use think\db\Raw;
 use think\facade\Db;
-use Throwable;
 
 final readonly class DataPolicyAdminService
 {
     public function __construct(
+        private ThinkPhpResourceOperationCatalog $catalog,
         private TargetResolverRegistry $targetResolvers,
         private AuditService $audit,
-        private TenantEntitlementService $entitlements,
+        private TenantAuthorizationEvaluator $permissions,
     ) {}
 
-    /** @return array<string, mixed> */
     public function get(int $tenantId, int $roleId, string $resourceKey, string $operation): array
     {
         $catalog = $this->operation($tenantId, $resourceKey, $operation);
-        $this->requireRole($tenantId, $roleId, false);
-        $policyId = DataPermissionPolicyRecord::where('tenant_id', $tenantId)
-            ->where('role_id', $roleId)
-            ->where('resource_operation_id', (int) $catalog['operation_id'])
-            ->value('id');
-        if ($policyId === null) {
+        if (!Role::where('tenant_id', $tenantId)->where('id', $roleId)->where('status', 'active')->value('id')) {
             throw AdminAccessException::notFound();
         }
-
-        return $this->policy((int) $policyId);
+        $record = $this->recordQuery($tenantId, $roleId, $catalog)->find();
+        if ($record === null || $record->getAttr('status') === 'archived') {
+            throw AdminAccessException::notFound();
+        }
+        return $this->format($record->getData(), $catalog);
     }
 
     public function targetCardinality(int $tenantId, string $resourceKey, string $operation): string
     {
-        return (string) $this->operation($tenantId, $resourceKey, $operation)['target_cardinality'];
+        return $this->operation($tenantId, $resourceKey, $operation)->targetCardinality;
     }
 
-    /** Current registered conditions for one available resource operation. */
     public function catalog(int $tenantId, string $resourceKey, string $operation): array
     {
         $catalog = $this->operation($tenantId, $resourceKey, $operation);
         $conditions = [];
-        foreach ($this->allowedConditions((int) $catalog['operation_id']) as $variants) {
-            foreach ($variants as $condition) {
-                $conditions[] = array_intersect_key($condition, array_flip(['condition_key', 'target_mode', 'selector_resource_key']));
+        foreach ($this->catalog->allowedConditions($catalog->id) as $key => $selectors) {
+            foreach ($selectors as $selector) {
+                $conditions[] = [
+                    'condition_key' => $key,
+                    'target_mode' => self::targetMode($key),
+                    'selector_resource_key' => $selector,
+                ];
             }
         }
-        return ['resource_key' => $resourceKey, 'operation' => $operation,
-            'target_cardinality' => $catalog['target_cardinality'], 'conditions' => $conditions];
+        return [
+            'resource_key' => $catalog->resourceKey,
+            'operation' => $catalog->operation,
+            'target_cardinality' => $catalog->targetCardinality,
+            'conditions' => $conditions,
+        ];
     }
 
-    /** @param array<string, mixed> $payload
-     * @return array<string, mixed>
-     */
     public function replace(
         TenantContext $actor,
         int $roleId,
@@ -81,684 +79,310 @@ final readonly class DataPolicyAdminService
         array $payload,
         ?int $expectedRevision,
     ): array {
-        $input = $this->validatePayload($payload);
+        self::fields($payload, ['status', 'reason', 'valid_from', 'valid_until', 'groups']);
+        $status = $payload['status'] ?? null;
+        $reason = $payload['reason'] ?? null;
+        $from = self::date($payload['valid_from'] ?? null);
+        $until = self::date($payload['valid_until'] ?? null);
+        $groups = $payload['groups'] ?? null;
+        if (!in_array($status, ['active', 'disabled'], true)
+            || ($reason !== null && (!is_string($reason) || mb_strlen($reason) > 300))
+            || ($from !== null && $until !== null && $from >= $until)
+            || !is_array($groups) || !array_is_list($groups) || count($groups) > 50
+            || ($status === 'active' && $groups === [])) {
+            throw self::invalid();
+        }
 
-        return Db::transaction(function () use (
-            $actor,
-            $roleId,
-            $resourceKey,
-            $operation,
-            $input,
-            $expectedRevision,
-        ): array {
-            $this->tenant($actor->tenantId, true);
-            $role = $this->requireRole($actor->tenantId, $roleId, true);
+        return Db::transaction(function () use ($actor, $roleId, $resourceKey, $operation, $expectedRevision, $status, $reason, $from, $until, $groups): array {
+            $tenant = Tenant::where('id', $actor->tenantId)->where('status', 'active')->lock(true)->find();
+            $role = Role::where('tenant_id', $actor->tenantId)->where('id', $roleId)
+                ->where('status', 'active')->lock(true)->find();
+            if ($tenant === null || $role === null) {
+                throw AdminAccessException::notFound();
+            }
             $catalog = $this->operation($actor->tenantId, $resourceKey, $operation);
-            $existing = DataPermissionPolicyRecord::where('tenant_id', $actor->tenantId)
-                ->where('role_id', $roleId)
-                ->where('resource_operation_id', (int) $catalog['operation_id'])
-                ->lock(true)
-                ->find()?->toArray();
-            if ($existing !== null) {
-                if ($expectedRevision === null) {
-                    throw AdminAccessException::preconditionRequired();
-                }
-                if ((int) $existing['revision'] !== $expectedRevision) {
-                    throw AdminAccessException::revisionMismatch();
-                }
-            } elseif ($expectedRevision !== null) {
+            $query = $this->recordQuery($actor->tenantId, $roleId, $catalog);
+            $record = (clone $query)->lock(true)->find();
+            if ($record !== null && $expectedRevision === null) {
+                throw AdminAccessException::preconditionRequired();
+            }
+            if ($expectedRevision !== ($record === null ? null : (int) $record->getAttr('revision'))) {
                 throw AdminAccessException::revisionMismatch();
             }
 
-            $allowedConditions = $this->allowedConditions((int) $catalog['operation_id']);
-            $preparedGroups = $this->prepareGroups($actor, $input['groups'], $allowedConditions);
-            $now = $this->now();
-            if ($existing === null) {
-                $policyId = (int) DataPermissionPolicyRecord::insertGetId([
+            $normalized = $this->normalizeGroups($actor, $catalog, $groups);
+            $single = count($normalized) === 1 && count($normalized[0]['conditions']) === 1
+                ? $normalized[0]['conditions'][0]
+                : null;
+            $scope = $single === null ? 'rules'
+                : (array_search($single['key'], ThinkPhpPolicyRepository::CONDITION_KEYS, true) ?: 'rules');
+            $targets = $scope === 'custom_dept' ? $single['target_ids'] : null;
+            $now = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s.v');
+            $data = [
+                'scope_type' => $scope,
+                'custom_targets_json' => $targets === null ? null : json_encode($targets, JSON_THROW_ON_ERROR),
+                'condition_groups_json' => json_encode($normalized, JSON_THROW_ON_ERROR),
+                'status' => $status, 'reason' => $reason,
+                'valid_from' => $from, 'valid_until' => $until,
+                'updated_by_member_id' => $actor->memberId, 'updated_at' => $now,
+                'revision' => ($expectedRevision ?? 0) + 1,
+            ];
+            if ($record === null) {
+                DataPermissionPolicyRecord::insert([
                     'tenant_id' => $actor->tenantId,
                     'role_id' => $roleId,
-                    'protected_resource_id' => (int) $catalog['resource_id'],
-                    'resource_operation_id' => (int) $catalog['operation_id'],
-                    'status' => $input['status'],
-                    'valid_from' => $input['valid_from'],
-                    'valid_until' => $input['valid_until'],
-                    'revision' => 1,
-                    'reason' => $input['reason'],
-                    'created_by_member_id' => $actor->memberId,
-                    'updated_by_member_id' => $actor->memberId,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
+                    'resource_key' => $catalog->resourceKey . ':' . $catalog->operation,
+                    'created_by_member_id' => $actor->memberId, 'created_at' => $now,
+                ] + $data);
             } else {
-                $policyId = (int) $existing['id'];
-                $this->deletePolicyChildren($actor->tenantId, $policyId);
-                if (DataPermissionPolicyRecord::where('tenant_id', $actor->tenantId)
-                    ->where('id', $policyId)
-                    ->where('revision', $expectedRevision)
-                    ->update([
-                        'status' => $input['status'],
-                        'valid_from' => $input['valid_from'],
-                        'valid_until' => $input['valid_until'],
-                        'reason' => $input['reason'],
-                        'revision' => new Raw('revision + 1'),
-                        'updated_by_member_id' => $actor->memberId,
-                        'updated_at' => $now,
-                    ]) !== 1) {
-                    throw AdminAccessException::revisionMismatch();
-                }
+                (clone $query)->where('revision', $expectedRevision)->update($data);
             }
-            $targetAuditKeys = $this->insertGroups(
-                $actor->tenantId,
-                $actor->memberId,
-                $policyId,
-                $preparedGroups,
-                $now,
+            Role::where('tenant_id', $actor->tenantId)->where('id', $roleId)
+                ->update(['authorization_revision' => new Raw('authorization_revision + 1'), 'updated_at' => $now]);
+            Tenant::where('id', $actor->tenantId)
+                ->update(['authorization_revision' => new Raw('authorization_revision + 1'), 'updated_at' => $now]);
+            $saved = $query->findOrFail()->getData();
+            $this->audit->tenantMember(
+                $actor, 'tenant.data_policy.replaced', 'core.role.data-policy.manage', 'role', (string) $roleId,
+                metadata: ['resource_key' => $resourceKey, 'operation' => $operation, 'revision' => $data['revision']],
             );
-            Role::where('tenant_id', $actor->tenantId)
-                ->where('id', $roleId)
-                ->where('authorization_revision', (int) $role['authorization_revision'])
-                ->update([
-                    'authorization_revision' => new Raw('authorization_revision + 1'),
-                    'updated_at' => $now,
-                ]);
-            Tenant::where('id', $actor->tenantId)->update([
-                'authorization_revision' => new Raw('authorization_revision + 1'),
-                'updated_at' => $now,
-            ]);
-            $this->audit(
-                $actor,
-                $policyId,
-                $roleId,
-                $resourceKey,
-                $operation,
-                $targetAuditKeys,
-            );
-
-            return $this->policy($policyId);
+            return $this->format($saved, $catalog);
         });
     }
 
-    /** @param array<string, mixed> $payload
-     * @return array{status: string, reason: string|null, valid_from: string|null, valid_until: string|null, groups: list<array<string, mixed>>}
-     */
-    private function validatePayload(array $payload): array
+    private function recordQuery(int $tenantId, int $roleId, ResourceOperation $operation): \think\db\BaseQuery
     {
-        $this->assertKeys($payload, ['status', 'reason', 'valid_from', 'valid_until', 'groups']);
-        $status = $payload['status'] ?? null;
-        if (!is_string($status) || !in_array($status, ['active', 'disabled'], true)) {
-            throw AdminAccessException::invalid('DATA_POLICY_STATUS_INVALID', 'Policy status must be active or disabled.');
-        }
-        $reason = $this->optionalText($payload['reason'] ?? null, 300, 'DATA_POLICY_REASON_INVALID');
-        $validFrom = $this->date($payload['valid_from'] ?? null, 'valid_from');
-        $validUntil = $this->date($payload['valid_until'] ?? null, 'valid_until');
-        if ($validFrom !== null && $validUntil !== null && $validUntil <= $validFrom) {
-            throw AdminAccessException::invalid('DATA_POLICY_PERIOD_INVALID', 'valid_until must be later than valid_from.');
-        }
-        $groups = $payload['groups'] ?? null;
-        if (!is_array($groups) || !array_is_list($groups) || count($groups) > 50) {
-            throw AdminAccessException::invalid('DATA_POLICY_GROUPS_INVALID', 'Policy groups must be a list of at most 50 items.');
-        }
-        if ($status === 'active' && $groups === []) {
-            throw AdminAccessException::invalid('DATA_POLICY_GROUPS_INVALID', 'An active policy requires at least one group.');
-        }
-        foreach ($groups as $group) {
-            if (!is_array($group)) {
-                throw AdminAccessException::invalid('DATA_POLICY_GROUP_INVALID', 'Each policy group must be an object.');
-            }
-        }
-
-        return [
-            'status' => $status,
-            'reason' => $reason,
-            'valid_from' => $validFrom?->format('Y-m-d H:i:s.v'),
-            'valid_until' => $validUntil?->format('Y-m-d H:i:s.v'),
-            'groups' => $groups,
-        ];
+        return DataPermissionPolicyRecord::where('tenant_id', $tenantId)->where('role_id', $roleId)
+            ->where('resource_key', $operation->resourceKey . ':' . $operation->operation);
     }
 
-    /** @param list<array<string, mixed>> $groups
-     * @param array<string, list<array<string, mixed>>> $allowedConditions
-     * @return list<array{name: string, conditions: list<array{definition_id: int, condition_key: string, target_mode: string, target_set: array{name: string, target_resource_key: string, target_ids: list<string>}|null}>}>
-     */
-    private function prepareGroups(TenantContext $actor, array $groups, array $allowedConditions): array
+    private function operation(int $tenantId, string $resourceKey, string $name): ResourceOperation
     {
-        $prepared = [];
-        $names = [];
+        $operation = $this->catalog->find($resourceKey, $name);
+        if ($operation === null || !$this->catalog->moduleAvailable($tenantId, $operation->moduleKey)) {
+            throw AdminAccessException::notFound();
+        }
+        return $operation;
+    }
+
+    private function normalizeGroups(TenantContext $actor, ResourceOperation $operation, array $groups): array
+    {
+        $allowed = $this->catalog->allowedConditions($operation->id);
+        $normalized = [];
+        $groupNames = [];
+        $conditionId = 0;
         foreach ($groups as $group) {
-            $this->assertKeys($group, ['name', 'conditions']);
-            $name = $this->requiredText($group['name'] ?? null, 120, 'DATA_POLICY_GROUP_INVALID');
-            if (isset($names[$name])) {
-                throw AdminAccessException::invalid('DATA_POLICY_GROUP_INVALID', 'Policy group names must be unique.');
-            }
-            $names[$name] = true;
+            self::fields($group, ['name', 'conditions']);
+            $name = self::text($group['name'] ?? null, 120);
             $conditions = $group['conditions'] ?? null;
-            if (!is_array($conditions) || !array_is_list($conditions) || $conditions === [] || count($conditions) > 20) {
-                throw AdminAccessException::invalid(
-                    'DATA_POLICY_CONDITIONS_INVALID',
-                    'Each group requires between 1 and 20 conditions.',
-                );
+            if (isset($groupNames[$name]) || !is_array($conditions) || !array_is_list($conditions)
+                || $conditions === [] || count($conditions) > 20) {
+                throw self::invalid();
             }
-            $preparedConditions = [];
-            foreach ($conditions as $condition) {
-                $preparedConditions[] = $this->prepareCondition($actor, $condition, $allowedConditions);
-            }
-            $prepared[] = ['name' => $name, 'conditions' => $preparedConditions];
-        }
+            $groupNames[$name] = true;
 
-        return $prepared;
+            $prepared = [];
+            foreach ($conditions as $condition) {
+                self::fields($condition, ['condition_key', 'target_set', 'config']);
+                $key = $condition['condition_key'] ?? null;
+                if (!is_string($key) || !array_key_exists($key, $allowed)
+                    || !in_array($condition['config'] ?? null, [null, []], true)
+                    || ($key === 'core.tenant_all' && count($conditions) !== 1)) {
+                    throw self::invalid();
+                }
+                $targetSet = $condition['target_set'] ?? null;
+                $mode = self::targetMode($key);
+                $targetKey = null;
+                $targetIds = [];
+                $targetName = null;
+                if ($mode === 'none') {
+                    if ($targetSet !== null || !in_array(null, $allowed[$key], true)) {
+                        throw self::invalid();
+                    }
+                } else {
+                    self::fields($targetSet, ['name', 'target_resource_key', 'targets']);
+                    $targetKey = $targetSet['target_resource_key'] ?? null;
+                    if (!is_string($targetKey) || !in_array(
+                        $targetKey, $mode === 'department' ? ['core.department'] : $allowed[$key], true,
+                    )) {
+                        throw self::invalid();
+                    }
+                    $targetName = self::text($targetSet['name'] ?? null, 120);
+                    $targetIds = $this->targetIds($actor, $operation, $mode, $targetKey, $targetSet['targets'] ?? null);
+                }
+                ++$conditionId;
+                $prepared[] = [
+                    'id' => $conditionId,
+                    'key' => $key,
+                    'target_set_id' => $targetKey === null ? null : $conditionId,
+                    'target_resource_key' => $targetKey,
+                    'target_ids' => $targetIds,
+                    'target_name' => $targetName,
+                ];
+            }
+            $normalized[] = ['id' => count($normalized) + 1, 'name' => $name, 'conditions' => $prepared];
+        }
+        return $normalized;
     }
 
-    /** @param mixed $condition
-     * @param array<string, list<array<string, mixed>>> $allowedConditions
-     * @return array{definition_id: int, condition_key: string, target_mode: string, target_set: array{name: string, target_resource_key: string, target_ids: list<string>}|null}
-     */
-    private function prepareCondition(TenantContext $actor, mixed $condition, array $allowedConditions): array
+    /** @return list<string> */
+    private function targetIds(TenantContext $actor, ResourceOperation $operation, string $mode, string $key, mixed $targets): array
     {
-        if (!is_array($condition)) {
-            throw AdminAccessException::invalid('DATA_POLICY_CONDITION_INVALID', 'Each condition must be an object.');
+        if (!is_array($targets) || !array_is_list($targets) || $targets === [] || count($targets) > 500) {
+            throw self::invalid();
         }
-        $this->assertKeys($condition, ['condition_key', 'target_set', 'config']);
-        $conditionKey = $condition['condition_key'] ?? null;
-        if (!is_string($conditionKey) || !isset($allowedConditions[$conditionKey])) {
-            throw AdminAccessException::invalid(
-                'DATA_POLICY_CONDITION_INVALID',
-                'The condition is not allowed for this resource operation.',
-            );
+        $ids = [];
+        foreach ($targets as $target) {
+            self::fields($target, ['target_id']);
+            $ids[] = self::text($target['target_id'] ?? null, 128);
         }
-        $config = $condition['config'] ?? null;
-        if ($config !== null && $config !== []) {
-            throw AdminAccessException::invalid(
-                'DATA_POLICY_CONFIG_INVALID',
-                'P0 conditions do not accept arbitrary configuration fields.',
-            );
+        if (count(array_unique($ids, SORT_STRING)) !== count($ids)) {
+            throw self::invalid();
         }
-        $targetSet = $condition['target_set'] ?? null;
-        $definition = null;
-        if ($targetSet === null) {
-            foreach ($allowedConditions[$conditionKey] as $candidate) {
-                if ($candidate['target_mode'] === 'none' && $candidate['selector_resource_key'] === null) {
-                    $definition = $candidate;
-                    break;
+        if ($mode === 'department') {
+            foreach ($ids as $id) {
+                if (preg_match('/^[1-9][0-9]{0,17}$/D', $id) !== 1) {
+                    throw self::invalid();
                 }
             }
-            if ($definition === null) {
-                throw AdminAccessException::invalid(
-                    'DATA_POLICY_TARGET_SET_REQUIRED',
-                    'The condition requires a typed target set.',
-                );
+            $count = Department::where('tenant_id', $actor->tenantId)->where('status', 'active')->whereIn('id', $ids)->count();
+            if ((int) $count !== count($ids)) {
+                throw self::invalid();
             }
         } else {
-            if (!is_array($targetSet)) {
-                throw AdminAccessException::invalid('DATA_POLICY_TARGET_SET_INVALID', 'target_set must be an object.');
+            $this->assertTargetSelectionAllowed($actor, $operation, $key);
+            $type = $this->catalog->targetType($key);
+            if ($type === null || !$this->catalog->moduleAvailable($actor->tenantId, $type['module_key'])) {
+                throw self::invalid();
             }
-            $this->assertKeys($targetSet, ['name', 'target_resource_key', 'targets']);
-            $targetResourceKey = $targetSet['target_resource_key'] ?? null;
-            if (!is_string($targetResourceKey) || $targetResourceKey === '') {
-                throw AdminAccessException::invalid('DATA_POLICY_TARGET_SET_INVALID', 'target_resource_key is required.');
+            try {
+                $this->targetResolvers->get($type['resolver'])->resolveAndValidate($actor, new TypedResourceTargetSet($key, $ids));
+            } catch (DataAuthorizationException $error) {
+                throw new AdminAccessException($error->errorCode, 403, 'The selected targets are not available to this actor.');
             }
-            foreach ($allowedConditions[$conditionKey] as $candidate) {
-                $expectedTarget = $candidate['target_mode'] === 'department'
-                    ? 'core.department'
-                    : $candidate['selector_resource_key'];
-                if ($expectedTarget === $targetResourceKey) {
-                    $definition = $candidate;
-                    break;
-                }
+        }
+        return $ids;
+    }
+
+    /** Direct policy writes require the same declared grants as the policy target catalog. */
+    private function assertTargetSelectionAllowed(TenantContext $actor, ResourceOperation $operation, string $key): void
+    {
+        $selectionPermission = null;
+        foreach ($operation->targetTypes as $target) {
+            if ($target->targetRole === 'primary' && $target->targetResourceKey === $key) {
+                $selectionPermission = $target->policySelectionPermissionKey;
+                break;
             }
-            if ($definition === null || $definition['target_mode'] === 'none') {
-                throw AdminAccessException::invalid(
-                    'DATA_POLICY_TARGET_TYPE_MISMATCH',
-                    'The target set type is not allowed for this condition.',
-                );
-            }
-            $targetSet = $this->prepareTargetSet($actor, $targetSet, (string) $definition['target_mode']);
+        }
+        if ($operation->permissionKeys === [] || $selectionPermission === null || $selectionPermission === '') {
+            throw new AdminAccessException('AUTHZ_PERMISSION_DENIED', 403, 'The operation has no available target selection authority.');
+        }
+        $manage = 'core.role.data-policy.manage';
+        $grants = $this->permissions->allowsMany($actor, array_values(array_unique([
+            ...$operation->permissionKeys, $manage, $selectionPermission,
+        ])));
+        $functionalGrants = array_map(static fn(string $permission): bool => $grants[$permission], $operation->permissionKeys);
+        $functionalAllowed = $operation->permissionMatch === 'all'
+            ? !in_array(false, $functionalGrants, true) : in_array(true, $functionalGrants, true);
+        if (!$functionalAllowed || !$grants[$manage] || !$grants[$selectionPermission]) {
+            throw new AdminAccessException('AUTHZ_PERMISSION_DENIED', 403, 'The policy target selection permission is denied.');
+        }
+    }
+
+    private function format(array $row, ResourceOperation $operation): array
+    {
+        $scope = $row['scope_type'];
+        $groups = $row['condition_groups_json'] === null
+            ? [] : json_decode((string) $row['condition_groups_json'], true, flags: JSON_THROW_ON_ERROR);
+        if ($groups === [] && isset(ThinkPhpPolicyRepository::CONDITION_KEYS[$scope])) {
+            $groups = [[
+                'id' => 1,
+                'conditions' => [[
+                    'id' => 1,
+                    'key' => ThinkPhpPolicyRepository::CONDITION_KEYS[$scope],
+                    'target_set_id' => $scope === 'custom_dept' ? 1 : null,
+                    'target_resource_key' => $scope === 'custom_dept' ? 'core.department' : null,
+                    'target_ids' => $row['custom_targets_json'] === null ? []
+                        : json_decode((string) $row['custom_targets_json'], true, flags: JSON_THROW_ON_ERROR),
+                ]],
+            ]];
         }
 
+        $revision = (string) $row['revision'];
+        $formatted = [];
+        foreach ($groups as $index => $group) {
+            $conditions = [];
+            foreach ($group['conditions'] as $condition) {
+                $set = $condition['target_set_id'] === null ? null : [
+                    'id' => (string) $condition['target_set_id'],
+                    'name' => $condition['target_name'] ?? (string) $condition['target_resource_key'],
+                    'target_mode' => self::targetMode($condition['key']),
+                    'target_resource_key' => $condition['target_resource_key'],
+                    'status' => 'active', 'revision' => $revision,
+                    'targets' => array_map(static fn(int|string $id): array => ['target_id' => (string) $id], $condition['target_ids']),
+                ];
+                $conditions[] = [
+                    'id' => (string) $condition['id'], 'condition_key' => $condition['key'],
+                    'status' => 'active', 'revision' => $revision, 'target_set' => $set, 'config' => null,
+                ];
+            }
+            $formatted[] = [
+                'id' => (string) $group['id'], 'name' => $group['name'] ?? ('规则组 ' . $group['id']),
+                'match_mode' => 'all', 'sort_order' => $index, 'status' => 'active',
+                'revision' => $revision, 'conditions' => $conditions,
+            ];
+        }
         return [
-            'definition_id' => (int) $definition['definition_id'],
-            'condition_key' => $conditionKey,
-            'target_mode' => (string) $definition['target_mode'],
-            'target_set' => $targetSet,
+            'id' => (string) $row['id'], 'tenant_id' => (string) $row['tenant_id'], 'role_id' => (string) $row['role_id'],
+            'resource_key' => $operation->resourceKey, 'operation' => $operation->operation,
+            'status' => $row['status'], 'valid_from' => $row['valid_from'], 'valid_until' => $row['valid_until'],
+            'revision' => $revision, 'reason' => $row['reason'],
+            'created_at' => $row['created_at'], 'updated_at' => $row['updated_at'], 'groups' => $formatted,
         ];
     }
 
-    /** @param array<string, mixed> $targetSet
-     * @return array{name: string, target_resource_key: string, target_ids: list<string>}
-     */
-    private function prepareTargetSet(TenantContext $actor, array $targetSet, string $targetMode): array
+    private static function targetMode(string $key): string
     {
-        $name = $this->requiredText($targetSet['name'] ?? null, 120, 'DATA_POLICY_TARGET_SET_INVALID');
-        $targetResourceKey = (string) $targetSet['target_resource_key'];
-        $targets = $targetSet['targets'] ?? null;
-        if (!is_array($targets) || !array_is_list($targets) || $targets === [] || count($targets) > 500) {
-            throw AdminAccessException::invalid(
-                'DATA_POLICY_TARGETS_INVALID',
-                'A target set requires between 1 and 500 targets.',
-            );
-        }
-        $targetIds = [];
-        foreach ($targets as $target) {
-            if (!is_array($target)) {
-                throw AdminAccessException::invalid('DATA_POLICY_TARGETS_INVALID', 'Each target must be an object.');
-            }
-            $this->assertKeys($target, ['target_id']);
-            $targetId = $target['target_id'] ?? null;
-            if (!is_string($targetId) || trim($targetId) === '' || strlen($targetId) > 128) {
-                throw AdminAccessException::invalid('DATA_POLICY_TARGETS_INVALID', 'Each target_id must be a string.');
-            }
-            $targetIds[] = trim($targetId);
-        }
-        $targetIds = array_values(array_unique($targetIds, SORT_STRING));
-        if (count($targetIds) !== count($targets)) {
-            throw AdminAccessException::invalid('DATA_POLICY_TARGETS_INVALID', 'Target IDs must be unique.');
-        }
-        if ($targetMode === 'department') {
-            $this->validateDepartments($actor->tenantId, $targetIds);
-        } else {
-            $targetType = TargetTypeRecord::where('key', $targetResourceKey)
-                ->where('status', 'active')
-                ->field('resolver_key,module_key')
-                ->find()?->toArray();
-            if (!is_array($targetType) || !$this->moduleAvailable($actor->tenantId, (string) $targetType['module_key'])) {
-                throw AdminAccessException::invalid(
-                    'DATA_POLICY_TARGET_TYPE_MISMATCH',
-                    'The target type is unavailable for this tenant.',
-                );
-            }
-            $this->targetResolvers->get((string) $targetType['resolver_key'])->resolveAndValidate(
-                $actor,
-                new TypedResourceTargetSet($targetResourceKey, $targetIds),
-            );
-        }
-
-        return ['name' => $name, 'target_resource_key' => $targetResourceKey, 'target_ids' => $targetIds];
+        return match ($key) {
+            'core.specified_departments' => 'department',
+            'core.specified_objects' => 'resource',
+            default => 'none',
+        };
     }
 
-    /** @param list<string> $targetIds */
-    private function validateDepartments(int $tenantId, array $targetIds): void
-    {
-        $count = Department::where('tenant_id', $tenantId)
-            ->where('status', 'active')
-            ->whereIn('id', $targetIds)
-            ->count();
-        if ((int) $count !== count($targetIds)) {
-            throw AdminAccessException::invalid(
-                'AUTHZ_TARGET_NOT_FOUND',
-                'A selected department does not exist in the tenant.',
-            );
-        }
-    }
-
-    /** @param list<array{name: string, conditions: list<array{definition_id: int, condition_key: string, target_mode: string, target_set: array{name: string, target_resource_key: string, target_ids: list<string>}|null}>}> $groups
-     * @return list<string>
-     */
-    private function insertGroups(
-        int $tenantId,
-        int $memberId,
-        int $policyId,
-        array $groups,
-        string $now,
-    ): array {
-        $auditKeys = [];
-        foreach ($groups as $sortOrder => $group) {
-            $groupId = (int) DataPermissionGroupRecord::insertGetId([
-                'tenant_id' => $tenantId,
-                'data_permission_policy_id' => $policyId,
-                'name' => $group['name'],
-                'match_mode' => 'all',
-                'sort_order' => $sortOrder,
-                'status' => 'active',
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-            foreach ($group['conditions'] as $condition) {
-                $targetSetId = null;
-                if ($condition['target_set'] !== null) {
-                    $targetSet = $condition['target_set'];
-                    $targetSetId = (int) DataPermissionTargetSetRecord::insertGetId([
-                        'tenant_id' => $tenantId,
-                        'name' => $targetSet['name'],
-                        'target_mode' => $condition['target_mode'],
-                        'target_resource_key' => $targetSet['target_resource_key'],
-                        'status' => 'active',
-                        'created_by_member_id' => $memberId,
-                        'updated_by_member_id' => $memberId,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ]);
-                    foreach ($targetSet['target_ids'] as $targetId) {
-                        DataPermissionTargetRecord::insert([
-                            'tenant_id' => $tenantId,
-                            'target_set_id' => $targetSetId,
-                            'target_id' => $targetId,
-                            'status' => 'active',
-                            'added_by_member_id' => $memberId,
-                            'added_at' => $now,
-                        ]);
-                        $auditKeys[] = $targetSet['target_resource_key'] . ':' . $targetId;
-                    }
-                }
-                DataPermissionConditionRecord::insert([
-                    'tenant_id' => $tenantId,
-                    'data_permission_group_id' => $groupId,
-                    'condition_definition_id' => $condition['definition_id'],
-                    'target_set_id' => $targetSetId,
-                    'config_json' => null,
-                    'status' => 'active',
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-            }
-        }
-
-        sort($auditKeys, SORT_STRING);
-
-        return $auditKeys;
-    }
-
-    private function deletePolicyChildren(int $tenantId, int $policyId): void
-    {
-        $targetSetIds = array_values(array_map('intval', DataPermissionGroupRecord::alias('group_row')
-            ->join(
-                'data_permission_condition condition_row',
-                'condition_row.tenant_id = group_row.tenant_id AND condition_row.data_permission_group_id = group_row.id',
-            )
-            ->where('group_row.tenant_id', $tenantId)
-            ->where('group_row.data_permission_policy_id', $policyId)
-            ->whereNotNull('condition_row.target_set_id')
-            ->distinct(true)
-            ->column('condition_row.target_set_id')));
-        if ($targetSetIds !== []) {
-            DataPermissionTargetRecord::where('tenant_id', $tenantId)
-                ->whereIn('target_set_id', $targetSetIds)
-                ->delete();
-        }
-        $groupIds = $this->groupIds($tenantId, $policyId);
-        if ($groupIds !== []) {
-            DataPermissionConditionRecord::where('tenant_id', $tenantId)
-                ->whereIn('data_permission_group_id', $groupIds)
-                ->delete();
-        }
-        if ($targetSetIds !== []) {
-            DataPermissionTargetSetRecord::where('tenant_id', $tenantId)
-                ->whereIn('id', $targetSetIds)
-                ->delete();
-        }
-        DataPermissionGroupRecord::where('tenant_id', $tenantId)
-            ->where('data_permission_policy_id', $policyId)
-            ->delete();
-    }
-
-    /** @return list<int> */
-    private function groupIds(int $tenantId, int $policyId): array
-    {
-        return array_values(array_map('intval', DataPermissionGroupRecord::where('tenant_id', $tenantId)
-            ->where('data_permission_policy_id', $policyId)
-            ->order('id')
-            ->column('id')));
-    }
-
-    /** @return array<string, list<array<string, mixed>>> */
-    private function allowedConditions(int $operationId): array
-    {
-        $rows = ResourceOperationConditionRecord::alias('allowed')
-            ->join('data_condition_definition definition', "definition.id = allowed.condition_definition_id AND definition.status = 'active'")
-            ->where('allowed.resource_operation_id', $operationId)
-            ->where('allowed.status', 'active')
-            ->field([
-                'definition.id' => 'definition_id', 'definition.key' => 'condition_key',
-                'definition.target_mode', 'definition.config_schema_json', 'allowed.selector_resource_key',
-            ])
-            ->order('definition.key')
-            ->order('allowed.selector_resource_key')
-            ->select()
-            ->toArray();
-        $conditions = [];
-        foreach ($rows as $row) {
-            $conditions[(string) $row['condition_key']][] = $row;
-        }
-
-        return $conditions;
-    }
-
-    /** @return array<string, mixed> */
-    private function operation(int $tenantId, string $resourceKey, string $operation): array
-    {
-        $row = ProtectedResourceRecord::alias('resource')
-            ->join(
-                'resource_operation operation_row',
-                "operation_row.protected_resource_id = resource.id AND operation_row.status = 'active'",
-            )
-            ->where('resource.key', $resourceKey)
-            ->where('resource.status', 'active')
-            ->where('operation_row.operation', $operation)
-            ->field([
-                'resource.id' => 'resource_id',
-                'resource.module_key',
-                'operation_row.id' => 'operation_id',
-                'operation_row.target_cardinality',
-            ])
-            ->find()?->toArray();
-        if ($row === null || !$this->moduleAvailable($tenantId, (string) $row['module_key'])) {
-            throw AdminAccessException::notFound();
-        }
-
-        return $row;
-    }
-
-    private function moduleAvailable(int $tenantId, string $moduleKey): bool
-    {
-        if ($moduleKey === 'core') {
-            return true;
-        }
-        return in_array($moduleKey, $this->entitlements->moduleKeys($tenantId), true);
-    }
-
-    /** @return array<string, mixed> */
-    private function requireRole(int $tenantId, int $roleId, bool $forUpdate): array
-    {
-        $query = Role::where('tenant_id', $tenantId)
-            ->where('id', $roleId)
-            ->where('status', 'active');
-        if ($forUpdate) {
-            $query->lock(true);
-        }
-        $role = $query->find()?->toArray();
-        if ($role === null) {
-            throw AdminAccessException::notFound();
-        }
-
-        return $role;
-    }
-
-    private function tenant(int $tenantId, bool $forUpdate): void
-    {
-        $query = Tenant::where('id', $tenantId)->where('status', 'active');
-        if ($forUpdate) {
-            $query->lock(true);
-        }
-        if ($query->value('id') === null) {
-            throw AdminAccessException::notFound();
-        }
-    }
-
-    /** @return array<string, mixed> */
-    private function policy(int $policyId): array
-    {
-        $policy = DataPermissionPolicyRecord::alias('policy')
-            ->join('protected_resource resource', 'resource.id = policy.protected_resource_id')
-            ->join('resource_operation operation_row', 'operation_row.id = policy.resource_operation_id')
-            ->where('policy.id', $policyId)
-            ->field([
-                'policy.id', 'policy.tenant_id', 'policy.role_id', 'resource.key' => 'resource_key',
-                'operation_row.operation', 'policy.status', 'policy.valid_from', 'policy.valid_until',
-                'policy.revision', 'policy.reason', 'policy.created_at', 'policy.updated_at',
-            ])
-            ->find()?->toArray();
-        if ($policy === null) {
-            throw AdminAccessException::notFound();
-        }
-        $groupRows = DataPermissionGroupRecord::where('tenant_id', (int) $policy['tenant_id'])
-            ->where('data_permission_policy_id', $policyId)
-            ->field('id,name,match_mode,sort_order,status,revision')
-            ->order('sort_order')
-            ->order('id')
-            ->select()
-            ->toArray();
-        $groups = [];
-        foreach ($groupRows as $group) {
-            $conditionRows = DataPermissionConditionRecord::alias('condition_row')
-                ->join(
-                    'data_condition_definition definition',
-                    'definition.id = condition_row.condition_definition_id',
-                )
-                ->where('condition_row.tenant_id', (int) $policy['tenant_id'])
-                ->where('condition_row.data_permission_group_id', (int) $group['id'])
-                ->field([
-                    'condition_row.id', 'definition.key' => 'condition_key',
-                    'condition_row.target_set_id', 'condition_row.config_json',
-                    'condition_row.status', 'condition_row.revision',
-                ])
-                ->order('condition_row.id')
-                ->select()
-                ->toArray();
-            $conditions = [];
-            foreach ($conditionRows as $condition) {
-                $condition['target_set'] = $condition['target_set_id'] === null
-                    ? null
-                    : $this->targetSet((int) $policy['tenant_id'], (int) $condition['target_set_id']);
-                unset($condition['target_set_id']);
-                if ($condition['config_json'] !== null && !is_array($condition['config_json'])) {
-                    throw new AdminAccessException('DATABASE_DATA_INVALID', 500, 'Stored policy configuration is invalid.');
-                }
-                $condition['config'] = $condition['config_json'];
-                unset($condition['config_json']);
-                $conditions[] = $this->normalize($condition);
-            }
-            $group['conditions'] = $conditions;
-            $groups[] = $this->normalize($group);
-        }
-        $policy['groups'] = $groups;
-
-        return $this->normalize($policy);
-    }
-
-    /** @return array<string, mixed> */
-    private function targetSet(int $tenantId, int $targetSetId): array
-    {
-        $targetSet = DataPermissionTargetSetRecord::where('tenant_id', $tenantId)
-            ->where('id', $targetSetId)
-            ->field('id,name,target_mode,target_resource_key,status,revision')
-            ->find()?->toArray();
-        if ($targetSet === null) {
-            throw new AdminAccessException('DATABASE_DATA_INVALID', 500, 'Policy target set is missing.');
-        }
-        $targetSet['targets'] = array_map(
-            static fn(mixed $targetId): array => ['target_id' => (string) $targetId],
-            DataPermissionTargetRecord::where('tenant_id', $tenantId)
-                ->where('target_set_id', $targetSetId)
-                ->where('status', 'active')
-                ->order('target_id')
-                ->column('target_id'),
-        );
-
-        return $this->normalize($targetSet);
-    }
-
-    /** @param list<string> $targetKeys */
-    private function audit(
-        TenantContext $actor,
-        int $policyId,
-        int $roleId,
-        string $resourceKey,
-        string $operation,
-        array $targetKeys,
-    ): void {
-        $digest = $targetKeys === [] ? null : hash('sha256', implode('|', $targetKeys));
-        $this->audit->tenantMember(
-            context: $actor,
-            eventType: 'tenant.data-policy.replaced',
-            action: 'core.role.data-policy.manage',
-            targetResourceType: 'data-policy',
-            targetResourceId: (string) $policyId,
-            metadata: [
-                'role_id' => (string) $roleId,
-                'resource_key' => $resourceKey,
-                'operation' => $operation,
-            ],
-            targetCount: count($targetKeys),
-            targetSetDigest: $digest,
-        );
-    }
-
-    /** @param array<string, mixed> $value
-     * @param list<string> $allowed
-     */
-    private function assertKeys(array $value, array $allowed): void
-    {
-        $unknown = array_diff(array_keys($value), $allowed);
-        if ($unknown !== []) {
-            throw AdminAccessException::invalid(
-                'DATA_POLICY_FIELD_UNKNOWN',
-                'The data policy contains an unsupported field.',
-            );
-        }
-    }
-
-    private function requiredText(mixed $value, int $maxLength, string $errorCode): string
-    {
-        if (!is_string($value) || trim($value) === '' || mb_strlen(trim($value)) > $maxLength) {
-            throw AdminAccessException::invalid($errorCode, 'A required text field is invalid.');
-        }
-
-        return trim($value);
-    }
-
-    private function optionalText(mixed $value, int $maxLength, string $errorCode): ?string
+    private static function date(mixed $value): ?string
     {
         if ($value === null) {
             return null;
         }
-        if (!is_string($value) || mb_strlen(trim($value)) > $maxLength) {
-            throw AdminAccessException::invalid($errorCode, 'An optional text field is invalid.');
-        }
-
-        return trim($value) === '' ? null : trim($value);
-    }
-
-    private function date(mixed $value, string $field): ?DateTimeImmutable
-    {
-        if ($value === null || $value === '') {
-            return null;
-        }
-        if (!is_string($value)) {
-            throw AdminAccessException::invalid('DATA_POLICY_PERIOD_INVALID', "{$field} must be an ISO-8601 timestamp.");
+        if (!is_string($value)
+            || preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D', $value) !== 1) {
+            throw self::invalid();
         }
         try {
-            return (new DateTimeImmutable($value))->setTimezone(new DateTimeZone('UTC'));
-        } catch (Throwable) {
-            throw AdminAccessException::invalid('DATA_POLICY_PERIOD_INVALID', "{$field} must be an ISO-8601 timestamp.");
+            return (new DateTimeImmutable($value))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.v');
+        } catch (\Exception) {
+            throw self::invalid();
         }
     }
 
-    /** @param array<string, mixed> $row
-     * @return array<string, mixed>
-     */
-    private function normalize(array $row): array
+    private static function fields(mixed $object, array $fields): void
     {
-        foreach ($row as $key => $value) {
-            if ($value !== null && ($key === 'id' || str_ends_with($key, '_id')
-                || str_ends_with($key, '_revision') || $key === 'revision')) {
-                $row[$key] = (string) $value;
-            }
+        if (!is_array($object) || array_is_list($object) || array_diff(array_keys($object), $fields) !== []) {
+            throw self::invalid();
         }
-
-        return $row;
     }
 
-    private function now(): string
+    private static function text(mixed $value, int $limit): string
     {
-        return (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s.v');
+        if (!is_string($value) || trim($value) === '' || mb_strlen(trim($value)) > $limit) {
+            throw self::invalid();
+        }
+        return trim($value);
     }
 
+    private static function invalid(): AdminAccessException
+    {
+        return AdminAccessException::invalid('DATA_POLICY_INPUT_INVALID', 'The data policy contains unsupported input.');
+    }
 }

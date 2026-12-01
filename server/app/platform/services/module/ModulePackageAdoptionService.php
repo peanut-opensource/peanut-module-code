@@ -6,7 +6,9 @@ namespace app\platform\services\module;
 
 use app\platform\exception\module\ModulePackageException;
 use app\platform\infrastructure\module\ModuleLockResolver;
+use app\platform\infrastructure\module\ModuleArtifactWriter;
 use app\platform\infrastructure\module\ModulePackageSourcePromoter;
+use app\platform\exception\module\ModuleLifecycleException;
 use app\common\module\PackageCheck;
 use app\common\module\ModuleMigrationRun;
 use PeanutAdmin\Kernel\Module\ManifestLoader;
@@ -26,7 +28,7 @@ final readonly class ModulePackageAdoptionService
         return $promoter->run(fn(): array => $promoter->recover());
     }
 
-    /** MT pre-install composition uses the existing archive verifier, source writer and recovery journal. */
+    /** Edition-bound pre-install composition reuses the existing source writer and recovery journal. */
     public function compose(array $request, ?string $approvedPlanSha256 = null): array
     {
         $this->development();
@@ -38,11 +40,12 @@ final readonly class ModulePackageAdoptionService
     private function compositionPlan(array $request, ModulePackageSourcePromoter $promoter, ?string $approvedSha): array
     {
         $root = dirname($this->serverRoot);
+        $edition = $request['edition'] ?? null;
         if (($request['schema_version'] ?? null) !== 1
             || ($request['protocol'] ?? null) !== 'peanut.module-source-composition-request.v1'
-            || ($request['edition'] ?? null) !== 'multi-tenant'
-            || (string) \think\facade\Config::get('deployment.mode', '') !== 'multi-tenant') {
-            throw new ModulePackageException('MODULE_COMPOSITION_REQUEST_INVALID', 'Composition requires an explicit MT request and MT host.');
+            || !in_array($edition, ['standalone', 'multi-tenant'], true)
+            || (string) \think\facade\Config::get('deployment.mode', '') !== $edition) {
+            throw new ModulePackageException('MODULE_COMPOSITION_REQUEST_INVALID', 'Composition requires the exact supported Edition of the uninstalled Host.');
         }
         foreach (['private/installation/installed.json', 'private/installation/executing.json',
             'runtime/installation/installed.json', 'runtime/installation/executing.json'] as $marker) {
@@ -73,9 +76,10 @@ final readonly class ModulePackageAdoptionService
             || hash_file('sha256', $indexPath) !== $identity['sha256']) {
             throw new ModulePackageException('MODULE_COMPOSITION_INDEX_INVALID', 'Provide one independently pinned index file.');
         }
-        $index = json_decode((string) file_get_contents($indexPath), true, 512, JSON_THROW_ON_ERROR);
+        $indexBytes = (string) file_get_contents($indexPath);
+        $index = json_decode($indexBytes, true, 512, JSON_THROW_ON_ERROR);
         $indexVersion = $index['schema_version'] ?? null;
-        if (!in_array($indexVersion, [1, 2], true)
+        if (!in_array($indexVersion, [1, 2, 3], true)
             || ($index['protocol'] ?? null) !== 'peanut.module-release-index.v' . $indexVersion
             || ($index['repository'] ?? null) !== 'peanut-opensource/peanut-module-code'
             || ($index['repository'] ?? null) !== ($identity['repository'] ?? null)
@@ -85,6 +89,16 @@ final readonly class ModulePackageAdoptionService
             || $index['commit'] !== ($identity['commit'] ?? null)
             || !is_array($index['modules'] ?? null) || !array_is_list($index['modules']) || $index['modules'] === [] || count($index['modules']) > 100) {
             throw new ModulePackageException('MODULE_COMPOSITION_INDEX_INVALID', 'Release index identity differs from its pin.');
+        }
+        $withdrawn = OfficialModuleReleaseService::withdrawalPolicy($index, $indexBytes);
+        if (array_key_exists('withdrawn', $request)) {
+            $requestPolicy = OfficialModuleReleaseService::withdrawals($request['withdrawn']);
+            foreach ($withdrawn as $identityKey => $reason) {
+                if (($requestPolicy[$identityKey] ?? null) !== $reason) {
+                    throw new ModulePackageException('MODULE_RELEASE_POLICY_REGRESSION', 'Current policy omits a withdrawal in the fixed catalog.');
+                }
+            }
+            $withdrawn = $requestPolicy;
         }
         $catalog = [];
         foreach ($index['modules'] as $row) {
@@ -101,7 +115,7 @@ final readonly class ModulePackageAdoptionService
                 || ($row['license'] ?? null) !== 'Apache-2.0') {
                 throw new ModulePackageException('MODULE_COMPOSITION_INDEX_INVALID', 'Invalid or duplicate catalog entry.');
             }
-            if ($indexVersion === 2) {
+            if ($indexVersion >= 2) {
                 if (!is_string($row['artifact_tag'] ?? null)
                     || preg_match('/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc\.(0|[1-9][0-9]*))?$/D', $row['artifact_tag']) !== 1
                     || !is_string($row['source_sha256'] ?? null)
@@ -145,6 +159,11 @@ final readonly class ModulePackageAdoptionService
                 continue;
             }
             $keep = isset($current[$key]) && version_compare($current[$key]->version, $row['version']) > 0;
+            if (!$keep && isset($withdrawn[$key . '@' . $row['version']])) {
+                $selected[$key] = true;
+                $diagnostics[] = ['code' => 'MODULE_RELEASE_WITHDRAWN', 'module_key' => $key, 'version' => $row['version']];
+                continue;
+            }
             $selected[$key] = $keep ? 'retain-higher' : 'candidate';
             $graph[$key] = $keep ? $graph[$key] : ['version' => $row['version'], 'dependencies' => $row['dependencies']];
             foreach ($graph[$key]['dependencies'] as $dependency) {
@@ -182,7 +201,7 @@ final readonly class ModulePackageAdoptionService
                             || array_diff($row['editions'], $inspection['editions']) !== [] || array_diff($inspection['editions'], $row['editions']) !== []) {
                             throw new ModulePackageException('MODULE_COMPOSITION_ARCHIVE_MISMATCH', 'Archive differs from the pinned catalog.');
                         }
-                        if (($package->descriptor->source['type'] ?? null) !== 'canonical-contents'
+                        if ($package->descriptor->source['type'] !== 'canonical-contents'
                             || ($package->descriptor->trust['origin']['type'] ?? null) !== 'repository-contents'
                             || ($package->descriptor->trust['origin']['reference'] ?? null) !== 'canonical-plugin-contents-v1') {
                             throw new ModulePackageException('MODULE_PACKAGE_OFFICIAL_SOURCE_UNTRUSTED', 'Official source must have canonical identity.');
@@ -212,7 +231,7 @@ final readonly class ModulePackageAdoptionService
                         $action = ($selected[$key] ?? null) === 'retain-higher' ? 'retain-higher' : 'retain';
                         $archiveSha = $promoter->pinnedArchiveSha($key, $current[$key]->version, $current[$key]->source['sha256']);
                     }
-                    PackageCheck::assertEdition($manifest->root, 'multi-tenant');
+                    PackageCheck::assertEdition($manifest->root, $edition);
                     $composer = json_decode((string) file_get_contents($manifest->root . '/composer.json'), true, 512, JSON_THROW_ON_ERROR);
                     PackageCheck::assertComposerRequirements(array_filter(
                         $composer['require'] ?? [],
@@ -279,7 +298,7 @@ final readonly class ModulePackageAdoptionService
             }
             ksort($writes, SORT_STRING);
             $plan = ['schema_version' => 1, 'protocol' => 'peanut.module-source-composition-plan.v1',
-                'status' => $diagnostics === [] ? 'ready' : 'blocked', 'edition' => 'multi-tenant', 'roots' => $roots,
+                'status' => $diagnostics === [] ? 'ready' : 'blocked', 'edition' => $edition, 'roots' => $roots,
                 'composition' => ['version' => $composition['version'], 'sha256' => $compositionSha, 'preset' => $request['preset']],
                 'index' => array_intersect_key($identity, array_flip(['repository', 'tag', 'commit', 'sha256'])),
                 'kernel_version' => $kernel, 'host_composer_sha256' => hash_file('sha256', $this->serverRoot . '/composer.json'),
@@ -312,7 +331,7 @@ final readonly class ModulePackageAdoptionService
     }
 
     /** Verify the transport digest and any explicitly selected signature before a source-only transaction. */
-    public function adopt(string $archivePath, ?string $expectedSha256, ?string $signatureKeyId, ?string $expectedOfficialKey = null): array
+    public function adopt(string $archivePath, ?string $expectedSha256, ?string $signatureKeyId, ?string $expectedOfficialKey = null, bool $replaceLocalSource = false): array
     {
         $this->development();
         if (!is_string($expectedSha256) || preg_match('/^[a-f0-9]{64}$/D', $expectedSha256) !== 1) {
@@ -326,10 +345,12 @@ final readonly class ModulePackageAdoptionService
             throw new ModulePackageException('MODULE_PACKAGE_OFFICIAL_SOURCE_UNTRUSTED', 'Official adoption requires an exact namespaced Module identity.');
         }
         $promoter = new ModulePackageSourcePromoter($this->serverRoot);
-        return $promoter->run(function () use ($promoter, $archivePath, $expectedSha256, $signatureKeyId, $expectedOfficialKey): array {
+        return $promoter->run(function () use ($promoter, $archivePath, $expectedSha256, $signatureKeyId, $expectedOfficialKey, $replaceLocalSource): array {
             $recovery = $promoter->recover();
             $lockPath = dirname($this->serverRoot) . '/modules.lock';
-            $current = is_file($lockPath) ? (new ModuleLockResolver($this->serverRoot, $lockPath))->all() : [];
+            // Existing development source may contain reviewed fixes; runtime declarations do not attest old archive bytes.
+            // The incoming archive below still receives the complete native source verification.
+            $current = is_file($lockPath) ? ModuleLockResolver::forRuntime($this->serverRoot, $lockPath)->all() : [];
             $versions = [];
             foreach ($current as $descriptor) {
                 foreach ($descriptor->trust['compatibility']['modules'] as $module) {
@@ -349,7 +370,7 @@ final readonly class ModulePackageAdoptionService
                 if ($expectedOfficialKey !== null && (!$official || !hash_equals($expectedOfficialKey, $package->packageKey))) {
                     throw new ModulePackageException('MODULE_PACKAGE_OFFICIAL_SOURCE_MISMATCH', 'The reviewed official Module identity differs from the package.');
                 }
-                if ($official && (($package->descriptor->source['type'] ?? null) !== 'canonical-contents'
+                if ($official && ($package->descriptor->source['type'] !== 'canonical-contents'
                     || ($package->descriptor->trust['origin']['type'] ?? null) !== 'repository-contents'
                     || ($package->descriptor->trust['origin']['reference'] ?? null) !== 'canonical-plugin-contents-v1')) {
                     throw new ModulePackageException('MODULE_PACKAGE_OFFICIAL_SOURCE_UNTRUSTED', 'Official package source identity is not canonical.');
@@ -360,6 +381,7 @@ final readonly class ModulePackageAdoptionService
                     }
                 }
                 $previous = $current[$package->packageKey] ?? null;
+                $localSourceMatches = true;
                 if ($previous !== null) {
                     $before = array_keys($previous->moduleRoots);
                     $after = array_keys($package->modules);
@@ -381,6 +403,14 @@ final readonly class ModulePackageAdoptionService
                         if ($pinnedArchive === null || !hash_equals($pinnedArchive, $package->archiveSha256)) {
                             throw new ModulePackageException('PACKAGE_VERSION_IDENTITY_CONFLICT', 'Same-version official archive identity cannot be verified.');
                         }
+                    }
+                    $local = (new ModuleArtifactWriter($this->serverRoot))->build($previous->key, $previous->version,
+                        [$previous->key . '=' . dirname($package->manifestRelative)]);
+                    $localSourceMatches = ($previous->source['type'] !== 'canonical-contents'
+                        || hash_equals($previous->source['sha256'], $local['source']['sha256']))
+                        && $previous->npm === $local['npm'] && $previous->frontend === $local['frontend'];
+                    if (!$localSourceMatches && !$replaceLocalSource) {
+                        throw new ModuleLifecycleException('PLUGIN_ARTIFACT_MISMATCH', 'Selected local source differs; review it before using --replace-local-source.');
                     }
                 }
                 $routes = [];
@@ -404,23 +434,10 @@ final readonly class ModulePackageAdoptionService
                     ];
                 }
                 sort($routes, SORT_STRING);
-                $next = is_file($lockPath) ? json_decode((string) file_get_contents($lockPath), true, 512, JSON_THROW_ON_ERROR) : ['schema_version' => 1, 'modules' => []];
-                $descriptor = $package->descriptor;
-                $incoming = ['key' => $descriptor->key, 'version' => $descriptor->version,
-                    'source' => $descriptor->source, 'trust' => $descriptor->trust,
-                    'composer' => $descriptor->composer, 'npm' => $descriptor->npm, 'frontend' => $descriptor->frontend,
-                    'modules' => [['key' => $descriptor->key, 'root' => dirname($package->manifestRelative)]],
-                    'manifest' => $package->manifestRelative, 'manifest_sha256' => $descriptor->manifestDigest];
-                $entries = [];
-                foreach ($next['modules'] as $entry) {
-                    $entries[$entry['key']] = $entry;
-                }
-                $entries[$package->packageKey] = $incoming;
-                ksort($entries, SORT_STRING);
-                $next['modules'] = array_values($entries);
-                $unchanged = $previous !== null && $previous->version === $package->packageVersion;
+                $unchanged = $previous !== null && $previous->version === $package->packageVersion && $localSourceMatches;
                 if (!$unchanged) {
-                    $promoter->promote($package, json_encode($next, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n", $previous);
+                    $currentLock = is_file($lockPath) ? (string) file_get_contents($lockPath) : null;
+                    $promoter->promote($package, ModulePackageSourcePromoter::lockWithPackage($package, $currentLock), $previous);
                 }
                 return ['status' => 'development-adopted', 'operation' => $unchanged ? 'unchanged' : 'adopted',
                     'package_key' => $package->packageKey, 'version' => $package->packageVersion,

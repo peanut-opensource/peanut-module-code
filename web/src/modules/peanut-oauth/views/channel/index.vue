@@ -1,8 +1,10 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.appSetting', 'menu.appSetting.channel']" />
+  <PageContent class="pa-page-stack">
+    <PageHeader>
+      <h1>{{ $t('menu.appSetting.channel') }}</h1>
+      <p class="pa-page-header__description">{{ $t('channel.page.description') }}</p>
+    </PageHeader>
     <el-card class="general-card">
-      <template #header>{{ $t('menu.appSetting.channel') }}</template>
       <div>
         <el-tabs v-model="activeTab">
           <el-tab-pane
@@ -27,7 +29,9 @@
             name="official-account-reply"
             :label="$t('channel.tab.wechatOaReply')"
           >
-            <OfficialAccountReply />
+            <OfficialAccountReply
+              :active="activeTab === 'official-account-reply'"
+            />
           </el-tab-pane>
           <el-tab-pane
             v-if="canView('open-platform')"
@@ -59,8 +63,8 @@
               </el-button>
             </el-alert>
             <el-form
-              v-loading="configState.h5.loading"
               ref="webPageFormRef"
+              v-loading="configState.h5.loading"
               :disabled="!configState.h5.loaded || webPageSubmitLoading"
               :model="webPageForm"
               :rules="webPageRules"
@@ -142,8 +146,8 @@
               </el-button>
             </el-alert>
             <el-form
-              v-loading="configState.wechat_mini.loading"
               ref="miniProgramFormRef"
+              v-loading="configState.wechat_mini.loading"
               :disabled="
                 !configState.wechat_mini.loaded || miniProgramSubmitLoading
               "
@@ -243,10 +247,11 @@
         </el-tabs>
       </div>
     </el-card>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { reactive, ref, watch } from 'vue';
   import { useRoute } from 'vue-router';
   import { useI18n } from 'vue-i18n';
@@ -386,7 +391,7 @@
     activeTab,
     (tab) => {
       if ((tab === 'h5' || tab === 'wechat_mini') && !configState[tab].loaded) {
-        void fetchConfig(tab);
+        fetchConfig(tab);
       }
     },
     { immediate: true }
@@ -446,9 +451,3 @@
 <script lang="ts">
   export default { name: 'AppSettingChannel' };
 </script>
-
-<style scoped lang="less">
-  .container {
-    padding: 0 20px 20px 20px;
-  }
-</style>

@@ -1,4 +1,6 @@
 export default {
+  'member.tableActions': '表格操作',
+  'member.page.description': '按账号、来源或状态查找会员，管理个人资料和标签。',
   'menu.member': '会员管理',
   'menu.member.list': '会员列表',
   'menu.member.tag': '会员标签',

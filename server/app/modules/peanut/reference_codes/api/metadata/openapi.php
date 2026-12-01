@@ -39,44 +39,44 @@ $legacyPage = [
 
 return [
     'paths' => [
-        '/platformapi/api/v1/dictionary-catalog' => ['get' => [
+        '/platformapi/v1/reference-codes/platform-dictionary/types' => ['get' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'listPlatformManagedDictionaryTypes',
             'responses' => ['200' => $legacySuccess('ReferenceCodePlatformDictionaryTypesResponse', '平台系统字典类型与租户默认策略。'), '401' => $error, '403' => $error],
         ]],
-        '/platformapi/api/v1/dictionary-catalog/{type}/tenant-mode' => ['post' => [
+        '/platformapi/v1/reference-codes/platform-dictionary/tenant-mode/{type}' => ['post' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'setPlatformDictionaryTenantMode',
             'parameters' => [$dictionaryType],
             'requestBody' => $legacyBody('ReferenceCodePlatformTenantModeRequest'),
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyMutationResponse', '平台系统字典租户策略已保存。'), '401' => $error, '403' => $error, '404' => $error, '409' => $error],
         ]],
-        '/adminapi/api/v1/dictionary-catalog' => ['get' => [
+        '/adminapi/v1/reference-codes/dictionary-catalog/types' => ['get' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'listPlatformDictionaryTypes',
             'responses' => ['200' => $legacySuccess('ReferenceCodePlatformDictionaryTypesResponse', '平台字典类型与当前租户使用方式。'), '401' => $error, '403' => $error],
         ]],
-        '/adminapi/api/v1/dictionary-catalog/{type}' => ['get' => [
+        '/adminapi/v1/reference-codes/dictionary-catalog/detail/{type}' => ['get' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'getPlatformDictionaryType',
             'parameters' => [$dictionaryType],
             'responses' => ['200' => $legacySuccess('ReferenceCodePlatformDictionaryDetailResponse', '平台字典选项与租户覆盖。'), '401' => $error, '403' => $error, '404' => $error],
         ]],
-        '/adminapi/api/v1/dictionary-catalog/{type}/mode' => ['post' => [
+        '/adminapi/v1/reference-codes/dictionary-catalog/mode/{type}' => ['post' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'setTenantDictionaryMode',
             'parameters' => [$dictionaryType],
             'requestBody' => $legacyBody('ReferenceCodeDictionaryModeRequest'),
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyMutationResponse', '租户字典使用方式已保存。'), '401' => $error, '403' => $error, '409' => $error],
         ]],
-        '/adminapi/api/v1/dictionary-catalog/{type}/override' => ['post' => [
+        '/adminapi/v1/reference-codes/dictionary-catalog/override/{type}' => ['post' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'setTenantDictionaryOverride',
             'parameters' => [$dictionaryType],
             'requestBody' => $legacyBody('ReferenceCodeDictionaryOverrideRequest'),
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyMutationResponse', '租户字典选项覆盖已保存。'), '401' => $error, '403' => $error, '404' => $error, '409' => $error],
         ]],
-        '/adminapi/api/v1/dictionary-catalog/{type}/override/clear' => ['post' => [
+        '/adminapi/v1/reference-codes/dictionary-catalog/clear-override/{type}' => ['post' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'clearTenantDictionaryOverride',
             'parameters' => [$dictionaryType],
             'requestBody' => $legacyBody('ReferenceCodeDictionaryOverrideClearRequest'),
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyMutationResponse', '租户恢复平台默认选项。'), '401' => $error, '403' => $error],
         ]],
-        '/adminapi/dict/type/lists' => ['get' => [
+        '/adminapi/v1/reference-codes/dict-type/lists' => ['get' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'listLegacyDictionaryTypes',
             'parameters' => [
                 ...$legacyPage,
@@ -86,32 +86,32 @@ return [
             ],
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyTypeListResponse', '字典类型分页列表。'), '400' => $error, '401' => $error, '403' => $error],
         ]],
-        '/adminapi/dict/type/all' => ['get' => [
+        '/adminapi/v1/reference-codes/dict-type/all' => ['get' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'listEnabledLegacyDictionaryTypes',
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyTypeOptionsResponse', '全部启用字典类型。'), '401' => $error, '403' => $error],
         ]],
-        '/adminapi/dict/type/detail' => ['get' => [
+        '/adminapi/v1/reference-codes/dict-type/detail' => ['get' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'getLegacyDictionaryType', 'parameters' => [$legacyId],
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyTypeDetailResponse', '字典类型详情。'), '400' => $error, '401' => $error, '403' => $error, '404' => $error],
             'x-peanut-errors' => ['ADMIN_RESOURCE_NOT_FOUND'],
         ]],
-        '/adminapi/dict/type/add' => ['post' => [
+        '/adminapi/v1/reference-codes/dict-type/add' => ['post' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'createLegacyDictionaryType', 'requestBody' => $legacyBody('ReferenceCodeLegacyTypeCreateRequest'),
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyMutationResponse', '字典类型创建成功。'), '400' => $error, '401' => $error, '403' => $error, '500' => $error],
         ]],
-        '/adminapi/dict/type/edit' => ['post' => [
+        '/adminapi/v1/reference-codes/dict-type/edit' => ['post' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'updateLegacyDictionaryType', 'requestBody' => $legacyBody('ReferenceCodeLegacyTypeUpdateRequest'),
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyMutationResponse', '字典类型更新成功。'), '400' => $error, '401' => $error, '403' => $error, '500' => $error],
         ]],
-        '/adminapi/dict/type/delete' => ['post' => [
+        '/adminapi/v1/reference-codes/dict-type/delete' => ['post' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'deleteLegacyDictionaryType', 'requestBody' => $legacyBody('ReferenceCodeLegacyIdentifierRequest'),
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyMutationResponse', '字典类型删除成功。'), '400' => $error, '401' => $error, '403' => $error, '500' => $error],
         ]],
-        '/adminapi/dict/type/status' => ['post' => [
+        '/adminapi/v1/reference-codes/dict-type/update-status' => ['post' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'setLegacyDictionaryTypeStatus', 'requestBody' => $legacyBody('ReferenceCodeLegacyStatusRequest'),
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyMutationResponse', '字典类型状态更新成功。'), '400' => $error, '401' => $error, '403' => $error, '500' => $error],
         ]],
-        '/adminapi/dict/data/lists' => ['get' => [
+        '/adminapi/v1/reference-codes/dict-data/lists' => ['get' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'listLegacyDictionaryEntries',
             'parameters' => [
                 ...$legacyPage,
@@ -121,7 +121,7 @@ return [
             ],
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyEntryListResponse', '字典数据分页列表。'), '400' => $error, '401' => $error, '403' => $error],
         ]],
-        '/adminapi/dict/data/byType' => ['get' => [
+        '/adminapi/v1/reference-codes/dict-data/by-type' => ['get' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'listLegacyDictionaryEntriesByType',
             'parameters' => [[
                 'name' => 'type_value', 'in' => 'query', 'required' => false,
@@ -129,73 +129,27 @@ return [
             ]],
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyEntryOptionsResponse', '按类型标识合并系统与租户启用项。'), '401' => $error, '403' => $error],
         ]],
-        '/adminapi/dict/data/detail' => ['get' => [
+        '/adminapi/v1/reference-codes/dict-data/detail' => ['get' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'getLegacyDictionaryEntry', 'parameters' => [$legacyId],
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyEntryDetailResponse', '字典数据详情。'), '400' => $error, '401' => $error, '403' => $error, '404' => $error],
             'x-peanut-errors' => ['ADMIN_RESOURCE_NOT_FOUND'],
         ]],
-        '/adminapi/dict/data/add' => ['post' => [
+        '/adminapi/v1/reference-codes/dict-data/add' => ['post' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'createLegacyDictionaryEntry', 'requestBody' => $legacyBody('ReferenceCodeLegacyEntryCreateRequest'),
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyMutationResponse', '字典数据创建成功。'), '400' => $error, '401' => $error, '403' => $error, '500' => $error],
         ]],
-        '/adminapi/dict/data/edit' => ['post' => [
+        '/adminapi/v1/reference-codes/dict-data/edit' => ['post' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'updateLegacyDictionaryEntry', 'requestBody' => $legacyBody('ReferenceCodeLegacyEntryUpdateRequest'),
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyMutationResponse', '字典数据更新成功。'), '400' => $error, '401' => $error, '403' => $error, '500' => $error],
         ]],
-        '/adminapi/dict/data/delete' => ['post' => [
+        '/adminapi/v1/reference-codes/dict-data/delete' => ['post' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'deleteLegacyDictionaryEntry', 'requestBody' => $legacyBody('ReferenceCodeLegacyIdentifierRequest'),
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyMutationResponse', '字典数据删除成功。'), '400' => $error, '401' => $error, '403' => $error, '500' => $error],
         ]],
-        '/adminapi/dict/data/status' => ['post' => [
+        '/adminapi/v1/reference-codes/dict-data/update-status' => ['post' => [
             'tags' => ['ReferenceCodes'], 'operationId' => 'setLegacyDictionaryEntryStatus', 'requestBody' => $legacyBody('ReferenceCodeLegacyStatusRequest'),
             'responses' => ['200' => $legacySuccess('ReferenceCodeLegacyMutationResponse', '字典数据状态更新成功。'), '400' => $error, '401' => $error, '403' => $error, '500' => $error],
         ]],
-        '/adminapi/api/v1/reference-code-sets' => ['get' => [
-            'tags' => ['ReferenceCodes'], 'operationId' => 'listReferenceCodeSets',
-            'responses' => [
-                '200' => ['description' => 'Registered reference-code sets.', 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/ReferenceCodeSetsResponse']]]],
-                '401' => $error, '403' => $error,
-            ],
-        ]],
-        '/adminapi/api/v1/reference-code-sets/{moduleKey}/{setKey}/codes' => [
-            'get' => [
-                'tags' => ['ReferenceCodes'], 'operationId' => 'listReferenceCodes',
-                'parameters' => [$moduleKey, $setKey,
-                    ['name' => 'as_of', 'in' => 'query', 'required' => true, 'schema' => ['type' => 'string', 'format' => 'date-time']],
-                    ['name' => 'effective_status', 'in' => 'query', 'required' => true, 'schema' => ['type' => 'string', 'enum' => ['active', 'inactive', 'all']]],
-                    ['name' => 'include_retired', 'in' => 'query', 'required' => true, 'schema' => ['type' => 'boolean']],
-                    ['name' => 'page', 'in' => 'query', 'required' => true, 'schema' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 10000]],
-                    ['name' => 'page_size', 'in' => 'query', 'required' => true, 'schema' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100]],
-                ],
-                'responses' => ['200' => ['description' => 'Reference-code snapshot.', 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/ReferenceCodeListResponse']]]], '401' => $error, '403' => $error, '404' => $error, '422' => $error],
-            ],
-            'post' => [
-                'tags' => ['ReferenceCodes'], 'operationId' => 'createReferenceCode',
-                'parameters' => [$moduleKey, $setKey, $idempotency, [
-                    'name' => 'If-None-Match', 'in' => 'header', 'required' => true, 'schema' => ['type' => 'string', 'enum' => ['*']],
-                ]],
-                'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/ReferenceCodeCreateRequest']]]],
-                'responses' => ['200' => $entryResponse, '401' => $error, '403' => $error, '404' => $error, '409' => $error, '412' => $error, '422' => $error, '428' => $error, '500' => $error],
-            ],
-        ],
-        '/adminapi/api/v1/reference-code-sets/{moduleKey}/{setKey}/codes/{code}' => [
-            'get' => [
-                'tags' => ['ReferenceCodes'], 'operationId' => 'getReferenceCode',
-                'parameters' => [$moduleKey, $setKey, $code, ['name' => 'as_of', 'in' => 'query', 'required' => true, 'schema' => ['type' => 'string', 'format' => 'date-time']]],
-                'responses' => ['200' => $entryResponse, '401' => $error, '403' => $error, '404' => $error, '422' => $error],
-            ],
-            'put' => [
-                'tags' => ['ReferenceCodes'], 'operationId' => 'replaceReferenceCode',
-                'parameters' => [$moduleKey, $setKey, $code, $idempotency, $ifMatch],
-                'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/ReferenceCodeVersionRequest']]]],
-                'responses' => ['200' => $entryResponse, '401' => $error, '403' => $error, '404' => $error, '409' => $error, '412' => $error, '422' => $error, '428' => $error, '500' => $error],
-            ],
-            'delete' => [
-                'tags' => ['ReferenceCodes'], 'operationId' => 'retireReferenceCode',
-                'parameters' => [$moduleKey, $setKey, $code, $idempotency, $ifMatch],
-                'responses' => ['200' => $entryResponse, '401' => $error, '403' => $error, '404' => $error, '409' => $error, '412' => $error, '422' => $error, '428' => $error, '500' => $error],
-            ],
-        ],
     ],
     'components' => ['schemas' => [
         'ReferenceCodeDictionaryModeRequest' => [

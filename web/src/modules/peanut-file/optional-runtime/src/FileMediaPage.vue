@@ -1,5 +1,7 @@
 <script setup lang="ts">
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { computed, onBeforeUnmount, ref, watch } from 'vue';
+  import { hasApiAccess } from '@/hooks/permission';
   import { useUserStore } from '@/store';
   import { getSessionSnapshot, isLogin } from '@/utils/auth';
   import FileAssetSelector from './FileAssetSelector.vue';
@@ -22,11 +24,19 @@
       user.accountId,
       user.tenantName,
       user.role,
+      user.authorization_source,
       user.permissions,
+      user.api_access,
     ])
   );
   const runtime = createFileAssetRuntime({
-    canRead: () => user.permissions.includes(FILE_ASSET_READ_PERMISSION),
+    canRead: () =>
+      hasApiAccess(
+        'GET',
+        '/adminapi/v1/file/file/assets',
+        FILE_ASSET_READ_PERMISSION,
+        '/system/file'
+      ),
   });
   const { state } = runtime;
 
@@ -45,47 +55,29 @@
 </script>
 
 <template>
-  <section class="file-asset-page">
-    <header>
+  <PageContent class="pa-page-stack">
+    <PageHeader>
       <h1>图片素材</h1>
-      <p>浏览已上传的图片并选择需要使用的素材。</p>
-    </header>
-    <FileAssetSelector
-      :items="state.items"
-      :selected-file-key="state.selectedFileKey"
-      :loading="state.loading"
-      :error="state.error?.message ?? null"
-      @select="runtime.select"
-      @retry="runtime.load()"
-    />
-    <footer v-if="state.total > state.pageSize" class="file-asset-page__pager">
-      <el-pagination
-        :current-page="state.page"
-        :page-size="state.pageSize"
-        :total="state.total"
-        layout="prev, pager, next"
-        @current-change="runtime.load"
+      <p class="pa-page-header__description">浏览已上传的图片并选择需要使用的素材。</p>
+    </PageHeader>
+    <div class="pa-page-panel">
+      <FileAssetSelector
+        :items="state.items"
+        :selected-file-key="state.selectedFileKey"
+        :loading="state.loading"
+        :error="state.error?.message ?? null"
+        @select="runtime.select"
+        @retry="runtime.load()"
       />
-    </footer>
-  </section>
+      <footer v-if="state.total > state.pageSize" class="pa-page-pagination">
+        <el-pagination
+          :current-page="state.page"
+          :page-size="state.pageSize"
+          :total="state.total"
+          layout="prev, pager, next"
+          @current-change="runtime.load"
+        />
+      </footer>
+    </div>
+  </PageContent>
 </template>
-
-<style scoped>
-  .file-asset-page {
-    padding: 20px;
-  }
-  .file-asset-page header {
-    margin-bottom: 20px;
-  }
-  .file-asset-page h1 {
-    margin: 0;
-  }
-  .file-asset-page p {
-    color: var(--color-text-3);
-  }
-  .file-asset-page__pager {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 20px;
-  }
-</style>

@@ -123,11 +123,19 @@ final class DocumentTaskSourceTest extends TestCase
         $this->permissionQuery = $authorization;
         $authorization->method('principal')->willReturnCallback(static fn(TenantContext $actor) => AdminPrincipal::fromArray([
             'id' => $actor->memberId,'tenant_id' => $actor->tenantId,'account_id' => $actor->accountId,'authorization_revision' => $actor->authorizationRevision]));
-        $authorization->method('decide')->willReturnCallback(function ($actor, $principal, string $permission): PermissionDecision {
+        $decision = function (string $permission): PermissionDecision {
             $allowed = str_starts_with($permission, 'peanut.file.') ? $this->fileAllowed
                 : (str_starts_with($permission, 'peanut.article.') ? $this->ownerAllowed
                 : ($permission === 'peanut.task.jobs.manage' ? $this->manageAllowed : true));
             return $allowed ? PermissionDecision::allow($permission) : PermissionDecision::deny($permission, 'PERMISSION_NOT_GRANTED');
+        };
+        $authorization->method('decide')->willReturnCallback(static fn($actor, $principal, string $permission) => $decision($permission));
+        $authorization->method('decisions')->willReturnCallback(static function (TenantContext $actor, array $permissions) use ($decision): array {
+            $decisions = [];
+            foreach ($permissions as $permission) {
+                $decisions[$permission] = $decision($permission);
+            }
+            return $decisions;
         });
         $modules = $this->createStub(ModuleRuntimeRepository::class);
         $this->moduleRepository = $modules;
@@ -210,7 +218,7 @@ final class DocumentTaskSourceTest extends TestCase
         }
         Db::name('storage_account')->insert(['id' => 1,'account_key' => 'source-local','driver' => 'local','name' => 'source007','status' => 'active']);
         Db::name('storage_space')->insert(['id' => 1,'space_key' => 'source-private','name' => 'source007','account_id' => 1,
-            'access_type' => 'private','local_path' => 'private/storage','status' => 'active']);
+            'access_type' => 'private','local_path' => 'storage/private','status' => 'active']);
         Db::name('storage_route')->insert(['route_key' => 'default.private','access_type' => 'private','space_id' => 1]);
         $this->seedDocument(1, 1);
         $this->seedDocument(2, 2);

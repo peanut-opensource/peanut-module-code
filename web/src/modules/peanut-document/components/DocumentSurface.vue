@@ -46,6 +46,7 @@
       :document="detail"
       :context-key="sessionKey"
       :allowed-actions="props.businessActions ?? []"
+      :restore-selection="props.restoreSelection"
       :collaboration-enabled="grants?.collaboration_enabled === true"
       :prepare-save-target="prepareSaveTarget"
       :read-only="operationReadOnly"
@@ -79,11 +80,11 @@
 </template>
 
 <script setup lang="ts">
+  import randomUuid from '@/utils/random-uuid';
   import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
   import { encodeStateAsUpdate } from 'yjs';
   import { useUserStore } from '@/store';
   import { getSessionSnapshot } from '@/utils/auth';
-  import randomUuid from '@/utils/random-uuid';
   import ContentEditor from '@/modules/peanut-content-tools/src/ContentEditor.vue';
   import ContentViewer from '@/modules/peanut-content-tools/src/ContentViewer.vue';
   import createRegistry from '@/modules/peanut-content-tools/src/contributions';
@@ -94,7 +95,10 @@
     SurfaceCallbacks,
     ContentCollaborationBinding,
   } from '@/modules/peanut-content-tools/src/contracts';
-  import { parseRichTextDocument, type TextAppendBinding } from '@/modules/peanut-rich-text/src/document';
+  import {
+    parseRichTextDocument,
+    type TextAppendBinding,
+  } from '@/modules/peanut-rich-text/src/document';
   import {
     createCollaborationProvider,
     type AuthenticatedPresence,
@@ -228,6 +232,7 @@
   const operationReadOnly = computed(
     () =>
       props.readOnly ||
+      (props.metadataResolver !== undefined && grants.value?.can_edit !== true) ||
       props.mode !== 'edit' ||
       props.revisionId !== undefined ||
       loading.value ||
@@ -503,12 +508,12 @@
         },
       };
       emit('load', data);
-      if (permissions.collaboration_enabled && intent === 'edit') {
+      if (permissions.collaboration_enabled && permissions.can_edit && intent === 'edit') {
         setSaveState('syncing');
       } else {
         setSaveState(editable.value ? 'saved' : 'readonly');
       }
-      if (permissions.collaboration_enabled && intent === 'edit') {
+      if (permissions.collaboration_enabled && permissions.can_edit && intent === 'edit') {
         if (
           !editable.value ||
           !props.resolveTransport ||

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { createFileAssetRuntime } from '../src/runtime';
 
@@ -11,7 +12,7 @@ const body = {
         media_type: 'image/png',
         width: 640,
         height: 480,
-        preview_uri: '/api/storage/delivery?token=signed',
+        preview_uri: '/api/v1/file/storage/delivery?token=signed',
         variants: [],
       },
     ],

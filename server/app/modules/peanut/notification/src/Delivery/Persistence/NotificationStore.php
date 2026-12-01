@@ -196,11 +196,20 @@ final class NotificationStore
             $query->where('status', $status);
         }
         $total = (int) (clone $query)->count();
-        $rows = $query->field('id')->order('id', 'desc')->page($page, $pageSize)->select()->toArray();
+        $rows = $query->order('id', 'desc')->page($page, $pageSize)->select()->toArray();
+        $attachments = [];
+        if ($rows !== []) {
+            $ids = array_column($rows, 'id');
+            $attachmentRows = NotificationAttachmentRecord::where('tenant_id', $tenantId)->whereIn('message_id', $ids)
+                ->field('message_id,file_key,original_name,media_type,size_bytes,sha256')->order('id')->select()->toArray();
+            foreach ($attachmentRows as $attachment) {
+                $attachments[(int) $attachment['message_id']][] = $attachment;
+            }
+        }
 
         return [
             'items' => array_values(array_map(
-                fn(array $row): NotificationMessage => $this->messageById($tenantId, (int) $row['id'], $memberId),
+                fn(array $row): NotificationMessage => $this->presentMessage($row, $attachments[(int) $row['id']] ?? []),
                 $rows,
             )),
             'page' => $page,
@@ -250,45 +259,75 @@ final class NotificationStore
 
     public function bulkChangeInbox(TenantContext $context, array $messageKeys, string $action): int
     {
-        $changed = 0;
+        if ($messageKeys === []) {
+            return 0;
+        }
+        $uniqueKeys = array_values(array_unique(array_map('strval', $messageKeys)));
+        sort($uniqueKeys, SORT_STRING);
+
+        $rows = NotificationMessageRecord::where('tenant_id', $context->tenantId)
+            ->where('recipient_member_id', $context->memberId)
+            ->whereIn('message_key', $uniqueKeys)
+            ->order('id', 'asc')
+            ->lock(true)
+            ->select()
+            ->toArray();
+        if (count($rows) !== count($uniqueKeys)) {
+            throw NotificationException::notFound();
+        }
+
         $now = $this->now();
-        foreach ($messageKeys as $messageKey) {
-            $row = $this->messageRow($context->tenantId, $context->memberId, $messageKey, true);
-            if ($row === null) {
-                throw NotificationException::notFound();
-            }
-            $newStatus = $action === 'archive' ? 'archived' : 'read';
+        $newStatus = $action === 'archive' ? 'archived' : 'read';
+        $eventName = $action === 'archive' ? 'tenant.notification.archived' : 'tenant.notification.read';
+        $changedIds = [];
+        $readAtAlreadySetIds = [];
+        $readAtNullIds = [];
+
+        foreach ($rows as $row) {
             if ($row['status'] === $newStatus || ($action === 'read' && $row['status'] === 'archived')) {
                 continue;
             }
-            $data = [
-                'status' => $newStatus,
-                'read_at' => $row['read_at'] ?? $now,
-                'updated_at' => $now,
-                'revision' => new Raw('revision + 1'),
-            ];
-            if ($newStatus === 'archived') {
-                $data['archived_at'] = $now;
+            $id = (int) $row['id'];
+            $changedIds[] = $id;
+            if ($row['read_at'] === null) {
+                $readAtNullIds[] = $id;
+            } else {
+                $readAtAlreadySetIds[] = $id;
             }
-            $updated = NotificationMessageRecord::where('id', $row['id'])
-                ->where('tenant_id', $context->tenantId)
-                ->where('recipient_member_id', $context->memberId)
-                ->where('revision', $row['revision'])
-                ->update($data);
-            if ($updated !== 1) {
-                throw NotificationException::conflict();
-            }
-            ++$changed;
-            $this->event(
-                $context->tenantId,
-                (int) $row['id'],
-                $action === 'archive' ? 'tenant.notification.archived' : 'tenant.notification.read',
-                $context->memberId,
-                ['bulk' => true],
-            );
+        }
+        if ($changedIds === []) {
+            return 0;
         }
 
-        return $changed;
+        $baseData = [
+            'status' => $newStatus,
+            'updated_at' => $now,
+            'revision' => new Raw('revision + 1'),
+        ];
+        if ($newStatus === 'archived') {
+            $baseData['archived_at'] = $now;
+        }
+        $updatedTotal = 0;
+        if ($readAtNullIds !== []) {
+            $updatedTotal += NotificationMessageRecord::where('tenant_id', $context->tenantId)
+                ->where('recipient_member_id', $context->memberId)
+                ->whereIn('id', $readAtNullIds)
+                ->update([...$baseData, 'read_at' => $now]);
+        }
+        if ($readAtAlreadySetIds !== []) {
+            $updatedTotal += NotificationMessageRecord::where('tenant_id', $context->tenantId)
+                ->where('recipient_member_id', $context->memberId)
+                ->whereIn('id', $readAtAlreadySetIds)
+                ->update($baseData);
+        }
+        if ($updatedTotal !== count($changedIds)) {
+            throw NotificationException::conflict();
+        }
+        foreach ($changedIds as $id) {
+            $this->event($context->tenantId, $id, $eventName, $context->memberId, ['bulk' => true]);
+        }
+
+        return count($changedIds);
     }
 
     public function outboxState(int $tenantId, string $outboxKey, bool $lock = false): OutboxRecord
@@ -548,7 +587,7 @@ final class NotificationStore
     {
         $messages = (new NotificationMessageRecord())->getTable();
         $outbox = (new NotificationOutboxRecord())->getTable();
-        $query->whereExists(static function (BaseQuery $delivery) use ($messages, $outbox): void {
+        $query->whereExists(static function (\think\db\Query $delivery) use ($messages, $outbox): void {
             $delivery->table($outbox)->whereColumn($outbox . '.tenant_id', '=', $messages . '.tenant_id')->whereColumn($outbox . '.message_id', '=', $messages . '.id')
                 ->where($outbox . '.channel', 'inbox')->where($outbox . '.status', 'delivered')->fieldRaw('1');
         });
@@ -570,6 +609,13 @@ final class NotificationStore
         if ((int) $row['recipient_member_id'] !== $memberId) {
             throw NotificationException::notFound();
         }
+        $attachments = NotificationAttachmentRecord::where('tenant_id', $tenantId)->where('message_id', $id)
+            ->field('file_key,original_name,media_type,size_bytes,sha256')->order('id')->select()->toArray();
+        return $this->presentMessage($row, $attachments);
+    }
+
+    private function presentMessage(array $row, array $attachmentRows): NotificationMessage
+    {
         $attachments = array_values(array_map(
             static fn(array $item): AttachmentReference => new AttachmentReference(
                 (string) $item['file_key'],
@@ -578,8 +624,7 @@ final class NotificationStore
                 (int) $item['size_bytes'],
                 (string) $item['sha256'],
             ),
-            NotificationAttachmentRecord::where('tenant_id', $tenantId)->where('message_id', $id)
-                ->field('file_key,original_name,media_type,size_bytes,sha256')->order('id')->select()->toArray(),
+            $attachmentRows,
         ));
         return new NotificationMessage(
             (string) $row['message_key'],

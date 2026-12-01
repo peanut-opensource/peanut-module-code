@@ -5,71 +5,68 @@ declare(strict_types=1);
 namespace PeanutAdmin\Modules\Task\Controller;
 
 use app\adminapi\controller\BaseAdminController;
+use app\common\http\PageResult;
+use app\common\traits\CrudTrait;
+use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Modules\Task\Service\TaskAdminApplicationService;
 use PeanutAdmin\Modules\Task\Validation\CrontabValidate;
+use think\App;
 
-/**
- * 定时任务控制器
- * @property-read TaskAdminApplicationService $crontabs 当前 App 中声明式解析的控制器依赖。
- */
 class CrontabController extends BaseAdminController
 {
-    protected string $crontabsClass = TaskAdminApplicationService::class;
-
-    public function lists()
-    {
-        $res = $this->crontabs->crontabs(
-            $this->tenantAdminContext(),
-            $this->tenantAdminActor(),
-            $this->request->get(),
-        );
-        return $this->data($res);
+    public function __construct(
+        App $app,
+        private readonly TaskAdminApplicationService $crontabs,
+    ) {
+        parent::__construct($app);
     }
 
-    public function detail()
+    use CrudTrait;
+
+    protected const CRUD_VALIDATE = CrontabValidate::class;
+    protected const CRUD_ADD_SUCCESS_MESSAGE = '添加成功';
+    protected const CRUD_EDIT_SUCCESS_MESSAGE = '编辑成功';
+    protected const CRUD_DELETE_SUCCESS_MESSAGE = '删除成功';
+
+    protected function crudService(): object
     {
-        $params = $this->request->get();
-        $this->validate($params, CrontabValidate::class . '.detail');
-        $result = $this->crontabs->crontab(
-            $this->tenantAdminContext(),
-            $this->tenantAdminActor(),
-            (int) $params['id'],
-        );
-        return $this->data($result);
+        return $this->crontabs;
     }
 
-    public function add()
+    protected function resolveCrudContext(): TenantContext
     {
-        $this->validate($this->request->post(), CrontabValidate::class . '.add');
-        $this->crontabs->addCrontab(
-            $this->tenantAdminContext(),
-            $this->tenantAdminActor(),
-            $this->request->post(),
-        );
-        return $this->success('添加成功');
+        return $this->tenantAdminContext();
     }
 
-    public function edit()
+    protected function validatedInput(mixed $context, string $scene, array $params): array
     {
-        $this->validate($this->request->post(), CrontabValidate::class . '.edit');
-        $this->crontabs->editCrontab(
-            $this->tenantAdminContext(),
-            $this->tenantAdminActor(),
-            $this->request->post(),
-        );
-        return $this->success('编辑成功');
+        $this->validate($params, CrontabValidate::class . '.' . $scene);
+        return $params;
     }
 
-    public function delete()
+    protected function performLists(mixed $context, array $params): PageResult
     {
-        $params = $this->request->post();
-        $this->validate($params, CrontabValidate::class . '.delete');
-        $this->crontabs->deleteCrontab(
-            $this->tenantAdminContext(),
-            $this->tenantAdminActor(),
-            (int) $params['id'],
-        );
-        return $this->success('删除成功');
+        return $this->crontabs->crontabs($context, $this->tenantAdminActor(), $params);
+    }
+
+    protected function performDetail(mixed $context, array $params): array
+    {
+        return $this->crontabs->crontab($context, $this->tenantAdminActor(), (int) $params['id']);
+    }
+
+    protected function performAdd(mixed $context, array $params): bool
+    {
+        return $this->crontabs->addCrontab($context, $this->tenantAdminActor(), $params);
+    }
+
+    protected function performEdit(mixed $context, array $params): bool
+    {
+        return $this->crontabs->editCrontab($context, $this->tenantAdminActor(), $params);
+    }
+
+    protected function performDelete(mixed $context, array $params): bool
+    {
+        return $this->crontabs->deleteCrontab($context, $this->tenantAdminActor(), (int) $params['id']);
     }
 
     public function operate()

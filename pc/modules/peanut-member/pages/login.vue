@@ -80,7 +80,7 @@
           avatar: string;
           mobile: string;
         };
-      }>(`${apiBase}/api/login/account`, { method: 'POST', body: form.value });
+      }>(`${apiBase}/api/v1/member/member-login/account`, { method: 'POST', body: form.value });
       if (res.code !== 20000) return ElMessage.error(res.msg || '登录失败');
       userStore.login(res.data);
       ElMessage.success('登录成功');

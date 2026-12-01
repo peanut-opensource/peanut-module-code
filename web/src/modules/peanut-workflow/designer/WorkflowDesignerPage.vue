@@ -2,7 +2,8 @@
   import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
   import { onBeforeRouteLeave, useRoute } from 'vue-router';
   import { ElMessageBox } from 'element-plus';
-  import { hasPermission } from '@/hooks/permission';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
+  import { hasMenuAction, hasPermission } from '@/hooks/permission';
   import { useUserStore } from '@/store';
   import { getSessionSnapshot, SESSION_KEY } from '@/utils/auth';
   import { readGraph, readLayout } from '../api';
@@ -35,10 +36,14 @@
   const fixedWorkflowKey = props.workflowKey;
   const route = useRoute();
   const api = createHostWorkflowApi();
-  const moduleKey = ref(fixedModuleKey ?? '');
-  const workflowKey = ref(fixedWorkflowKey ?? '');
+  const selectedModuleKey = ref(fixedModuleKey ?? '');
+  const selectedWorkflowKey = ref(fixedWorkflowKey ?? '');
   const definition = shallowRef<WorkflowDefinition | null>(null);
   const definitionScope = ref('');
+  const scenarioCapabilities = ref<string[]>([]);
+  const supportsReviewNotification = computed(() =>
+    scenarioCapabilities.value.includes('workflow.notification')
+  );
   const initial: EditorDocument = {
     graph: {
       contract_version: 2,
@@ -62,6 +67,27 @@
   const canRedo = ref(false);
   const step = ref(0);
   const mode = ref<'wizard' | 'canvas'>('wizard');
+  const canvasPanel = ref<'graph' | 'settings' | 'checks'>('graph');
+  const showBinding = computed(() =>
+    mode.value === 'wizard'
+      ? step.value === 0
+      : canvasPanel.value === 'settings'
+  );
+  const showBasics = computed(() =>
+    mode.value === 'wizard'
+      ? step.value === 1
+      : canvasPanel.value === 'settings'
+  );
+  const showGraph = computed(() =>
+    mode.value === 'wizard' ? step.value === 2 : canvasPanel.value === 'graph'
+  );
+  const showChecks = computed(() =>
+    mode.value === 'wizard' ? step.value === 3 : canvasPanel.value === 'checks'
+  );
+  const hasDefinitionKey = computed(
+    () => !!selectedModuleKey.value.trim() && !!selectedWorkflowKey.value.trim()
+  );
+  const showServerActions = computed(() => mode.value === 'canvas' || step.value === 4);
   const issues = shallowRef<ValidationIssue[]>([]);
   const error = ref('');
   const notice = ref('');
@@ -91,8 +117,8 @@
   const scopeKey = () =>
     `peanut.workflow.draft:${window.location.origin}:${
       import.meta.env.VITE_API_BASE_URL
-    }:${user.tenantName}:${user.id}:${identity}:${moduleKey.value}:${
-      workflowKey.value
+    }:${user.tenantName}:${user.id}:${identity}:${selectedModuleKey.value}:${
+      selectedWorkflowKey.value
     }`;
   const selected = computed(() =>
     state.value.graph.nodes.find((node) => node.key === selectedKey.value)
@@ -100,18 +126,26 @@
   const allowedRead = computed(() =>
     hasPermission('peanut.workflow.definition.read', route.path)
   );
+  const canWrite = (action: 'draft' | 'preview' | 'validate') =>
+    hasMenuAction(
+      `peanut.workflow.designer.${action}`,
+      route.path,
+      'peanut.workflow.definition.write'
+    );
   const allowedWrite = computed(
     () =>
       allowedRead.value &&
-      hasPermission('peanut.workflow.definition.write', route.path) &&
-      !!moduleKey.value &&
-      !!workflowKey.value
+      canWrite('draft') &&
+      !!selectedModuleKey.value &&
+      !!selectedWorkflowKey.value
   );
-  const allowedPublish = computed(
-    () =>
-      allowedRead.value &&
-      hasPermission('peanut.workflow.definition.publish', route.path)
-  );
+  const canRelease = (action: 'publish' | 'activate') =>
+    allowedRead.value &&
+    hasMenuAction(
+      `peanut.workflow.designer.${action}`,
+      route.path,
+      'peanut.workflow.definition.publish'
+    );
   watch(changed, (dirty) => emit('dirty-change', dirty));
   let epoch = 0;
   let controller: AbortController | null = null;
@@ -127,10 +161,11 @@
     epoch += 1;
     history.replace(initial);
     sync();
-    moduleKey.value = '';
-    workflowKey.value = '';
+    selectedModuleKey.value = '';
+    selectedWorkflowKey.value = '';
     definition.value = null;
     definitionScope.value = '';
+    scenarioCapabilities.value = [];
     revision.value = null;
     previewSummary.value = '';
     previewPeople.value = [];
@@ -166,13 +201,34 @@
     sync();
     previewSummary.value = '';
   }
+  function setReviewNotification(enabled: boolean | string | number) {
+    if (!supportsReviewNotification.value) return;
+    change((draft) => {
+      if (enabled === true) {
+        if (
+          !draft.graph.required_capabilities.includes('workflow.notification')
+        )
+          draft.graph.required_capabilities.push('workflow.notification');
+      } else {
+        draft.graph.required_capabilities =
+          draft.graph.required_capabilities.filter(
+            (capability) => capability !== 'workflow.notification'
+          );
+      }
+    });
+  }
   function redo() {
     history.redo();
     sync();
     previewSummary.value = '';
   }
   function saveLocal() {
-    if (!lifecycle.valid() || !moduleKey.value || !workflowKey.value) return;
+    if (
+      !lifecycle.valid() ||
+      !selectedModuleKey.value ||
+      !selectedWorkflowKey.value
+    )
+      return;
     sessionStorage.setItem(
       scopeKey(),
       JSON.stringify({ document: state.value, revision: revision.value })
@@ -222,8 +278,8 @@
       busy.value ||
       !allowedRead.value ||
       !lifecycle.valid() ||
-      !moduleKey.value ||
-      !workflowKey.value
+      !selectedModuleKey.value ||
+      !selectedWorkflowKey.value
     )
       return;
     if (changed.value) {
@@ -240,25 +296,35 @@
     if (busy.value || !lifecycle.valid()) return;
     busy.value = true;
     error.value = '';
+    scenarioCapabilities.value = [];
     controller?.abort();
     controller = new AbortController();
     epoch += 1;
     const current = epoch;
-    const requestedScope = `${moduleKey.value}:${workflowKey.value}`;
+    const requestedScope = `${selectedModuleKey.value}:${selectedWorkflowKey.value}`;
     try {
-      const result = await api.definition(
-        moduleKey.value,
-        workflowKey.value,
-        controller.signal
-      );
+      const [result, scenario] = await Promise.all([
+        api.definition(
+          selectedModuleKey.value,
+          selectedWorkflowKey.value,
+          controller.signal
+        ),
+        api.scenario(
+          selectedModuleKey.value,
+          selectedWorkflowKey.value,
+          controller.signal
+        ),
+      ]);
       if (
         current !== epoch ||
         !lifecycle.valid() ||
-        requestedScope !== `${moduleKey.value}:${workflowKey.value}`
+        requestedScope !==
+          `${selectedModuleKey.value}:${selectedWorkflowKey.value}`
       )
         return;
       definition.value = result;
       definitionScope.value = requestedScope;
+      scenarioCapabilities.value = scenario.capabilities;
       revision.value = result.draft_revision;
       history.replace({ graph: result.graph, layout: result.layout });
       sync();
@@ -295,6 +361,7 @@
     controller?.abort();
     definition.value = null;
     definitionScope.value = '';
+    scenarioCapabilities.value = [];
     revision.value = null;
     history.replace(initial);
     sync();
@@ -307,8 +374,8 @@
     selectedKey.value = 'start';
     step.value = 0;
     instanceId.value = `workflow-${crypto.randomUUID()}`;
-    moduleKey.value = fixedModuleKey ?? '';
-    workflowKey.value = fixedWorkflowKey ?? '';
+    selectedModuleKey.value = fixedModuleKey ?? '';
+    selectedWorkflowKey.value = fixedWorkflowKey ?? '';
   }
   async function save() {
     if (
@@ -318,8 +385,8 @@
       !lifecycle.valid()
     )
       return;
-    const requestedModule = moduleKey.value;
-    const requestedWorkflow = workflowKey.value;
+    const requestedModule = selectedModuleKey.value;
+    const requestedWorkflow = selectedWorkflowKey.value;
     const requestedScope = `${requestedModule}:${requestedWorkflow}`;
     if (revision.value !== null && definitionScope.value !== requestedScope) {
       error.value = '定义已切换，请先读取其草稿修订';
@@ -330,7 +397,8 @@
     const valid = () =>
       lifecycle.valid() &&
       current === epoch &&
-      requestedScope === `${moduleKey.value}:${workflowKey.value}`;
+      requestedScope ===
+        `${selectedModuleKey.value}:${selectedWorkflowKey.value}`;
     busy.value = true;
     error.value = '';
     try {
@@ -391,14 +459,20 @@
       error.value = '请明确填写模拟发起人的字符串成员 ID';
       return;
     }
-    if (busy.value || !allowedWrite.value || !lifecycle.valid()) return;
+    if (
+      busy.value ||
+      !allowedRead.value ||
+      !canWrite(simulate ? 'preview' : 'validate') ||
+      !lifecycle.valid()
+    )
+      return;
     busy.value = true;
     error.value = '';
     try {
       if (simulate) {
         const result = await api.preview(
-          moduleKey.value,
-          workflowKey.value,
+          selectedModuleKey.value,
+          selectedWorkflowKey.value,
           state.value,
           {
             initiator_member_id: previewInitiator.value,
@@ -415,8 +489,8 @@
         }
       } else {
         const result = await api.validate(
-          moduleKey.value,
-          workflowKey.value,
+          selectedModuleKey.value,
+          selectedWorkflowKey.value,
           state.value
         );
         if (lifecycle.valid()) issues.value = result;
@@ -427,40 +501,14 @@
       if (lifecycle.valid()) busy.value = false;
     }
   }
-  async function publish() {
-    if (
-      busy.value ||
-      changed.value ||
-      conflict.value ||
-      revision.value === null ||
-      definitionScope.value !== `${moduleKey.value}:${workflowKey.value}` ||
-      !allowedPublish.value ||
-      !lifecycle.valid()
-    )
-      return;
-    busy.value = true;
-    error.value = '';
-    try {
-      await api.publish(
-        moduleKey.value,
-        workflowKey.value,
-        revision.value,
-        crypto.randomUUID()
-      );
-      if (lifecycle.valid())
-        notice.value = '新版本已发布；在途实例仍使用原固定版本。';
-      if (lifecycle.valid()) await refreshPublishedDefinition();
-    } catch (cause) {
-      if (lifecycle.valid()) fail(cause);
-    } finally {
-      if (lifecycle.valid()) busy.value = false;
-    }
-  }
   async function refreshPublishedDefinition() {
     // Publish/activation increments the same CAS revision used by draft saves.
     // Keep writes blocked if the command succeeded but the fresh read failed.
     conflict.value = true;
-    const result = await api.definition(moduleKey.value, workflowKey.value);
+    const result = await api.definition(
+      selectedModuleKey.value,
+      selectedWorkflowKey.value
+    );
     if (!lifecycle.valid()) return;
     definition.value = result;
     revision.value = result.draft_revision;
@@ -471,13 +519,89 @@
     activationVersion.value = null;
     emit('definition', result);
   }
+  async function publish() {
+    if (
+      busy.value ||
+      changed.value ||
+      conflict.value ||
+      revision.value === null ||
+      definitionScope.value !==
+        `${selectedModuleKey.value}:${selectedWorkflowKey.value}` ||
+      !canRelease('publish') ||
+      !lifecycle.valid()
+    )
+      return;
+    const moduleKey = selectedModuleKey.value;
+    const workflowKey = selectedWorkflowKey.value;
+    const expectedRevision = revision.value;
+    const originalScope = definitionScope.value;
+    busy.value = true;
+    error.value = '';
+    let serverConfirmed = false;
+    try {
+      // The native service publishes AND immediately activates the latest
+      // version. An explicit decision is required before this CAS mutation.
+      try {
+        await ElMessageBox.confirm(
+          `发布将立即激活当前已保存草稿（修订 ${expectedRevision}）。后续新流程实例使用新版本；在途实例保留原固定版本。确认发布？`,
+          '发布并激活流程',
+          {
+            type: 'warning',
+            confirmButtonText: '确认发布并激活',
+            cancelButtonText: '返回编辑',
+          }
+        );
+      } catch {
+        return;
+      }
+      // Confirmation is asynchronous. Do not send a stale definition after
+      // identity loss, a scope change, or a newer server revision.
+      if (
+        !lifecycle.valid() ||
+        !canRelease('publish') ||
+        changed.value ||
+        conflict.value ||
+        selectedModuleKey.value !== moduleKey ||
+        selectedWorkflowKey.value !== workflowKey ||
+        definitionScope.value !== originalScope ||
+        revision.value !== expectedRevision
+      )
+        return;
+      await api.publish(
+        moduleKey,
+        workflowKey,
+        expectedRevision,
+        crypto.randomUUID()
+      );
+      serverConfirmed = true;
+      if (
+        !lifecycle.valid() ||
+        definitionScope.value !== originalScope ||
+        selectedModuleKey.value !== moduleKey ||
+        selectedWorkflowKey.value !== workflowKey
+      )
+        return;
+      notice.value =
+        '已发布并激活新版本。后续新实例采用该版本，在途实例继续使用原固定版本。';
+      await refreshPublishedDefinition();
+    } catch (cause) {
+      if (lifecycle.valid()) {
+        if (serverConfirmed)
+          notice.value =
+            '发布与激活已由服务器确认；但刷新定义失败。请先读取服务器修订，不要重复发布。';
+        fail(cause);
+      }
+    } finally {
+      if (lifecycle.valid()) busy.value = false;
+    }
+  }
   async function activate() {
     if (
       busy.value ||
       changed.value ||
       conflict.value ||
       revision.value === null ||
-      !allowedPublish.value ||
+      !canRelease('activate') ||
       activationVersion.value === null ||
       !lifecycle.valid()
     )
@@ -485,21 +609,64 @@
     const version = activationVersion.value;
     if (!definition.value?.versions.some((item) => item.version === version))
       return;
+    const moduleKey = selectedModuleKey.value;
+    const workflowKey = selectedWorkflowKey.value;
+    const expectedRevision = revision.value;
+    const originalScope = definitionScope.value;
     busy.value = true;
     error.value = '';
+    let serverConfirmed = false;
     try {
+      try {
+        await ElMessageBox.confirm(
+          `将已发布版本 ${version} 设为当前激活版本；仅后续新流程实例切换，在途实例继续使用原固定版本。确认激活？`,
+          '激活流程版本',
+          {
+            type: 'warning',
+            confirmButtonText: '确认激活',
+            cancelButtonText: '返回',
+          }
+        );
+      } catch {
+        return;
+      }
+      if (
+        !lifecycle.valid() ||
+        !canRelease('activate') ||
+        changed.value ||
+        conflict.value ||
+        selectedModuleKey.value !== moduleKey ||
+        selectedWorkflowKey.value !== workflowKey ||
+        definitionScope.value !== originalScope ||
+        revision.value !== expectedRevision ||
+        activationVersion.value !== version ||
+        !definition.value?.versions.some((item) => item.version === version)
+      )
+        return;
       await api.activate(
-        moduleKey.value,
-        workflowKey.value,
-        revision.value,
+        moduleKey,
+        workflowKey,
+        expectedRevision,
         version,
         crypto.randomUUID()
       );
-      if (!lifecycle.valid()) return;
-      notice.value = `已激活版本 ${version}；在途实例仍使用原固定版本。`;
+      serverConfirmed = true;
+      if (
+        !lifecycle.valid() ||
+        definitionScope.value !== originalScope ||
+        selectedModuleKey.value !== moduleKey ||
+        selectedWorkflowKey.value !== workflowKey
+      )
+        return;
+      notice.value = `已激活版本 ${version}；后续新实例使用该版本，在途实例保留原固定版本。`;
       await refreshPublishedDefinition();
     } catch (cause) {
-      if (lifecycle.valid()) fail(cause);
+      if (lifecycle.valid()) {
+        if (serverConfirmed)
+          notice.value =
+            '版本激活已由服务器确认；但刷新定义失败。请先读取服务器修订，不要重复激活。';
+        fail(cause);
+      }
     } finally {
       if (lifecycle.valid()) busy.value = false;
     }
@@ -618,15 +785,30 @@
 </script>
 
 <template>
-  <section
+  <PageContent
     v-if="pageActive && allowedRead"
-    class="workflow-designer"
+    class="pa-page-stack"
     aria-label="工作流设计器"
   >
-    <h1>流程设计</h1>
-    <el-button v-if="embedded" :disabled="busy" @click="close"
-      >返回业务配置</el-button
-    >
+    <PageHeader>
+      <h1>流程设计</h1>
+      <p class="pa-page-header__description">
+        {{
+          mode === 'wizard'
+            ? '按步骤配置、检查并保存流程。'
+            : '在画布上编排节点和连线，选中节点即可编辑属性。'
+        }}
+      </p>
+      <template #actions>
+        <el-button v-if="embedded" :disabled="busy" @click="close">
+          返回业务配置
+        </el-button>
+        <el-radio-group v-model="mode" aria-label="设计模式">
+          <el-radio-button value="wizard">向导</el-radio-button>
+          <el-radio-button value="canvas">画布</el-radio-button>
+        </el-radio-group>
+      </template>
+    </PageHeader>
     <el-alert
       v-if="error"
       :title="error"
@@ -644,23 +826,33 @@
       type="warning"
       :closable="false"
     />
-    <el-steps :active="step" finish-status="success"
-      ><el-step title="场景与模板" /><el-step title="基本信息" /><el-step
-        title="节点与处理人" /><el-step title="检查与模拟" /><el-step
-        title="保存与发布"
-    /></el-steps>
-    <div class="step-nav"
-      ><el-button :disabled="step === 0" @click="step--">上一步</el-button
-      ><el-button :disabled="step === 4" @click="step++">下一步</el-button
-      ><el-radio-group v-model="mode"
-        ><el-radio-button label="wizard">向导</el-radio-button
-        ><el-radio-button label="canvas">画布</el-radio-button></el-radio-group
-      ></div
+    <section class="pa-page-panel workflow-workspace" :class="{ 'workflow-workspace--wizard': mode === 'wizard' }">
+    <el-steps
+      v-if="mode === 'wizard'"
+      :active="step"
+      finish-status="success"
+      class="workflow-steps"
     >
-    <el-form v-if="step <= 1" label-position="top" class="basics">
+      <el-step title="流程定义" />
+      <el-step title="基本信息" />
+      <el-step title="节点与处理人" />
+      <el-step title="检查与模拟" />
+      <el-step title="保存与发布" />
+    </el-steps>
+    <el-radio-group v-else v-model="canvasPanel" aria-label="画布工作区">
+      <el-radio-button value="graph">流程图</el-radio-button>
+      <el-radio-button value="settings">流程配置</el-radio-button>
+      <el-radio-button value="checks">检查与模拟</el-radio-button>
+    </el-radio-group>
+    <el-form
+      v-if="showBinding"
+      label-position="top"
+      class="basics workspace-panel"
+    >
+      <h2>流程定义</h2>
       <el-form-item label="业务模块键"
         ><el-input
-          v-model="moduleKey"
+          v-model="selectedModuleKey"
           placeholder="例如 peanut.application"
           :disabled="
             fixedModuleKey !== undefined || busy || changed || !!definitionScope
@@ -668,7 +860,7 @@
           aria-label="业务模块键" /></el-form-item
       ><el-form-item label="流程用途键"
         ><el-input
-          v-model="workflowKey"
+          v-model="selectedWorkflowKey"
           placeholder="例如 approval"
           :disabled="
             fixedWorkflowKey !== undefined ||
@@ -680,7 +872,7 @@
       /></el-form-item>
       <el-button
         :loading="busy"
-        :disabled="!moduleKey || !workflowKey"
+        :disabled="!selectedModuleKey || !selectedWorkflowKey"
         @click="load"
         >读取服务器定义</el-button
       >
@@ -690,6 +882,13 @@
         @click="switchDefinition"
         >切换定义</el-button
       >
+    </el-form>
+    <el-form
+      v-if="showBasics"
+      label-position="top"
+      class="basics workspace-panel"
+    >
+      <h2>基本信息</h2>
       <el-form-item label="业务资源合同键"
         ><el-input
           :model-value="state.graph.subject_resource_key"
@@ -736,9 +935,26 @@
       <p
         >场景字段、组织绑定与业务动作必须来自正式登记，填写合同键不会授予业务权限。模板由所属业务模块提供。</p
       >
+      <el-form-item v-if="supportsReviewNotification" label="审批结果站内通知">
+        <el-switch
+          :model-value="
+            state.graph.required_capabilities.includes('workflow.notification')
+          "
+          :disabled="!allowedWrite || busy"
+          aria-label="审批结果站内通知"
+          @update:model-value="setReviewNotification"
+        />
+        <p
+          >人工通过或退回时，通知该流程的真实发起人。每条通知只表示该项决定，不代表整个流程结束。设置随草稿保存，发布并启用该版本后用于新实例；不改变在途实例。</p
+        >
+      </el-form-item>
     </el-form>
-    <div v-if="step === 2 || mode === 'canvas'" class="editor">
-      <div class="graph-area">
+    <div
+      v-if="showGraph"
+      class="editor"
+      :class="{ 'editor--with-properties': selected }"
+    >
+      <div class="graph-area workspace-panel">
         <div class="toolbar"
           ><el-button :disabled="!canUndo || busy" @click="undo">撤销</el-button
           ><el-button :disabled="!canRedo || busy" @click="redo">重做</el-button
@@ -799,13 +1015,19 @@
         >
         <h3>连线与处理动作</h3
         ><div class="toolbar"
-          ><el-select v-model="edgeFrom" placeholder="来源节点"
+          ><el-select
+            v-model="edgeFrom"
+            placeholder="来源节点"
+            class="edge-node-select"
             ><el-option
               v-for="node in state.graph.nodes"
               :key="node.key"
               :label="node.label"
               :value="node.key" /></el-select
-          ><el-select v-model="edgeTo" placeholder="目标节点"
+          ><el-select
+            v-model="edgeTo"
+            placeholder="目标节点"
+            class="edge-node-select"
             ><el-option
               v-for="node in state.graph.nodes"
               :key="node.key"
@@ -883,7 +1105,7 @@
           "
       /></aside>
     </div>
-    <section v-if="step === 3"
+    <section v-if="showChecks" class="basics workspace-panel"
       ><h2>检查与模拟</h2
       ><p
         >模拟只解释规则与测试人员解析，不执行库存、通知或外部效果。以下为显式模拟基准，不改变实际发起人。</p
@@ -900,12 +1122,12 @@
           ><el-input v-model="previewSubjectKey" /></el-form-item></el-form
       ><el-button
         :loading="busy"
-        :disabled="!allowedWrite"
+        :disabled="!canWrite('validate')"
         @click="check(false)"
         >服务器完整校验</el-button
       ><el-button
         :loading="busy"
-        :disabled="!allowedWrite || !previewSubjectType || !previewSubjectKey"
+        :disabled="!canWrite('preview') || !previewSubjectType || !previewSubjectKey"
         @click="check(true)"
         >模拟预览</el-button
       ><p v-if="previewSummary">模拟：{{ previewSummary }}</p
@@ -919,14 +1141,16 @@
           link
           @click="
             selectedKey = issue.node_key || '';
-            step = 2;
+            if (mode === 'wizard') step = 2;
+            else canvasPanel = 'graph';
           "
           >{{ issue.message }} {{ issue.node_key || '' }}
           {{ issue.field || '' }}</el-button
         ></li
       ></ul
     >
-    <footer class="toolbar"
+    <h2 v-if="mode === 'wizard' && step === 4" class="workflow-section-title">保存与发布</h2>
+    <footer class="toolbar workflow-actions"
       ><span
         >草稿修订：{{ revision ?? '新建' }}；{{
           changed ? '有未保存修改' : '无未保存修改'
@@ -934,23 +1158,30 @@
       ><el-button :disabled="busy" @click="saveLocal">暂存到本地</el-button
       ><el-button :disabled="busy" @click="restoreLocal">恢复本地暂存</el-button
       ><el-button
+        v-if="showServerActions"
         type="primary"
         :loading="busy"
-        :disabled="!allowedWrite || conflict || !moduleKey || !workflowKey"
+        :disabled="
+          !allowedWrite ||
+          conflict ||
+          !selectedModuleKey ||
+          !selectedWorkflowKey
+        "
         @click="save"
         >保存服务器草稿</el-button
       ><el-button
-        v-if="allowedPublish"
+        v-if="showServerActions && canRelease('publish')"
         :loading="busy"
         :disabled="changed || conflict || revision === null"
         @click="publish"
         >发布已保存版本</el-button
       >
-      <template v-if="allowedPublish && definition">
+      <template v-if="showServerActions && canRelease('activate') && definition">
         <span>当前激活版本：{{ definition.active_version ?? '无' }}</span>
         <el-select
           v-model="activationVersion"
           placeholder="选择已发布版本"
+          class="version-select"
           aria-label="待激活版本"
           :disabled="busy || changed || conflict"
         >
@@ -974,7 +1205,17 @@
         >
       </template>
     </footer>
-  </section>
+    <div v-if="mode === 'wizard'" class="step-nav">
+      <el-button :disabled="step === 0 || busy" @click="step--">上一步</el-button>
+      <el-button
+        v-if="step < 4"
+        type="primary"
+        :disabled="busy || (step === 0 && !hasDefinitionKey)"
+        @click="step++"
+      >下一步</el-button>
+    </div>
+    </section>
+  </PageContent>
   <el-alert
     v-else-if="pageActive"
     title="当前身份没有工作流定义读取权限。"
@@ -992,8 +1233,44 @@
 </template>
 
 <style scoped>
-  .workflow-designer {
-    padding: 20px;
+  .workflow-workspace {
+    display: grid;
+    gap: var(--pa-space-md);
+    min-width: 0;
+  }
+  .workflow-steps {
+    padding-block-end: var(--pa-space-md);
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+  .workflow-section-title,
+  .workspace-panel h2 {
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .workflow-section-title {
+    margin: 0;
+  }
+  .workflow-actions,
+  .step-nav {
+    padding-block-start: var(--pa-space-md);
+    border-top: 1px solid var(--el-border-color-lighter);
+  }
+  .step-nav {
+    justify-content: flex-end;
+  }
+  .workflow-workspace--wizard > .workspace-panel {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .workspace-panel {
+    padding: 16px;
+    border: 1px solid var(--el-border-color-light);
+    border-radius: var(--el-border-radius-base);
+    background: var(--el-bg-color);
+  }
+  .workspace-panel h2 {
+    margin-block: 0 16px;
   }
   .step-nav,
   .toolbar,
@@ -1002,15 +1279,28 @@
     gap: 10px;
     flex-wrap: wrap;
     align-items: center;
-    margin: 16px 0;
+  }
+  .toolbar > .el-button + .el-button,
+  .step-nav > .el-button + .el-button,
+  .edge-row > .el-button + .el-button {
+    margin-left: 0;
   }
   .basics {
     max-width: 720px;
   }
   .editor {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
+  }
+  .editor--with-properties {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+  .graph-area > .toolbar:first-child {
+    margin-bottom: 12px;
+  }
+  .edge-row {
+    margin-top: 12px;
   }
   .properties {
     max-height: 740px;
@@ -1030,14 +1320,24 @@
     white-space: normal;
     min-height: 48px;
   }
-  .edge-row .el-select {
+  .edge-row .el-select,
+  .edge-node-select {
     width: 140px;
+  }
+  .version-select {
+    width: 160px;
   }
   .issues {
     color: var(--el-color-danger);
   }
+  @media (max-width: 768px) {
+    .workflow-steps :deep(.el-step__title) {
+      font-size: 12px;
+      line-height: 18px;
+    }
+  }
   @media (max-width: 900px) {
-    .editor {
+    .editor--with-properties {
       grid-template-columns: minmax(0, 1fr);
     }
     .properties {

@@ -1,0 +1,75 @@
+[
+  {
+    "key": "peanut.ai.group",
+    "parent_key": null,
+    "scope": "tenant",
+    "type": "group",
+    "name": "AI",
+    "icon": "icon-mind-mapping",
+    "sort_order": 606,
+    "client_keys": [
+      "admin-web"
+    ]
+  },
+  {
+    "key": "peanut.ai.index",
+    "parent_key": "peanut.ai.group",
+    "scope": "tenant",
+    "type": "page",
+    "name": "AI 配置",
+    "icon": "icon-setting",
+    "route_name": "peanut.ai.index",
+    "route_path": "/ai",
+    "component_key": "peanut.ai.index",
+    "required_permission": "peanut.ai.view",
+    "api_bindings": [["GET", "/adminapi/v1/ai/catalog/catalog"]],
+    "sort_order": 10,
+    "client_keys": [
+      "admin-web"
+    ]
+  },
+  {
+    "key": "peanut.ai.trial",
+    "parent_key": "peanut.ai.group",
+    "scope": "tenant",
+    "type": "page",
+    "name": "AI 试用",
+    "icon": "icon-lab",
+    "route_name": "peanut.ai.trial",
+    "route_path": "/ai/trial",
+    "component_key": "peanut.ai.trial",
+    "required_permission": "peanut.ai.use",
+    "sort_order": 20,
+    "client_keys": [
+      "admin-web"
+    ]
+  },
+  {
+    "key": "peanut.ai.tasks",
+    "parent_key": "peanut.ai.group",
+    "scope": "tenant",
+    "type": "page",
+    "name": "AI 任务管理",
+    "icon": "icon-list",
+    "route_name": "peanut.ai.tasks",
+    "route_path": "/ai/tasks",
+    "component_key": "peanut.ai.tasks",
+    "required_permission": "peanut.ai.use",
+    "api_bindings": [
+      ["GET", "/adminapi/v1/ai/catalog/tasks"],
+      ["GET", "/adminapi/v1/ai/catalog/task-thumbnails"]
+    ],
+    "sort_order": 30,
+    "client_keys": [
+      "admin-web"
+    ]
+  },
+  {"key":"peanut.ai.index.save","parent_key":"peanut.ai.index","scope":"tenant","type":"action","name":"保存 AI 服务与能力配置","required_permission":"peanut.ai.configure","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/ai/catalog/save"]]},
+  {"key":"peanut.ai.index.discover","parent_key":"peanut.ai.index","scope":"tenant","type":"action","name":"发现 AI 服务商模型","required_permission":"peanut.ai.configure","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/ai/catalog/discover"]]},
+  {"key":"peanut.ai.trial.catalog","parent_key":"peanut.ai.trial","scope":"tenant","type":"operation","name":"读取试用模型目录","required_permission":"peanut.ai.view","client_keys":["admin-web"],"api_bindings":[["GET","/adminapi/v1/ai/catalog/catalog"]]},
+  {"key":"peanut.ai.trial.generate-text","parent_key":"peanut.ai.trial","scope":"tenant","type":"action","name":"试用即时或流式文本生成","required_permission":"peanut.ai.use","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/ai/catalog/generate-text"],["POST","/adminapi/v1/ai/catalog/stream-text"]]},
+  {"key":"peanut.ai.trial.generate-task","parent_key":"peanut.ai.trial","scope":"tenant","type":"action","name":"提交 AI 生成任务","required_permission":"peanut.ai.use","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/ai/catalog/generate"]]},
+  {"key":"peanut.ai.trial.request-status","parent_key":"peanut.ai.trial","scope":"tenant","type":"operation","name":"查看试用请求结果","required_permission":"peanut.ai.use","client_keys":["admin-web"],"api_bindings":[["GET","/adminapi/v1/ai/catalog/request-status"]]},
+  {"key":"peanut.ai.tasks.run","parent_key":"peanut.ai.tasks","scope":"tenant","type":"action","name":"手动触发 AI 任务","required_permission":"peanut.ai.use","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/ai/catalog/run-task"]]},
+  {"key":"peanut.ai.tasks.inspect","parent_key":"peanut.ai.tasks","scope":"tenant","type":"operation","name":"查看任务提示词和结果","required_permission":"peanut.ai.use","client_keys":["admin-web"],"api_bindings":[["GET","/adminapi/v1/ai/catalog/request-status"]]}
+]

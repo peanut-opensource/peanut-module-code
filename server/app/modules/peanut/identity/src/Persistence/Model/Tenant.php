@@ -30,6 +30,7 @@ final class Tenant extends Model
         'timezone' => 'string',
         'security_revision' => 'bigint',
         'authorization_revision' => 'integer',
+        'role_authorization_source' => 'string',
         'revision' => 'integer',
         'activated_at' => 'datetime',
         'suspended_at' => 'datetime',

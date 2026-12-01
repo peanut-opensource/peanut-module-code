@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "key": "peanut.article",
-  "name": "Article Content",
+  "name": "文章内容管理",
   "description": "Tenant-owned article and category content with member collections.",
-  "version": "1.0.19",
+  "version": "1.0.21-rc.23",
   "kernel_constraint": "^1.0",
   "license": "Apache-2.0",
   "php_package": "peanut-business/peanut-article",
@@ -15,7 +15,7 @@
     },
     {
       "module_key": "peanut.document",
-      "version": "^1.0.16"
+      "version": "^1.0.28-rc.5"
     },
     {
       "module_key": "peanut.rich-text",
@@ -31,10 +31,17 @@
     }
   ],
   "optional_dependencies": [
-    {"module_key": "custom.ai-assistant", "version": "^1.2.0"},
+    {
+      "module_key": "custom.ai-assistant",
+      "version": "^1.2.0"
+    },
     {
       "module_key": "peanut.collaboration",
       "version": "^1.0"
+    },
+    {
+      "module_key": "peanut.import-export",
+      "version": "^1.0.37-rc.4"
     }
   ],
   "backend": {
@@ -67,6 +74,7 @@
   "contracts": {
     "exports": [
       "PeanutAdmin\\Modules\\Article\\Contract\\ArticleAdministration",
+      "PeanutAdmin\\Modules\\Article\\Contract\\ArticleDraftImport",
       "PeanutAdmin\\Modules\\Article\\Contract\\ArticleBodySaveInput",
       "PeanutAdmin\\Modules\\Article\\Contract\\ArticleHtmlMigrationInput",
       "PeanutAdmin\\Modules\\Article\\Contract\\ArticleQueries",

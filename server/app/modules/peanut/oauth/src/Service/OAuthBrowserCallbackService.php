@@ -10,8 +10,8 @@ use PeanutAdmin\Modules\OAuth\Value\BrowserOAuthCallbackRoutes;
 final class OAuthBrowserCallbackService
 {
     private const CALLBACK_PATHS = [
-        'oa' => '/api/oauth/wechat/redirect/official-account',
-        'open_pc' => '/api/oauth/wechat/redirect/pc',
+        'oa' => '/api/v1/oauth/member-o-auth/redirect-official-account',
+        'open_pc' => '/api/v1/oauth/member-o-auth/redirect-pc',
     ];
 
     private const CLIENT_PATHS = [

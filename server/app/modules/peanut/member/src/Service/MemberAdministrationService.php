@@ -112,8 +112,9 @@ final class MemberAdministrationService implements MemberAdministration
             $keyword = trim((string) $params['keyword']);
             $query->where('sn|nickname|mobile|account', 'like', '%' . $keyword . '%');
         }
+        $filters = [];
         if (!empty($params['channel'])) {
-            $query->where('channel', (int) $params['channel']);
+            $filters[] = ['field' => 'channel', 'operator' => '=', 'value' => (int) $params['channel']];
         }
         if (!empty($params['create_time_start'])) {
             $query->where('create_time', '>=', strtotime((string) $params['create_time_start']));
@@ -124,8 +125,9 @@ final class MemberAdministrationService implements MemberAdministration
 
         // Peanut 原有状态筛选作为兼容扩展保留，不替代参考筛选字段。
         if (isset($params['status']) && $params['status'] !== '') {
-            $query->where('status', (int) $params['status']);
+            $filters[] = ['field' => 'status', 'operator' => '=', 'value' => (int) $params['status']];
         }
+        (new \PeanutAdmin\Kernel\Query\DeclarativeQueryBuilder(['channel' => 'channel', 'status' => 'status']))->apply($query, $filters);
         return $query->order('id', 'desc');
     }
 
@@ -190,6 +192,10 @@ final class MemberAdministrationService implements MemberAdministration
     private function formatRows(array $rows): array
     {
         $sexDesc = [0 => '未知', 1 => '男', 2 => '女'];
+        $avatarMap = $this->files->getFileUrls(array_map(
+            static fn(array $row): string => (string) ($row['avatar'] ?? ''),
+            $rows,
+        ));
         foreach ($rows as &$row) {
             $sex = (int) ($row['sex'] ?? 0);
             $channel = (int) ($row['channel'] ?? 0);
@@ -202,7 +208,8 @@ final class MemberAdministrationService implements MemberAdministration
             $row['is_disable'] = $row['status'] === 1 ? 0 : 1;
             $row['user_money'] = (float) ($row['user_money'] ?? 0);
             $row['balance'] = $row['user_money'];
-            $row['avatar'] = $this->files->getFileUrl((string) ($row['avatar'] ?? ''));
+            $rawAvatar = (string) ($row['avatar'] ?? '');
+            $row['avatar'] = $avatarMap[$rawAvatar] ?? '';
             $row['total_recharge_amount'] = (float) ($row['total_recharge_amount'] ?? 0);
             $row['create_time'] = self::formatTime($row['create_time'] ?? 0);
             $row['update_time'] = self::formatTime($row['update_time'] ?? 0);
@@ -306,8 +313,13 @@ final class MemberAdministrationService implements MemberAdministration
             : (array) $item);
         $rows = $pageResult->items;
 
+        $avatarMap = $this->files->getFileUrls(array_map(
+            static fn(array $row): string => (string) ($row['avatar'] ?? ''),
+            $rows,
+        ));
         foreach ($rows as &$row) {
-            $row['avatar'] = $this->files->getFileUrl((string) ($row['avatar'] ?? ''));
+            $rawAvatar = (string) ($row['avatar'] ?? '');
+            $row['avatar'] = $avatarMap[$rawAvatar] ?? '';
             $row['change_type_desc'] = AccountLogEnum::getChangeTypeDesc((int) $row['change_type']);
             $symbol = (int) $row['action'] === AccountLogEnum::INC ? '+' : '-';
             $row['change_amount'] = $symbol . number_format((float) $row['change_amount'], 2, '.', '');

@@ -1,8 +1,12 @@
-import type { ModuleFrontendContribution } from '@peanut-admin/vue';
+import type { ModuleFrontendContribution } from '@/module-contributions';
 import { DEFAULT_LAYOUT } from '@/router/routes/base';
 
 const contribution: ModuleFrontendContribution = {
   moduleKey: 'peanut.chart-examples',
+  locales: {
+    'zh-CN': { 'menu.chartExamples': '图表示例' },
+    'en-US': { 'menu.chartExamples': 'Chart examples' },
+  },
   routes: [
     {
       path: '/examples',
@@ -15,7 +19,7 @@ const contribution: ModuleFrontendContribution = {
           name: 'ChartExamples',
           component: () => import('./views/index.vue'),
           meta: {
-            locale: '图表示例',
+            locale: 'menu.chartExamples',
             requiresAuth: true,
             tenantModuleKey: 'peanut.chart-examples',
             requiredPermissions: 'peanut.chart-examples.view',

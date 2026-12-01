@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Identity\Module\Persistence;
 
-use DateTimeImmutable;
+use app\common\execution\CurrentExecutionContext;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Kernel\Module\ModuleException;
 use PeanutAdmin\Kernel\Module\CompiledModuleRegistry;
@@ -13,13 +13,11 @@ use PeanutAdmin\Kernel\Module\ModuleRuntimeRepository;
 use PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries;
 use PeanutAdmin\Kernel\Module\TenantModuleRecord;
 use PeanutAdmin\Modules\Identity\Persistence\Model\Tenant;
-use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
 
 final readonly class ThinkPhpModuleRuntimeRepository implements ModuleRuntimeRepository
 {
     public function __construct(
         private CompiledModuleRegistry $registry,
-        private TenantEntitlementService $entitlements,
         private bool $lockAvailabilityReads = false,
         private TenantModuleStateQueries $installations = new TenantModuleStateQueries(),
     ) {}
@@ -56,41 +54,29 @@ final readonly class ThinkPhpModuleRuntimeRepository implements ModuleRuntimeRep
 
     public function tenantModule(int $tenantId, string $moduleKey, ?TenantContext $context = null): ?TenantModuleRecord
     {
-        if ($this->registry->isRequiredTenantFoundation($moduleKey)) {
-            $tenantQuery = Tenant::where('id', $tenantId);
-            if ($this->lockAvailabilityReads) {
-                $tenantQuery->lock(true);
-            }
-            $tenant = $tenantQuery->field('status,authorization_revision')->find()?->toArray();
-            $installation = $this->installation($moduleKey);
-            if ($tenant === null || ($tenant['status'] ?? null) !== 'active'
-                || $installation === null || $installation->status !== 'active') {
-                return null;
-            }
-
-            return new TenantModuleRecord(
-                $tenantId,
-                $moduleKey,
-                'enabled',
-                null,
-                null,
-                max(1, (int) $tenant['authorization_revision'] + $installation->revision),
-            );
+        $current = app(CurrentExecutionContext::class)->current();
+        if (($context !== null && $context->tenantId !== $tenantId)
+            || ($current?->tenantId() !== null && $current->tenantId() !== $tenantId)) {
+            throw new \DomainException('EXECUTION_TENANT_CONTEXT_MISMATCH');
         }
-        $license = $this->entitlements->license($tenantId, $this->lockAvailabilityReads, $context);
-        if ($license === null || !$this->entitlements->planIncludesModule(
-            $tenantId, $license['plan_id'], $moduleKey, $this->lockAvailabilityReads, $context,
-        )) {
+        $tenantQuery = Tenant::where('id', $tenantId);
+        if ($this->lockAvailabilityReads) {
+            $tenantQuery->lock(true);
+        }
+        $tenant = $tenantQuery->field('status,authorization_revision')->find()?->toArray();
+        $installation = $this->installation($moduleKey);
+        if ($tenant === null || ($tenant['status'] ?? null) !== 'active'
+            || $installation === null || $installation->status !== 'active') {
             return null;
         }
 
         return new TenantModuleRecord(
             $tenantId,
             $moduleKey,
-            $license['status'] === 'active' ? 'enabled' : 'disabled',
-            new DateTimeImmutable($license['effective_at']),
-            $license['expires_at'] === null ? null : new DateTimeImmutable($license['expires_at']),
-            $license['revision'],
+            'enabled',
+            null,
+            null,
+            max(1, (int) $tenant['authorization_revision'] + $installation->revision),
         );
     }
 }

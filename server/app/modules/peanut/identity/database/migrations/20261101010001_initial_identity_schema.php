@@ -7,7 +7,7 @@ use Phinx\Db\Adapter\WrapperInterface;
 use Phinx\Migration\IrreversibleMigrationException;
 use think\migration\Migrator;
 
-/** Initial owned tables from the fixed application baseline; preserves existing data. */
+/** Installs the Identity schema and its platform authorization bootstrap state. */
 final class InitialIdentitySchema extends Migrator
 {
     /** @var array<string, string> */
@@ -56,33 +56,13 @@ CREATE TABLE `pa_auth_security_event` (
   CONSTRAINT `chk_auth_event_outcome` CHECK ((`outcome` in (_utf8mb4'success',_utf8mb4'denied',_utf8mb4'error')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
-        'pa_data_condition_definition' => <<<'SQL'
-CREATE TABLE `pa_data_condition_definition` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `key` varchar(160) NOT NULL,
-  `module_key` varchar(96) NOT NULL,
-  `category` varchar(32) NOT NULL,
-  `target_mode` varchar(32) NOT NULL,
-  `config_schema_json` json DEFAULT NULL,
-  `status` varchar(16) NOT NULL DEFAULT 'active',
-  `manifest_version` varchar(32) NOT NULL,
-  `manifest_digest` char(64) NOT NULL,
-  `created_at` datetime(3) NOT NULL,
-  `updated_at` datetime(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_data_condition_key` (`key`),
-  CONSTRAINT `chk_data_condition_category` CHECK ((`category` in (_utf8mb4'tenant',_utf8mb4'self',_utf8mb4'department',_utf8mb4'selected',_utf8mb4'relation'))),
-  CONSTRAINT `chk_data_condition_definition_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'retired'))),
-  CONSTRAINT `chk_data_condition_target_mode` CHECK ((`target_mode` in (_utf8mb4'none',_utf8mb4'department',_utf8mb4'resource')))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-SQL,
         'pa_module_installation' => <<<'SQL'
 CREATE TABLE `pa_module_installation` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `module_key` varchar(96) NOT NULL,
   `installed_version` varchar(32) NOT NULL,
-  `manifest_schema_version` int unsigned NOT NULL,
-  `manifest_digest` char(64) NOT NULL,
+  `manifest_schema_version` int unsigned DEFAULT NULL,
+  `manifest_digest` char(64) DEFAULT NULL,
   `status` varchar(24) NOT NULL,
   `revision` bigint unsigned NOT NULL DEFAULT '1',
   `installed_at` datetime(3) DEFAULT NULL,
@@ -91,10 +71,17 @@ CREATE TABLE `pa_module_installation` (
   `last_error_code` varchar(96) DEFAULT NULL,
   `created_at` datetime(3) NOT NULL,
   `updated_at` datetime(3) NOT NULL,
+  `source` varchar(255) DEFAULT NULL,
+  `artifact_sha256` char(64) DEFAULT NULL,
+  `lock_digest` char(64) DEFAULT NULL,
+  `composer_identity_json` json DEFAULT NULL,
+  `npm_identity_json` json DEFAULT NULL,
+  `frontend_identity_json` json DEFAULT NULL,
+  `uninstalled_at` datetime(3) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_module_installation_key` (`module_key`),
   KEY `idx_module_installation_status` (`status`,`module_key`),
-  CONSTRAINT `chk_module_installation_status` CHECK ((`status` in (_utf8mb4'installing',_utf8mb4'active',_utf8mb4'upgrading',_utf8mb4'maintenance',_utf8mb4'failed')))
+  CONSTRAINT `chk_module_installation_status` CHECK ((`status` in (_utf8mb4'installing',_utf8mb4'active',_utf8mb4'upgrading',_utf8mb4'maintenance',_utf8mb4'failed',_utf8mb4'uninstalled')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
         'pa_permission' => <<<'SQL'
@@ -111,6 +98,8 @@ CREATE TABLE `pa_permission` (
   `created_at` datetime(3) NOT NULL,
   `updated_at` datetime(3) NOT NULL,
   `retired_at` datetime(3) DEFAULT NULL,
+  `revision` bigint unsigned NOT NULL DEFAULT '1',
+  `api_configured` tinyint unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_permission_key` (`key`),
   KEY `idx_permission_module` (`module_key`,`status`,`type`),
@@ -166,72 +155,6 @@ CREATE TABLE `pa_platform_role` (
   CONSTRAINT `chk_platform_role_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'disabled',_utf8mb4'archived')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
-        'pa_protected_resource' => <<<'SQL'
-CREATE TABLE `pa_protected_resource` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `key` varchar(160) NOT NULL,
-  `module_key` varchar(96) NOT NULL,
-  `name` varchar(160) NOT NULL,
-  `ownership` varchar(32) NOT NULL,
-  `provider_key` varchar(160) NOT NULL,
-  `status` varchar(16) NOT NULL DEFAULT 'active',
-  `manifest_version` varchar(32) NOT NULL,
-  `manifest_digest` char(64) NOT NULL,
-  `created_at` datetime(3) NOT NULL,
-  `updated_at` datetime(3) NOT NULL,
-  `retired_at` datetime(3) DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_protected_resource_key` (`key`),
-  KEY `idx_protected_resource_module` (`module_key`,`status`),
-  CONSTRAINT `chk_protected_resource_ownership` CHECK ((`ownership` in (_utf8mb4'tenant_owned',_utf8mb4'business_target_owned',_utf8mb4'shared_master',_utf8mb4'global_reference',_utf8mb4'platform_internal'))),
-  CONSTRAINT `chk_protected_resource_retired` CHECK ((((`status` = _utf8mb4'retired') and (`retired_at` is not null)) or (`status` <> _utf8mb4'retired'))),
-  CONSTRAINT `chk_protected_resource_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'retired')))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-SQL,
-        'pa_system_menu' => <<<'SQL'
-CREATE TABLE `pa_system_menu` (
-  `id` int unsigned NOT NULL AUTO_INCREMENT,
-  `pid` int unsigned NOT NULL DEFAULT '0',
-  `type` char(1) NOT NULL DEFAULT 'C' COMMENT 'M目录 C菜单 A按钮',
-  `name` varchar(50) NOT NULL DEFAULT '',
-  `icon` varchar(100) NOT NULL DEFAULT '',
-  `sort` smallint NOT NULL DEFAULT '0',
-  `perms` varchar(100) NOT NULL DEFAULT '' COMMENT '权限标识',
-  `paths` varchar(200) NOT NULL DEFAULT '' COMMENT '路由路径',
-  `component` varchar(200) NOT NULL DEFAULT '' COMMENT '前端组件',
-  `is_cache` tinyint(1) NOT NULL DEFAULT '0',
-  `is_show` tinyint(1) NOT NULL DEFAULT '1',
-  `is_disable` tinyint(1) NOT NULL DEFAULT '0',
-  `upstream_defaults_json` json DEFAULT NULL,
-  `menu_conflict_json` json DEFAULT NULL,
-  `menu_key` varchar(160) NOT NULL,
-  `parent_key` varchar(160) DEFAULT NULL,
-  `module_key` varchar(96) NOT NULL DEFAULT 'application',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_system_menu_key` (`menu_key`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='系统菜单';
-SQL,
-        'pa_target_type' => <<<'SQL'
-CREATE TABLE `pa_target_type` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `key` varchar(160) NOT NULL,
-  `module_key` varchar(96) NOT NULL,
-  `name` varchar(160) NOT NULL,
-  `resolver_key` varchar(160) NOT NULL,
-  `catalog_provider_key` varchar(160) NOT NULL,
-  `id_format` varchar(16) NOT NULL,
-  `status` varchar(16) NOT NULL DEFAULT 'active',
-  `manifest_version` varchar(32) NOT NULL,
-  `manifest_digest` char(64) NOT NULL,
-  `created_at` datetime(3) NOT NULL,
-  `updated_at` datetime(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_target_type_key` (`key`),
-  KEY `idx_target_type_module` (`module_key`,`status`),
-  CONSTRAINT `chk_target_type_id_format` CHECK ((`id_format` in (_utf8mb4'decimal',_utf8mb4'uuid',_utf8mb4'ulid',_utf8mb4'string'))),
-  CONSTRAINT `chk_target_type_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'retired')))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-SQL,
         'pa_tenant' => <<<'SQL'
 CREATE TABLE `pa_tenant` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -249,10 +172,12 @@ CREATE TABLE `pa_tenant` (
   `closed_at` datetime(3) DEFAULT NULL,
   `created_at` datetime(3) NOT NULL,
   `updated_at` datetime(3) NOT NULL,
+  `role_authorization_source` varchar(16) NOT NULL DEFAULT 'legacy',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_tenant_code` (`code`),
   KEY `idx_tenant_status` (`status`,`id`),
   CONSTRAINT `chk_tenant_closed` CHECK ((((`status` = _utf8mb4'closed') and (`closed_at` is not null)) or (`status` <> _utf8mb4'closed'))),
+  CONSTRAINT `chk_tenant_role_auth_source` CHECK ((`role_authorization_source` in (_utf8mb4'legacy',_utf8mb4'direct'))),
   CONSTRAINT `chk_tenant_status` CHECK ((`status` in (_utf8mb4'provisioning',_utf8mb4'active',_utf8mb4'suspended',_utf8mb4'closed')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
@@ -336,7 +261,6 @@ CREATE TABLE `pa_department` (
   `parent_id` bigint unsigned DEFAULT NULL,
   `code` varchar(64) NOT NULL,
   `name` varchar(120) NOT NULL,
-  `leader` varchar(50) NOT NULL DEFAULT '',
   `leader_member_id` bigint unsigned DEFAULT NULL,
   `mobile` varchar(20) NOT NULL DEFAULT '',
   `sort_order` int NOT NULL DEFAULT '0',
@@ -355,15 +279,14 @@ CREATE TABLE `pa_department` (
   CONSTRAINT `chk_department_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'disabled',_utf8mb4'archived')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
-        'pa_jobs' => <<<'SQL'
-CREATE TABLE `pa_jobs` (
+        'pa_job' => <<<'SQL'
+CREATE TABLE `pa_job` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `name` varchar(50) NOT NULL DEFAULT '' COMMENT '岗位名称',
   `active_name` varchar(50) GENERATED ALWAYS AS (if((`delete_time` is null),`name`,NULL)) STORED,
   `code` varchar(64) NOT NULL DEFAULT '' COMMENT '岗位编码',
   `active_code` varchar(64) GENERATED ALWAYS AS (if((`delete_time` is null),`code`,NULL)) STORED,
   `sort` smallint NOT NULL DEFAULT '0' COMMENT '排序',
-  `is_disable` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否禁用：0启用 1禁用',
   `status` tinyint(1) NOT NULL DEFAULT '1' COMMENT '状态：0停用 1正常',
   `create_time` int unsigned NOT NULL DEFAULT '0',
   `update_time` int unsigned NOT NULL DEFAULT '0',
@@ -371,12 +294,12 @@ CREATE TABLE `pa_jobs` (
   `remark` varchar(200) NOT NULL DEFAULT '' COMMENT '备注',
   `tenant_id` bigint unsigned NOT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_jobs_tenant_id` (`tenant_id`,`id`),
-  UNIQUE KEY `uk_jobs_tenant_active_name` (`tenant_id`,`active_name`),
-  UNIQUE KEY `uk_jobs_tenant_active_code` (`tenant_id`,`active_code`),
+  UNIQUE KEY `uk_job_tenant_id` (`tenant_id`,`id`),
+  UNIQUE KEY `uk_job_tenant_active_name` (`tenant_id`,`active_name`),
+  UNIQUE KEY `uk_job_tenant_active_code` (`tenant_id`,`active_code`),
   KEY `idx_code` (`code`),
-  KEY `idx_jobs_tenant_code` (`tenant_id`,`code`),
-  CONSTRAINT `fk_jobs_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `pa_tenant` (`id`) ON DELETE RESTRICT
+  KEY `idx_job_tenant_code` (`tenant_id`,`code`),
+  CONSTRAINT `fk_job_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `pa_tenant` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='岗位';
 SQL,
         'pa_login_challenge' => <<<'SQL'
@@ -405,11 +328,12 @@ CREATE TABLE `pa_login_challenge` (
   CONSTRAINT `chk_login_challenge_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'used',_utf8mb4'revoked',_utf8mb4'expired')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
-        'pa_menu_definition' => <<<'SQL'
-CREATE TABLE `pa_menu_definition` (
+        'pa_system_menu' => <<<'SQL'
+CREATE TABLE `pa_system_menu` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `key` varchar(160) NOT NULL,
   `module_key` varchar(96) NOT NULL,
+  `source` varchar(16) NOT NULL DEFAULT 'module',
   `scope` varchar(16) NOT NULL,
   `parent_key` varchar(160) DEFAULT NULL,
   `type` varchar(16) NOT NULL,
@@ -430,16 +354,22 @@ CREATE TABLE `pa_menu_definition` (
   `is_show` tinyint NOT NULL DEFAULT '1',
   `is_cache` tinyint NOT NULL DEFAULT '0',
   `is_disable` tinyint NOT NULL DEFAULT '0',
+  `instance_permission_id` bigint unsigned DEFAULT NULL,
+  `navigation_mode` varchar(24) NOT NULL DEFAULT 'route',
+  `default_member` tinyint unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_menu_definition_key` (`key`),
+  UNIQUE KEY `uk_system_menu_key` (`key`),
   UNIQUE KEY `uk_menu_route_name` (`scope`,`route_name`),
   KEY `idx_menu_module` (`module_key`,`scope`,`status`,`sort_order`),
   KEY `fk_menu_permission` (`required_permission_id`),
+  KEY `fk_menu_instance_permission` (`instance_permission_id`),
+  CONSTRAINT `fk_menu_instance_permission` FOREIGN KEY (`instance_permission_id`) REFERENCES `pa_permission` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `fk_menu_permission` FOREIGN KEY (`required_permission_id`) REFERENCES `pa_permission` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `chk_menu_page` CHECK (((`type` <> _utf8mb4'page') or ((`route_name` is not null) and (`component_key` is not null) and (`required_permission_id` is not null)))),
+  CONSTRAINT `chk_menu_page` CHECK (((`type` <> _utf8mb4'page') or ((`route_name` is not null) and (`component_key` is not null) and ((`required_permission_id` is not null) or ((`scope` = _utf8mb4'tenant') and (`source` = _utf8mb4'custom')))))),
   CONSTRAINT `chk_menu_scope` CHECK ((`scope` in (_utf8mb4'platform',_utf8mb4'tenant'))),
+  CONSTRAINT `chk_menu_source` CHECK ((`source` in (_utf8mb4'system',_utf8mb4'module',_utf8mb4'custom'))),
   CONSTRAINT `chk_menu_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'retired'))),
-  CONSTRAINT `chk_menu_type` CHECK ((`type` in (_utf8mb4'group',_utf8mb4'page',_utf8mb4'link')))
+  CONSTRAINT `chk_system_menu_type` CHECK ((`type` in (_utf8mb4'group',_utf8mb4'page',_utf8mb4'link',_utf8mb4'action',_utf8mb4'operation')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
         'pa_platform_operator' => <<<'SQL'
@@ -472,29 +402,6 @@ CREATE TABLE `pa_platform_role_permission` (
   KEY `fk_platform_role_permission_permission` (`permission_id`),
   CONSTRAINT `fk_platform_role_permission_permission` FOREIGN KEY (`permission_id`) REFERENCES `pa_permission` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `fk_platform_role_permission_role` FOREIGN KEY (`platform_role_id`) REFERENCES `pa_platform_role` (`id`) ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-SQL,
-        'pa_resource_operation' => <<<'SQL'
-CREATE TABLE `pa_resource_operation` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `protected_resource_id` bigint unsigned NOT NULL,
-  `operation` varchar(64) NOT NULL,
-  `access_mode` varchar(32) NOT NULL,
-  `target_cardinality` varchar(32) NOT NULL,
-  `permission_match` varchar(8) NOT NULL DEFAULT 'all',
-  `audit_level` varchar(32) NOT NULL DEFAULT 'deny_and_write',
-  `status` varchar(16) NOT NULL DEFAULT 'active',
-  `manifest_digest` char(64) NOT NULL,
-  `created_at` datetime(3) NOT NULL,
-  `updated_at` datetime(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_resource_operation` (`protected_resource_id`,`operation`),
-  CONSTRAINT `fk_resource_operation_resource` FOREIGN KEY (`protected_resource_id`) REFERENCES `pa_protected_resource` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `chk_resource_operation_access` CHECK ((`access_mode` in (_utf8mb4'tenant_wide',_utf8mb4'rule_filtered',_utf8mb4'explicit_targets',_utf8mb4'global_reference_read',_utf8mb4'system_internal'))),
-  CONSTRAINT `chk_resource_operation_audit` CHECK ((`audit_level` in (_utf8mb4'deny',_utf8mb4'write',_utf8mb4'deny_and_write',_utf8mb4'all'))),
-  CONSTRAINT `chk_resource_operation_cardinality` CHECK ((`target_cardinality` in (_utf8mb4'none',_utf8mb4'one_required',_utf8mb4'many_readable',_utf8mb4'aggregate_read',_utf8mb4'policy_publish',_utf8mb4'bulk_write'))),
-  CONSTRAINT `chk_resource_operation_permission_match` CHECK ((`permission_match` in (_utf8mb4'all',_utf8mb4'any'))),
-  CONSTRAINT `chk_resource_operation_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'retired')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
         'pa_role' => <<<'SQL'
@@ -536,32 +443,6 @@ CREATE TABLE `pa_tenant_entry_binding` (
   CONSTRAINT `chk_tenant_entry_binding_client` CHECK (regexp_like(`client_key`,_utf8mb4'^[a-z][a-z0-9-]{0,63}$',_utf8mb4'c')),
   CONSTRAINT `chk_tenant_entry_binding_host` CHECK (((`host` = lower(`host`)) and (char_length(`host`) between 1 and 253))),
   CONSTRAINT `chk_tenant_entry_binding_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'disabled')))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-SQL,
-        'pa_tenant_module' => <<<'SQL'
-CREATE TABLE `pa_tenant_module` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `tenant_id` bigint unsigned NOT NULL,
-  `module_key` varchar(96) NOT NULL,
-  `status` varchar(32) NOT NULL DEFAULT 'disabled',
-  `source` varchar(32) NOT NULL DEFAULT 'manual',
-  `config_json` json DEFAULT NULL,
-  `config_revision` bigint unsigned NOT NULL DEFAULT '1',
-  `authorization_revision` bigint unsigned NOT NULL DEFAULT '1',
-  `effective_at` datetime(3) DEFAULT NULL,
-  `expires_at` datetime(3) DEFAULT NULL,
-  `enabled_at` datetime(3) DEFAULT NULL,
-  `disabled_at` datetime(3) DEFAULT NULL,
-  `disabled_reason` varchar(255) DEFAULT NULL,
-  `created_at` datetime(3) NOT NULL,
-  `updated_at` datetime(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_tenant_module` (`tenant_id`,`module_key`),
-  KEY `idx_tenant_module_status` (`tenant_id`,`status`,`module_key`),
-  CONSTRAINT `fk_tenant_module_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `pa_tenant` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `chk_tenant_module_dates` CHECK (((`expires_at` is null) or (`effective_at` is null) or (`expires_at` > `effective_at`))),
-  CONSTRAINT `chk_tenant_module_source` CHECK ((`source` in (_utf8mb4'manual',_utf8mb4'product_profile',_utf8mb4'license'))),
-  CONSTRAINT `chk_tenant_module_status` CHECK ((`status` in (_utf8mb4'disabled',_utf8mb4'enabled',_utf8mb4'expired')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
         'pa_platform_operator_role' => <<<'SQL'
@@ -611,55 +492,6 @@ CREATE TABLE `pa_platform_session` (
   CONSTRAINT `chk_platform_session_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'revoked',_utf8mb4'expired')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
-        'pa_resource_operation_condition' => <<<'SQL'
-CREATE TABLE `pa_resource_operation_condition` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `resource_operation_id` bigint unsigned NOT NULL,
-  `condition_definition_id` bigint unsigned NOT NULL,
-  `selector_resource_key` varchar(160) DEFAULT NULL,
-  `selector_resource_key_norm` varchar(160) GENERATED ALWAYS AS (coalesce(`selector_resource_key`,_utf8mb4'')) STORED,
-  `status` varchar(16) NOT NULL DEFAULT 'active',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_resource_operation_condition` (`resource_operation_id`,`condition_definition_id`,`selector_resource_key_norm`),
-  KEY `fk_operation_condition_definition` (`condition_definition_id`),
-  CONSTRAINT `fk_operation_condition_definition` FOREIGN KEY (`condition_definition_id`) REFERENCES `pa_data_condition_definition` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_operation_condition_operation` FOREIGN KEY (`resource_operation_id`) REFERENCES `pa_resource_operation` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `chk_operation_condition_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'retired')))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-SQL,
-        'pa_resource_operation_permission' => <<<'SQL'
-CREATE TABLE `pa_resource_operation_permission` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `resource_operation_id` bigint unsigned NOT NULL,
-  `permission_id` bigint unsigned NOT NULL,
-  `sort_order` int NOT NULL DEFAULT '0',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_resource_operation_permission` (`resource_operation_id`,`permission_id`),
-  KEY `fk_operation_permission_permission` (`permission_id`),
-  CONSTRAINT `fk_operation_permission_operation` FOREIGN KEY (`resource_operation_id`) REFERENCES `pa_resource_operation` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_operation_permission_permission` FOREIGN KEY (`permission_id`) REFERENCES `pa_permission` (`id`) ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-SQL,
-        'pa_resource_operation_target_type' => <<<'SQL'
-CREATE TABLE `pa_resource_operation_target_type` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `resource_operation_id` bigint unsigned NOT NULL,
-  `target_type_id` bigint unsigned NOT NULL,
-  `target_role` varchar(64) NOT NULL DEFAULT 'primary',
-  `input_mode` varchar(16) NOT NULL DEFAULT 'explicit',
-  `policy_selection_permission_id` bigint unsigned DEFAULT NULL,
-  `status` varchar(16) NOT NULL DEFAULT 'active',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_resource_operation_target_type` (`resource_operation_id`,`target_role`,`target_type_id`),
-  KEY `fk_operation_target_type` (`target_type_id`),
-  KEY `fk_operation_target_selection_permission` (`policy_selection_permission_id`),
-  CONSTRAINT `fk_operation_target_operation` FOREIGN KEY (`resource_operation_id`) REFERENCES `pa_resource_operation` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_operation_target_selection_permission` FOREIGN KEY (`policy_selection_permission_id`) REFERENCES `pa_permission` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_operation_target_type` FOREIGN KEY (`target_type_id`) REFERENCES `pa_target_type` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `chk_operation_target_input` CHECK ((`input_mode` in (_utf8mb4'explicit',_utf8mb4'derived',_utf8mb4'either'))),
-  CONSTRAINT `chk_operation_target_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'retired')))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-SQL,
         'pa_tenant_member' => <<<'SQL'
 CREATE TABLE `pa_tenant_member` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -690,13 +522,15 @@ CREATE TABLE `pa_tenant_member` (
   CONSTRAINT `chk_tenant_member_type` CHECK ((`member_type` in (_utf8mb4'internal',_utf8mb4'external')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
-        'pa_data_permission_policy' => <<<'SQL'
-CREATE TABLE `pa_data_permission_policy` (
+        'pa_data_permission' => <<<'SQL'
+CREATE TABLE `pa_data_permission` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `tenant_id` bigint unsigned NOT NULL,
   `role_id` bigint unsigned NOT NULL,
-  `protected_resource_id` bigint unsigned NOT NULL,
-  `resource_operation_id` bigint unsigned NOT NULL,
+  `resource_key` varchar(160) NOT NULL DEFAULT 'default',
+  `scope_type` varchar(32) NOT NULL DEFAULT 'self',
+  `custom_targets_json` json DEFAULT NULL,
+  `condition_groups_json` json DEFAULT NULL,
   `status` varchar(16) NOT NULL DEFAULT 'active',
   `valid_from` datetime(3) DEFAULT NULL,
   `valid_until` datetime(3) DEFAULT NULL,
@@ -709,49 +543,18 @@ CREATE TABLE `pa_data_permission_policy` (
   `archived_at` datetime(3) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_data_policy_tenant_id` (`tenant_id`,`id`),
-  UNIQUE KEY `uk_data_policy` (`tenant_id`,`role_id`,`resource_operation_id`),
-  KEY `idx_data_policy_active` (`tenant_id`,`role_id`,`status`,`valid_until`),
-  KEY `fk_data_policy_resource` (`protected_resource_id`),
-  KEY `fk_data_policy_operation` (`resource_operation_id`),
+  UNIQUE KEY `uk_data_policy` (`tenant_id`,`role_id`,`resource_key`),
+  KEY `idx_data_policy_active` (`tenant_id`,`role_id`,`status`),
   KEY `fk_data_policy_creator` (`tenant_id`,`created_by_member_id`),
   KEY `fk_data_policy_updater` (`tenant_id`,`updated_by_member_id`),
   CONSTRAINT `fk_data_policy_creator` FOREIGN KEY (`tenant_id`, `created_by_member_id`) REFERENCES `pa_tenant_member` (`tenant_id`, `id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_data_policy_operation` FOREIGN KEY (`resource_operation_id`) REFERENCES `pa_resource_operation` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_data_policy_resource` FOREIGN KEY (`protected_resource_id`) REFERENCES `pa_protected_resource` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `fk_data_policy_role` FOREIGN KEY (`tenant_id`, `role_id`) REFERENCES `pa_role` (`tenant_id`, `id`) ON DELETE RESTRICT,
   CONSTRAINT `fk_data_policy_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `pa_tenant` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `fk_data_policy_updater` FOREIGN KEY (`tenant_id`, `updated_by_member_id`) REFERENCES `pa_tenant_member` (`tenant_id`, `id`) ON DELETE RESTRICT,
+  CONSTRAINT `chk_data_permission_scope` CHECK ((`scope_type` in (_utf8mb4'all',_utf8mb4'dept_and_sub',_utf8mb4'dept',_utf8mb4'custom_dept',_utf8mb4'self',_utf8mb4'rules'))),
+  CONSTRAINT `chk_data_permission_validity` CHECK (((`valid_from` is null) or (`valid_until` is null) or (`valid_from` < `valid_until`))),
   CONSTRAINT `chk_data_policy_archived` CHECK ((((`status` = _utf8mb4'archived') and (`archived_at` is not null)) or (`status` <> _utf8mb4'archived'))),
-  CONSTRAINT `chk_data_policy_dates` CHECK (((`valid_until` is null) or (`valid_from` is null) or (`valid_until` > `valid_from`))),
   CONSTRAINT `chk_data_policy_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'disabled',_utf8mb4'archived')))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-SQL,
-        'pa_data_permission_target_set' => <<<'SQL'
-CREATE TABLE `pa_data_permission_target_set` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `tenant_id` bigint unsigned NOT NULL,
-  `name` varchar(120) NOT NULL,
-  `target_mode` varchar(32) NOT NULL,
-  `target_resource_key` varchar(160) NOT NULL,
-  `status` varchar(16) NOT NULL DEFAULT 'active',
-  `revision` bigint unsigned NOT NULL DEFAULT '1',
-  `created_by_member_id` bigint unsigned NOT NULL,
-  `updated_by_member_id` bigint unsigned NOT NULL,
-  `created_at` datetime(3) NOT NULL,
-  `updated_at` datetime(3) NOT NULL,
-  `archived_at` datetime(3) DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_data_target_set_tenant_id` (`tenant_id`,`id`),
-  KEY `idx_data_target_set_status` (`tenant_id`,`target_resource_key`,`status`,`id`),
-  KEY `fk_data_target_set_creator` (`tenant_id`,`created_by_member_id`),
-  KEY `fk_data_target_set_updater` (`tenant_id`,`updated_by_member_id`),
-  CONSTRAINT `fk_data_target_set_creator` FOREIGN KEY (`tenant_id`, `created_by_member_id`) REFERENCES `pa_tenant_member` (`tenant_id`, `id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_data_target_set_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `pa_tenant` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_data_target_set_updater` FOREIGN KEY (`tenant_id`, `updated_by_member_id`) REFERENCES `pa_tenant_member` (`tenant_id`, `id`) ON DELETE RESTRICT,
-  CONSTRAINT `chk_data_target_set_archived` CHECK ((((`status` = _utf8mb4'archived') and (`archived_at` is not null)) or (`status` <> _utf8mb4'archived'))),
-  CONSTRAINT `chk_data_target_set_mode` CHECK ((`target_mode` in (_utf8mb4'department',_utf8mb4'resource'))),
-  CONSTRAINT `chk_data_target_set_resource` CHECK ((((`target_mode` = _utf8mb4'department') and (`target_resource_key` = _utf8mb4'core.department')) or ((`target_mode` = _utf8mb4'resource') and (`target_resource_key` <> _utf8mb4'core.department')))),
-  CONSTRAINT `chk_data_target_set_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'disabled',_utf8mb4'archived')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
         'pa_member_role' => <<<'SQL'
@@ -781,7 +584,7 @@ CREATE TABLE `pa_member_job` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_member_job` (`tenant_id`,`tenant_member_id`,`job_id`),
   KEY `idx_member_job_job` (`tenant_id`,`job_id`),
-  CONSTRAINT `fk_member_job_job` FOREIGN KEY (`tenant_id`, `job_id`) REFERENCES `pa_jobs` (`tenant_id`, `id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_member_job_job` FOREIGN KEY (`tenant_id`, `job_id`) REFERENCES `pa_job` (`tenant_id`, `id`) ON DELETE RESTRICT,
   CONSTRAINT `fk_member_job_member` FOREIGN KEY (`tenant_id`, `tenant_member_id`) REFERENCES `pa_tenant_member` (`tenant_id`, `id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
@@ -825,45 +628,6 @@ CREATE TABLE `pa_role_permission` (
   CONSTRAINT `fk_role_permission_granter` FOREIGN KEY (`tenant_id`, `granted_by_member_id`) REFERENCES `pa_tenant_member` (`tenant_id`, `id`) ON DELETE RESTRICT,
   CONSTRAINT `fk_role_permission_permission` FOREIGN KEY (`permission_id`) REFERENCES `pa_permission` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `fk_role_permission_role` FOREIGN KEY (`tenant_id`, `role_id`) REFERENCES `pa_role` (`tenant_id`, `id`) ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-SQL,
-        'pa_source_read_grant' => <<<'SQL'
-CREATE TABLE `pa_source_read_grant` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `source_tenant_id` bigint unsigned NOT NULL,
-  `recipient_tenant_id` bigint unsigned NOT NULL,
-  `capability` varchar(160) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `action` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `effect` varchar(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `object_id` bigint unsigned DEFAULT NULL,
-  `object_key` bigint unsigned GENERATED ALWAYS AS (coalesce(`object_id`,0)) STORED,
-  `fields_json` json NOT NULL,
-  `status` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'active',
-  `valid_from` datetime(3) NOT NULL,
-  `valid_until` datetime(3) DEFAULT NULL,
-  `granted_by_member_id` bigint unsigned NOT NULL,
-  `revoked_by_member_id` bigint unsigned DEFAULT NULL,
-  `revision` bigint unsigned NOT NULL DEFAULT '1',
-  `created_at` datetime(3) NOT NULL,
-  `updated_at` datetime(3) NOT NULL,
-  `revoked_at` datetime(3) DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_source_read_grant_identity` (`source_tenant_id`,`recipient_tenant_id`,`capability`,`action`,`effect`,`object_key`),
-  KEY `idx_source_read_grant_recipient` (`recipient_tenant_id`,`capability`,`action`,`status`,`source_tenant_id`),
-  KEY `fk_source_read_grant_creator` (`source_tenant_id`,`granted_by_member_id`),
-  KEY `fk_source_read_grant_revoker` (`source_tenant_id`,`revoked_by_member_id`),
-  CONSTRAINT `fk_source_read_grant_creator` FOREIGN KEY (`source_tenant_id`, `granted_by_member_id`) REFERENCES `pa_tenant_member` (`tenant_id`, `id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_source_read_grant_recipient_tenant` FOREIGN KEY (`recipient_tenant_id`) REFERENCES `pa_tenant` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_source_read_grant_revoker` FOREIGN KEY (`source_tenant_id`, `revoked_by_member_id`) REFERENCES `pa_tenant_member` (`tenant_id`, `id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_source_read_grant_source_tenant` FOREIGN KEY (`source_tenant_id`) REFERENCES `pa_tenant` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `chk_source_read_grant_action` CHECK (regexp_like(`action`,_utf8mb4'^[a-z][a-z0-9.-]{1,63}$')),
-  CONSTRAINT `chk_source_read_grant_capability` CHECK (regexp_like(`capability`,_utf8mb4'^[a-z][a-z0-9.-]{2,159}$')),
-  CONSTRAINT `chk_source_read_grant_effect` CHECK ((`effect` in (_utf8mb4'allow',_utf8mb4'deny'))),
-  CONSTRAINT `chk_source_read_grant_fields` CHECK ((((`effect` = _utf8mb4'allow') and (json_length(`fields_json`) > 0)) or ((`effect` = _utf8mb4'deny') and (json_length(`fields_json`) = 0)))),
-  CONSTRAINT `chk_source_read_grant_revoked` CHECK ((((`status` = _utf8mb4'revoked') and (`revoked_by_member_id` is not null) and (`revoked_at` is not null)) or ((`status` = _utf8mb4'active') and (`revoked_by_member_id` is null) and (`revoked_at` is null)))),
-  CONSTRAINT `chk_source_read_grant_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'revoked'))),
-  CONSTRAINT `chk_source_read_grant_tenants` CHECK ((`source_tenant_id` <> `recipient_tenant_id`)),
-  CONSTRAINT `chk_source_read_grant_window` CHECK (((`valid_until` is null) or (`valid_until` > `valid_from`)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
         'pa_tenant_owner_invitation' => <<<'SQL'
@@ -945,49 +709,6 @@ CREATE TABLE `pa_tenant_session` (
   CONSTRAINT `chk_tenant_session_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'revoked',_utf8mb4'expired')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
-        'pa_data_permission_group' => <<<'SQL'
-CREATE TABLE `pa_data_permission_group` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `tenant_id` bigint unsigned NOT NULL,
-  `data_permission_policy_id` bigint unsigned NOT NULL,
-  `name` varchar(120) NOT NULL,
-  `match_mode` varchar(8) NOT NULL DEFAULT 'all',
-  `sort_order` int NOT NULL DEFAULT '0',
-  `status` varchar(16) NOT NULL DEFAULT 'active',
-  `revision` bigint unsigned NOT NULL DEFAULT '1',
-  `created_at` datetime(3) NOT NULL,
-  `updated_at` datetime(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_data_group_tenant_id` (`tenant_id`,`id`),
-  UNIQUE KEY `uk_data_group_name` (`tenant_id`,`data_permission_policy_id`,`name`),
-  CONSTRAINT `fk_data_group_policy` FOREIGN KEY (`tenant_id`, `data_permission_policy_id`) REFERENCES `pa_data_permission_policy` (`tenant_id`, `id`) ON DELETE RESTRICT,
-  CONSTRAINT `chk_data_group_match` CHECK ((`match_mode` = _utf8mb4'all')),
-  CONSTRAINT `chk_data_group_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'disabled')))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-SQL,
-        'pa_data_permission_target' => <<<'SQL'
-CREATE TABLE `pa_data_permission_target` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `tenant_id` bigint unsigned NOT NULL,
-  `target_set_id` bigint unsigned NOT NULL,
-  `target_id` varchar(128) NOT NULL,
-  `status` varchar(16) NOT NULL DEFAULT 'active',
-  `added_by_member_id` bigint unsigned NOT NULL,
-  `removed_by_member_id` bigint unsigned DEFAULT NULL,
-  `added_at` datetime(3) NOT NULL,
-  `removed_at` datetime(3) DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_data_target` (`tenant_id`,`target_set_id`,`target_id`),
-  KEY `idx_data_target_active` (`tenant_id`,`target_set_id`,`status`,`target_id`),
-  KEY `fk_data_target_adder` (`tenant_id`,`added_by_member_id`),
-  KEY `fk_data_target_remover` (`tenant_id`,`removed_by_member_id`),
-  CONSTRAINT `fk_data_target_adder` FOREIGN KEY (`tenant_id`, `added_by_member_id`) REFERENCES `pa_tenant_member` (`tenant_id`, `id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_data_target_remover` FOREIGN KEY (`tenant_id`, `removed_by_member_id`) REFERENCES `pa_tenant_member` (`tenant_id`, `id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_data_target_set` FOREIGN KEY (`tenant_id`, `target_set_id`) REFERENCES `pa_data_permission_target_set` (`tenant_id`, `id`) ON DELETE RESTRICT,
-  CONSTRAINT `chk_data_target_removed` CHECK ((((`status` = _utf8mb4'removed') and (`removed_at` is not null) and (`removed_by_member_id` is not null)) or (`status` <> _utf8mb4'removed'))),
-  CONSTRAINT `chk_data_target_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'removed')))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-SQL,
         'pa_tenant_session_token' => <<<'SQL'
 CREATE TABLE `pa_tenant_session_token` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -1013,27 +734,364 @@ CREATE TABLE `pa_tenant_session_token` (
   CONSTRAINT `chk_tenant_token_type` CHECK ((`token_type` in (_utf8mb4'access',_utf8mb4'refresh')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
-        'pa_data_permission_condition' => <<<'SQL'
-CREATE TABLE `pa_data_permission_condition` (
+        'pa_system_api' => <<<'SQL'
+CREATE TABLE `pa_system_api` (
+  `id` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `method` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `path` varchar(512) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `audience` varchar(32) NOT NULL,
+  `module_key` varchar(96) NOT NULL,
+  `access_mode` varchar(64) NOT NULL,
+  `status` varchar(16) NOT NULL DEFAULT 'active',
+  `default_permission_keys` json NOT NULL,
+  `prerequisite_permission_keys` json NOT NULL,
+  `created_at` datetime(3) NOT NULL,
+  `updated_at` datetime(3) NOT NULL,
+  `retired_at` datetime(3) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_api_endpoint` (`method`,`path`,`audience`),
+  KEY `idx_api_owner` (`module_key`,`status`),
+  CONSTRAINT `chk_api_endpoint_audience` CHECK ((`audience` in (_utf8mb4'tenant',_utf8mb4'platform',_utf8mb4'member',_utf8mb4'installation'))),
+  CONSTRAINT `chk_api_endpoint_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'retired')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_device_credential' => <<<'SQL'
+CREATE TABLE `pa_device_credential` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `tenant_id` bigint unsigned NOT NULL,
-  `data_permission_group_id` bigint unsigned NOT NULL,
-  `condition_definition_id` bigint unsigned NOT NULL,
-  `target_set_id` bigint unsigned DEFAULT NULL,
-  `target_set_key` bigint unsigned GENERATED ALWAYS AS (coalesce(`target_set_id`,0)) STORED,
-  `config_json` json DEFAULT NULL,
+  `credential_key` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `revision` bigint unsigned NOT NULL DEFAULT '1',
+  `client_key` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `device_fingerprint_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `credential_public_key` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `key_fingerprint` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `credential_signature` char(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `status` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'enrolled',
+  `bound_installation_key` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `bound_at` datetime(3) DEFAULT NULL,
+  `bound_by_member_id` bigint unsigned DEFAULT NULL,
+  `revocation_epoch` bigint unsigned NOT NULL DEFAULT '0',
+  `revoked_at` datetime(3) DEFAULT NULL,
+  `revoked_by_member_id` bigint unsigned DEFAULT NULL,
+  `revoke_reason` varchar(1000) COLLATE utf8mb4_bin DEFAULT NULL,
+  `revoke_source_command_key` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `revoke_input_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `revoke_source_result_json` json DEFAULT NULL,
+  `revoke_basis_json` json DEFAULT NULL,
+  `enroll_source_command_key` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `enroll_input_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `enroll_source_result_json` json NOT NULL,
+  `enroll_basis_json` json NOT NULL,
+  `created_at` datetime(3) NOT NULL,
+  `created_by_member_id` bigint unsigned NOT NULL,
+  `updated_at` datetime(3) NOT NULL,
+  `updated_by_member_id` bigint unsigned NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_device_credential_key` (`tenant_id`,`credential_key`),
+  UNIQUE KEY `uq_device_credential_tenant_id` (`tenant_id`,`id`),
+  UNIQUE KEY `uq_device_credential_public_key` (`tenant_id`,`key_fingerprint`),
+  UNIQUE KEY `uq_device_credential_enroll_command` (`tenant_id`,`enroll_source_command_key`),
+  UNIQUE KEY `uq_device_credential_revoke_command` (`tenant_id`,`revoke_source_command_key`),
+  KEY `ix_device_credential_installation` (`tenant_id`,`bound_installation_key`),
+  KEY `ix_device_credential_status` (`tenant_id`,`status`,`credential_key`),
+  KEY `fk_device_credential_creator` (`tenant_id`,`created_by_member_id`),
+  KEY `fk_device_credential_updater` (`tenant_id`,`updated_by_member_id`),
+  KEY `fk_device_credential_binder` (`tenant_id`,`bound_by_member_id`),
+  KEY `fk_device_credential_revoker` (`tenant_id`,`revoked_by_member_id`),
+  CONSTRAINT `fk_device_credential_binder` FOREIGN KEY (`tenant_id`, `bound_by_member_id`) REFERENCES `pa_tenant_member` (`tenant_id`, `id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_device_credential_creator` FOREIGN KEY (`tenant_id`, `created_by_member_id`) REFERENCES `pa_tenant_member` (`tenant_id`, `id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_device_credential_revoker` FOREIGN KEY (`tenant_id`, `revoked_by_member_id`) REFERENCES `pa_tenant_member` (`tenant_id`, `id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_device_credential_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `pa_tenant` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_device_credential_updater` FOREIGN KEY (`tenant_id`, `updated_by_member_id`) REFERENCES `pa_tenant_member` (`tenant_id`, `id`) ON DELETE RESTRICT,
+  CONSTRAINT `ck_device_credential_binding_group` CHECK ((((`bound_installation_key` is null) and (`bound_at` is null) and (`bound_by_member_id` is null) and (`status` in (_ascii'enrolled',_ascii'revoked'))) or ((`bound_installation_key` is not null) and (`bound_at` is not null) and (`bound_by_member_id` is not null) and (`status` in (_ascii'bound',_ascii'revoked'))))),
+  CONSTRAINT `ck_device_credential_revision` CHECK ((`revision` >= 1)),
+  CONSTRAINT `ck_device_credential_revocation_group` CHECK ((((`status` in (_ascii'enrolled',_ascii'bound')) and (`revocation_epoch` = 0) and (`revoked_at` is null) and (`revoked_by_member_id` is null) and (`revoke_reason` is null)) or ((`status` = _ascii'revoked') and (`revocation_epoch` >= 1) and (`revoked_at` is not null) and (`revoked_by_member_id` is not null) and (`revoke_reason` is not null)))),
+  CONSTRAINT `ck_device_credential_revoke_source_group` CHECK ((((`revoke_source_command_key` is null) and (`revoke_input_hash` is null) and (`revoke_source_result_json` is null) and (`revoke_basis_json` is null)) or ((`revoke_source_command_key` is not null) and (`revoke_input_hash` is not null) and (`revoke_source_result_json` is not null) and (`revoke_basis_json` is not null) and (`status` = _utf8mb4'revoked')))),
+  CONSTRAINT `ck_device_credential_status` CHECK ((`status` in (_ascii'enrolled',_ascii'bound',_ascii'revoked')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+SQL,
+        'pa_menu_api_binding_state' => <<<'SQL'
+CREATE TABLE `pa_menu_api_binding_state` (
+  `menu_id` bigint unsigned NOT NULL,
+  `tenant_id` bigint unsigned NOT NULL DEFAULT '0',
+  `revision` bigint unsigned NOT NULL,
+  `platform_override` tinyint unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`menu_id`,`tenant_id`),
+  CONSTRAINT `fk_menu_api_bound_menu` FOREIGN KEY (`menu_id`) REFERENCES `pa_system_menu` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_menu_api_binding' => <<<'SQL'
+CREATE TABLE `pa_menu_api_binding` (
+  `menu_id` bigint unsigned NOT NULL,
+  `tenant_id` bigint unsigned NOT NULL DEFAULT '0',
+  `api_id` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (`menu_id`,`tenant_id`,`api_id`),
+  KEY `idx_menu_api_by_endpoint` (`tenant_id`,`api_id`,`menu_id`),
+  KEY `fk_menu_api_bound_endpoint` (`api_id`),
+  CONSTRAINT `fk_menu_api_binding_state` FOREIGN KEY (`menu_id`, `tenant_id`) REFERENCES `pa_menu_api_binding_state` (`menu_id`, `tenant_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_menu_api_bound_endpoint` FOREIGN KEY (`api_id`) REFERENCES `pa_system_api` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_permission_api' => <<<'SQL'
+CREATE TABLE `pa_permission_api` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `permission_id` bigint unsigned NOT NULL,
+  `api_id` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `created_at` datetime(3) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_permission_api` (`permission_id`,`api_id`),
+  KEY `idx_permission_api_endpoint` (`api_id`),
+  CONSTRAINT `fk_permission_api_endpoint` FOREIGN KEY (`api_id`) REFERENCES `pa_system_api` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_permission_api_permission` FOREIGN KEY (`permission_id`) REFERENCES `pa_permission` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_platform_role_authorization_source' => <<<'SQL'
+CREATE TABLE `pa_platform_role_authorization_source` (
+  `id` tinyint unsigned NOT NULL,
+  `mode` varchar(16) NOT NULL DEFAULT 'legacy',
+  `changed_at` datetime(3) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  CONSTRAINT `chk_platform_role_source` CHECK ((`mode` in (_utf8mb4'legacy',_utf8mb4'direct')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_tenant_role_node_state' => <<<'SQL'
+CREATE TABLE `pa_tenant_role_node_state` (
+  `tenant_id` bigint unsigned NOT NULL,
+  `role_id` bigint unsigned NOT NULL,
+  PRIMARY KEY (`tenant_id`,`role_id`),
+  CONSTRAINT `fk_tenant_role_node_role` FOREIGN KEY (`tenant_id`, `role_id`) REFERENCES `pa_role` (`tenant_id`, `id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_tenant_role_node' => <<<'SQL'
+CREATE TABLE `pa_tenant_role_node` (
+  `tenant_id` bigint unsigned NOT NULL,
+  `role_id` bigint unsigned NOT NULL,
+  `menu_id` bigint unsigned NOT NULL,
+  PRIMARY KEY (`tenant_id`,`role_id`,`menu_id`),
+  KEY `idx_tenant_role_node_by_menu` (`tenant_id`,`menu_id`,`role_id`),
+  KEY `fk_tenant_role_node_menu` (`menu_id`),
+  CONSTRAINT `fk_tenant_role_node_menu` FOREIGN KEY (`menu_id`) REFERENCES `pa_system_menu` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_tenant_role_node_state` FOREIGN KEY (`tenant_id`, `role_id`) REFERENCES `pa_tenant_role_node_state` (`tenant_id`, `role_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_tenant_standalone_api' => <<<'SQL'
+CREATE TABLE `pa_tenant_standalone_api` (
+  `api_id` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `required_module_key` varchar(96) DEFAULT NULL,
+  PRIMARY KEY (`api_id`),
+  CONSTRAINT `fk_tenant_standalone_endpoint` FOREIGN KEY (`api_id`) REFERENCES `pa_system_api` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_tenant_role_api' => <<<'SQL'
+CREATE TABLE `pa_tenant_role_api` (
+  `tenant_id` bigint unsigned NOT NULL,
+  `role_id` bigint unsigned NOT NULL,
+  `api_id` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (`tenant_id`,`role_id`,`api_id`),
+  KEY `fk_tenant_role_api_endpoint` (`api_id`),
+  CONSTRAINT `fk_tenant_role_api_endpoint` FOREIGN KEY (`api_id`) REFERENCES `pa_tenant_standalone_api` (`api_id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_tenant_role_api_state` FOREIGN KEY (`tenant_id`, `role_id`) REFERENCES `pa_tenant_role_node_state` (`tenant_id`, `role_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_tenant_direct_operation' => <<<'SQL'
+CREATE TABLE `pa_tenant_direct_operation` (
+  `capability_key` varchar(160) NOT NULL,
+  `module_key` varchar(96) NOT NULL,
+  `is_core` tinyint unsigned NOT NULL,
+  PRIMARY KEY (`capability_key`),
+  CONSTRAINT `chk_tenant_direct_operation_core` CHECK ((`is_core` in (0,1)))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_tenant_role_operation' => <<<'SQL'
+CREATE TABLE `pa_tenant_role_operation` (
+  `tenant_id` bigint unsigned NOT NULL,
+  `role_id` bigint unsigned NOT NULL,
+  `capability_key` varchar(160) NOT NULL,
+  PRIMARY KEY (`tenant_id`,`role_id`,`capability_key`),
+  KEY `fk_tenant_role_operation_capability` (`capability_key`),
+  CONSTRAINT `fk_tenant_role_operation_capability` FOREIGN KEY (`capability_key`) REFERENCES `pa_tenant_direct_operation` (`capability_key`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_tenant_role_operation_state` FOREIGN KEY (`tenant_id`, `role_id`) REFERENCES `pa_tenant_role_node_state` (`tenant_id`, `role_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_tenant_node_capability' => <<<'SQL'
+CREATE TABLE `pa_tenant_node_capability` (
+  `menu_id` bigint unsigned NOT NULL,
+  `capability_key` varchar(160) NOT NULL,
+  `module_key` varchar(96) NOT NULL,
+  `is_core` tinyint unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`menu_id`,`capability_key`),
+  KEY `idx_tenant_node_capability_key` (`capability_key`,`menu_id`),
+  CONSTRAINT `fk_tenant_node_capability_menu` FOREIGN KEY (`menu_id`) REFERENCES `pa_system_menu` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `chk_tenant_node_capability_core` CHECK ((`is_core` in (0,1)))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_tenant_core_api' => <<<'SQL'
+CREATE TABLE `pa_tenant_core_api` (
+  `api_id` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (`api_id`),
+  CONSTRAINT `fk_tenant_core_api` FOREIGN KEY (`api_id`) REFERENCES `pa_system_api` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_tenant_default_member_api' => <<<'SQL'
+CREATE TABLE `pa_tenant_default_member_api` (
+  `menu_id` bigint unsigned NOT NULL,
+  `api_id` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (`menu_id`,`api_id`),
+  KEY `idx_tenant_default_member_api` (`api_id`),
+  CONSTRAINT `fk_tenant_default_member_api_endpoint` FOREIGN KEY (`api_id`) REFERENCES `pa_system_api` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_tenant_default_member_api_menu` FOREIGN KEY (`menu_id`) REFERENCES `pa_system_menu` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_platform_role_direct_state' => <<<'SQL'
+CREATE TABLE `pa_platform_role_direct_state` (
+  `platform_role_id` bigint unsigned NOT NULL,
+  `role_revision` bigint unsigned NOT NULL,
+  `explicit_empty` tinyint unsigned NOT NULL,
+  `catalog_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `approved_permission_keys_json` json NOT NULL,
+  `auxiliary_permission_keys_json` json NOT NULL,
+  `updated_at` datetime(3) NOT NULL,
+  PRIMARY KEY (`platform_role_id`),
+  CONSTRAINT `fk_platform_direct_role` FOREIGN KEY (`platform_role_id`) REFERENCES `pa_platform_role` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_platform_direct_empty` CHECK ((`explicit_empty` in (0,1)))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_platform_role_node' => <<<'SQL'
+CREATE TABLE `pa_platform_role_node` (
+  `platform_role_id` bigint unsigned NOT NULL,
+  `node_key` varchar(160) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  PRIMARY KEY (`platform_role_id`,`node_key`),
+  CONSTRAINT `fk_platform_node_role` FOREIGN KEY (`platform_role_id`) REFERENCES `pa_platform_role_direct_state` (`platform_role_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_platform_role_node_api' => <<<'SQL'
+CREATE TABLE `pa_platform_role_node_api` (
+  `platform_role_id` bigint unsigned NOT NULL,
+  `node_key` varchar(160) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  `api_id` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (`platform_role_id`,`node_key`,`api_id`),
+  KEY `idx_platform_direct_api` (`api_id`),
+  CONSTRAINT `fk_platform_node_api_endpoint` FOREIGN KEY (`api_id`) REFERENCES `pa_system_api` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_platform_node_api_node` FOREIGN KEY (`platform_role_id`, `node_key`) REFERENCES `pa_platform_role_node` (`platform_role_id`, `node_key`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_plan' => <<<'SQL'
+CREATE TABLE `pa_plan` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `code` varchar(64) NOT NULL,
+  `name` varchar(160) NOT NULL,
   `status` varchar(16) NOT NULL DEFAULT 'active',
   `revision` bigint unsigned NOT NULL DEFAULT '1',
   `created_at` datetime(3) NOT NULL,
   `updated_at` datetime(3) NOT NULL,
+  `direct_entitlements_ready` tinyint unsigned NOT NULL DEFAULT '0',
+  `menu_selection_configured` tinyint unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_data_condition` (`tenant_id`,`data_permission_group_id`,`condition_definition_id`,`target_set_key`),
-  KEY `fk_data_condition_definition` (`condition_definition_id`),
-  KEY `fk_data_condition_target_set` (`tenant_id`,`target_set_id`),
-  CONSTRAINT `fk_data_condition_definition` FOREIGN KEY (`condition_definition_id`) REFERENCES `pa_data_condition_definition` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_data_condition_group` FOREIGN KEY (`tenant_id`, `data_permission_group_id`) REFERENCES `pa_data_permission_group` (`tenant_id`, `id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_data_condition_target_set` FOREIGN KEY (`tenant_id`, `target_set_id`) REFERENCES `pa_data_permission_target_set` (`tenant_id`, `id`) ON DELETE RESTRICT,
-  CONSTRAINT `chk_data_permission_condition_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'disabled')))
+  UNIQUE KEY `uk_plan_code` (`code`),
+  CONSTRAINT `chk_plan_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'inactive')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_plan_node_capability' => <<<'SQL'
+CREATE TABLE `pa_plan_node_capability` (
+  `plan_id` bigint unsigned NOT NULL,
+  `capability_key` varchar(160) NOT NULL,
+  PRIMARY KEY (`plan_id`,`capability_key`),
+  CONSTRAINT `fk_plan_node_capability_plan` FOREIGN KEY (`plan_id`) REFERENCES `pa_plan` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_plan_api_entitlement' => <<<'SQL'
+CREATE TABLE `pa_plan_api_entitlement` (
+  `plan_id` bigint unsigned NOT NULL,
+  `api_id` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (`plan_id`,`api_id`),
+  KEY `fk_plan_api_entitlement_api` (`api_id`),
+  CONSTRAINT `fk_plan_api_entitlement_api` FOREIGN KEY (`api_id`) REFERENCES `pa_system_api` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_plan_api_entitlement_plan` FOREIGN KEY (`plan_id`) REFERENCES `pa_plan` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_plan_menu' => <<<'SQL'
+CREATE TABLE `pa_plan_menu` (
+  `plan_id` bigint unsigned NOT NULL,
+  `menu_id` bigint unsigned NOT NULL,
+  PRIMARY KEY (`plan_id`,`menu_id`),
+  KEY `fk_plan_menu_menu` (`menu_id`),
+  CONSTRAINT `fk_plan_menu_menu` FOREIGN KEY (`menu_id`) REFERENCES `pa_system_menu` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_plan_menu_plan` FOREIGN KEY (`plan_id`) REFERENCES `pa_plan` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_plan_permission' => <<<'SQL'
+CREATE TABLE `pa_plan_permission` (
+  `plan_id` bigint unsigned NOT NULL,
+  `permission_key` varchar(160) NOT NULL,
+  PRIMARY KEY (`plan_id`,`permission_key`),
+  KEY `idx_plan_permission` (`permission_key`),
+  CONSTRAINT `fk_plan_permission_permission` FOREIGN KEY (`permission_key`) REFERENCES `pa_permission` (`key`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_plan_permission_plan` FOREIGN KEY (`plan_id`) REFERENCES `pa_plan` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_tenant_license' => <<<'SQL'
+CREATE TABLE `pa_tenant_license` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `tenant_id` bigint unsigned NOT NULL,
+  `plan_id` bigint unsigned NOT NULL,
+  `status` varchar(16) NOT NULL DEFAULT 'active',
+  `effective_at` datetime(3) NOT NULL,
+  `expires_at` datetime(3) DEFAULT NULL,
+  `revision` bigint unsigned NOT NULL DEFAULT '1',
+  `created_at` datetime(3) NOT NULL,
+  `updated_at` datetime(3) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_tenant_license_plan` (`plan_id`),
+  KEY `idx_tenant_license_tenant` (`tenant_id`,`id`),
+  CONSTRAINT `fk_tenant_license_plan` FOREIGN KEY (`plan_id`) REFERENCES `pa_plan` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_tenant_license_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `pa_tenant` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `chk_tenant_license_dates` CHECK (((`expires_at` is null) or (`expires_at` > `effective_at`))),
+  CONSTRAINT `chk_tenant_license_status` CHECK ((`status` in (_utf8mb4'active',_utf8mb4'suspended')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_tenant_license_renewal' => <<<'SQL'
+CREATE TABLE `pa_tenant_license_renewal` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `tenant_id` bigint unsigned NOT NULL,
+  `requested_by_member_id` bigint unsigned NOT NULL,
+  `kind` varchar(16) NOT NULL,
+  `license_revision` bigint unsigned NOT NULL,
+  `status` varchar(16) NOT NULL DEFAULT 'pending',
+  `message` varchar(500) NOT NULL,
+  `requested_at` datetime(3) NOT NULL,
+  `reviewed_by_operator_id` bigint unsigned DEFAULT NULL,
+  `review_note` varchar(500) DEFAULT NULL,
+  `resolved_at` datetime(3) DEFAULT NULL,
+  `pending_tenant_id` bigint unsigned GENERATED ALWAYS AS ((case when (`status` = _utf8mb4'pending') then `tenant_id` else NULL end)) STORED,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_tenant_license_renewal_pending` (`pending_tenant_id`),
+  KEY `idx_tenant_license_renewal_latest` (`tenant_id`,`id`),
+  CONSTRAINT `fk_tenant_license_renewal_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `pa_tenant` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `chk_tenant_license_renewal_kind` CHECK ((`kind` in (_utf8mb4'initial',_utf8mb4'renewal',_utf8mb4'contact'))),
+  CONSTRAINT `chk_tenant_license_renewal_status` CHECK ((`status` in (_utf8mb4'pending',_utf8mb4'approved',_utf8mb4'rejected')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_tenant_menu_presentation' => <<<'SQL'
+CREATE TABLE `pa_tenant_menu_presentation` (
+  `tenant_id` bigint unsigned NOT NULL,
+  `menu_id` bigint unsigned NOT NULL,
+  `name` varchar(160) DEFAULT NULL,
+  `icon` varchar(64) DEFAULT NULL,
+  `sort_order` int DEFAULT NULL,
+  `is_show` tinyint unsigned DEFAULT NULL,
+  PRIMARY KEY (`tenant_id`,`menu_id`),
+  KEY `fk_tenant_menu_presentation_menu` (`menu_id`),
+  CONSTRAINT `fk_tenant_menu_presentation_menu` FOREIGN KEY (`menu_id`) REFERENCES `pa_system_menu` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_tenant_menu_presentation_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `pa_tenant` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_tenant_menu_presentation_show` CHECK ((`is_show` in (0,1)))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+SQL,
+        'pa_tenant_public_role_node_config' => <<<'SQL'
+CREATE TABLE `pa_tenant_public_role_node_config` (
+  `role_key` varchar(100) NOT NULL,
+  `revision` bigint unsigned NOT NULL DEFAULT '0',
+  `menu_ids` json DEFAULT NULL,
+  PRIMARY KEY (`role_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SQL,
     ];
@@ -1047,51 +1105,27 @@ SQL,
         if (!$adapter instanceof PdoAdapter) {
             throw new RuntimeException('InitialIdentitySchema requires the native PDO adapter.');
         }
-        $pdo = $adapter->getConnection();
-        $pending = [];
         foreach (self::CREATE_SQL as $table => $definition) {
             if (!$adapter->hasTable($table)) {
-                $pending[] = $definition;
-                continue;
-            }
-            $statement = $pdo->query('SHOW CREATE TABLE `' . $table . '`');
-            $existing = $statement->fetch(PDO::FETCH_NUM);
-            $statement->closeCursor();
-            if (!is_array($existing) || !is_string($existing[1] ?? null)
-                || $this->schemaDefinition($existing[1]) !== $this->schemaDefinition($definition)) {
-                throw new RuntimeException('INITIAL_SCHEMA_MISMATCH: ' . $table);
+                $this->execute($definition);
             }
         }
-        // Check existing definitions before creating missing tables in foreign-key order.
-        foreach ($pending as $definition) {
-            $this->execute($definition);
-        }
+        $this->execute(<<<'SQL'
+INSERT INTO pa_platform_role_authorization_source (id, mode)
+SELECT 1, 'legacy' WHERE NOT EXISTS (
+    SELECT 1 FROM pa_platform_role_authorization_source WHERE id = 1
+)
+SQL);
+        $this->execute(<<<'SQL'
+INSERT INTO pa_tenant_public_role_node_config (role_key)
+SELECT 'core.tenant-member' WHERE NOT EXISTS (
+    SELECT 1 FROM pa_tenant_public_role_node_config WHERE role_key = 'core.tenant-member'
+)
+SQL);
     }
 
     public function down(): void
     {
         throw new IrreversibleMigrationException('Module data is retained. This initial schema migration cannot be rolled back.');
-    }
-
-    private function schemaDefinition(string $definition): string
-    {
-        // AUTO_INCREMENT is live row state rather than a schema difference.
-        $definition = (string) preg_replace('/ AUTO_INCREMENT=\d+(?= |$)/', '', rtrim(trim($definition), ';'));
-        $declarations = explode("\n", $definition);
-        $header = array_shift($declarations);
-        $options = array_pop($declarations);
-        foreach ($declarations as &$declaration) {
-            $declaration = rtrim(trim($declaration), ',');
-            // The retained collation already specifies utf8mb4 for these character columns.
-            $declaration = (string) preg_replace(
-                '/^(`[^`]+` (?:var)?char\(\d+\)) CHARACTER SET utf8mb4 COLLATE (utf8mb4_[a-z0-9_]+)(?= )/',
-                '$1 COLLATE $2',
-                $declaration
-            );
-        }
-        unset($declaration);
-        // Compare named declarations without changing the column order inside any index or constraint.
-        sort($declarations, SORT_STRING);
-        return $header . "\n" . implode("\n", $declarations) . "\n" . $options;
     }
 }

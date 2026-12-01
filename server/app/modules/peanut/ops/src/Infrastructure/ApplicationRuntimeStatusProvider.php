@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Ops\Infrastructure;
 
+use app\common\contract\module\ModuleQualification;
 use PeanutAdmin\Modules\Ops\Service\PlatformUpgradeReadinessService;
 use app\common\module\ModuleMigrationRun;
 use app\common\value\installation\ServerReleaseIdentity;
@@ -81,34 +82,41 @@ final readonly class ApplicationRuntimeStatusProvider implements RuntimeStatusPr
         $checks = [];
 
         [$databaseStatus, $databaseLatency] = $this->probe(function (): void {
-            $result = Db::query('SELECT 1 AS healthy');
+            $result = Db::query('SELECT 1 AS healthy'); // @phpstan-ignore peanut.rawDbQuery (The scalar health probe selects a constant and accesses no table.)
             if ((int) ($result[0]['healthy'] ?? 0) !== 1) {
                 throw new \RuntimeException('database probe failed');
             }
         });
         $checks[] = $this->check('database.connection', $databaseStatus, true, $databaseLatency);
 
-        $migrationStarted = hrtime(true);
+        $moduleStarted = hrtime(true);
         try {
-            $migrations = $this->migrationState();
-            $migrationStatus = !$migrations['drift'] && $migrations['pending'] === 0 ? 'up' : 'down';
+            $installed = $this->moduleGovernance->qualification()->installedModules();
         } catch (Throwable) {
-            $migrations = $this->unavailableMigrationState();
-            $migrationStatus = 'down';
+            $installed = null;
+        }
+        $moduleLatency = $this->elapsedMilliseconds($moduleStarted);
+
+        // Both probes refer to the same verified deployment; only the migration probe reads the ledger.
+        $migrationStarted = hrtime(true);
+        if ($installed === null) {
+            $migrations = $this->unavailableMigrationState([]);
+        } else {
+            $expected = [];
+            try {
+                $expected = $this->expectedMigrations($installed);
+                $migrations = $this->migrationState($expected);
+            } catch (Throwable) {
+                $migrations = $this->unavailableMigrationState($expected);
+            }
         }
         $checks[] = $this->check(
             'database.migrations',
-            $migrationStatus,
+            !$migrations['drift'] && $migrations['pending'] === 0 ? 'up' : 'down',
             true,
             $this->elapsedMilliseconds($migrationStarted),
         );
-
-        [$moduleStatus, $moduleLatency] = $this->probe(function (): void {
-            $this->moduleGovernance
-                ->qualification()
-                ->installedModules();
-        });
-        $checks[] = $this->check('module.catalog', $moduleStatus, true, $moduleLatency);
+        $checks[] = $this->check('module.catalog', $installed !== null ? 'up' : 'down', true, $moduleLatency);
 
         [$cacheStatus, $cacheLatency] = $this->probe(static function (): void {
             Cache::get('application:v1:ops-readonly-health');
@@ -121,7 +129,7 @@ final readonly class ApplicationRuntimeStatusProvider implements RuntimeStatusPr
             foreach ([
                 'server/runtime/cache', 'server/runtime/log', 'server/runtime/session',
                 'server/runtime/temp', 'server/runtime/storage', 'server/runtime/generator',
-                'server/runtime/file', 'server/public/storage', 'server/private/storage',
+                'server/runtime/file', 'server/storage/public', 'server/storage/private',
             ] as $relative) {
                 $path = $this->projectRoot . '/' . $relative;
                 if (!is_dir($path) || !is_readable($path) || !is_writable($path)) {
@@ -419,14 +427,15 @@ final readonly class ApplicationRuntimeStatusProvider implements RuntimeStatusPr
         return gmdate('Y-m-d\TH:i:s', $timestamp) . '.000Z';
     }
 
-    /** @return array{applied:int,target:int,pending:int,digest:string,drift:bool,files:array<string,string>} */
-    private function migrationState(): array
+    /** @param array<string,array{name:string,sha256:string}> $expected
+     * @return array{applied:int,target:int,pending:int,digest:string,drift:bool,files:array<string,string>}
+     */
+    private function migrationState(array $expected): array
     {
-        $expected = $this->expectedMigrations();
         // ThinkPHP migration uses the configured connection prefix and native ledger.
         // Read it directly: constructing a migration adapter may create the ledger.
         $table = (string) Db::connect()->getConfig('prefix') . (string) Config::get('database.migration_table', 'migrations');
-        $actual = Db::table($table)->column('migration_name', 'version');
+        $actual = Db::table($table)->column('migration_name', 'version'); // @phpstan-ignore peanut.rawDbQuery (The dynamic name is the configured instance migration ledger, not a tenant table.)
         $actualNames = [];
         foreach ($actual as $version => $name) {
             $actualNames[strtolower((string) $name)] = (string) $version;
@@ -452,13 +461,15 @@ final readonly class ApplicationRuntimeStatusProvider implements RuntimeStatusPr
         ];
     }
 
-    /** Current native migration source versions and their source digests. */
-    private function expectedMigrations(): array
+    /** Current native migration source versions and their source digests.
+     * @param list<ModuleQualification> $installed
+     */
+    private function expectedMigrations(array $installed): array
     {
-        $registry = $this->moduleGovernance->registry();
+        $registry = $this->moduleGovernance->registry()->compiled();
         $manifests = [];
-        foreach ($this->moduleGovernance->qualification()->installedModules() as $module) {
-            $manifests[$module->moduleKey] = $registry->requireInstalled($module->moduleKey, false);
+        foreach ($installed as $module) {
+            $manifests[$module->moduleKey] = $registry->requireManifest($module->moduleKey);
         }
         $expected = [];
         foreach (ModuleMigrationRun::sources($manifests, $this->projectRoot . '/server', true) as $source) {
@@ -467,14 +478,11 @@ final readonly class ApplicationRuntimeStatusProvider implements RuntimeStatusPr
         return $expected;
     }
 
-    /** @return array{applied:int,target:int,pending:int,digest:string,drift:bool,files:array<string,string>} */
-    private function unavailableMigrationState(): array
+    /** @param array<string,array{name:string,sha256:string}> $expected
+     * @return array{applied:int,target:int,pending:int,digest:string,drift:bool,files:array<string,string>}
+     */
+    private function unavailableMigrationState(array $expected): array
     {
-        try {
-            $expected = $this->expectedMigrations();
-        } catch (Throwable) {
-            $expected = [];
-        }
         $files = array_map(static fn(array $source): string => $source['sha256'], $expected);
         return [
             'applied' => 0,

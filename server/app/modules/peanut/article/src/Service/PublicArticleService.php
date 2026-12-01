@@ -15,6 +15,7 @@ use app\common\support\PaginationInput;
 use PeanutAdmin\Modules\Article\Contract\PublicArticleQueries;
 use PeanutAdmin\Modules\Member\Contract\MemberCollectionCounts;
 use PeanutAdmin\Kernel\Context\AuthenticatedMemberContext;
+use PeanutAdmin\Kernel\Context\TenantSystemContext;
 
 /** Serves public article reads and authenticated member collection commands. */
 final class PublicArticleService implements PublicArticleQueries, MemberCollectionCounts
@@ -61,15 +62,49 @@ final class PublicArticleService implements PublicArticleQueries, MemberCollecti
                 ->column('article_id')
             : [];
         $collectIds = array_map('intval', $collectIds);
+        $imageUrls = $this->assets->forReadMany(array_column($lists, 'image'));
         foreach ($lists as &$row) {
             $row['click'] = (int) $row['click_actual'] + (int) $row['click_virtual'];
-            $row['image'] = $this->assets->forRead((string) ($row['image'] ?? ''));
+            $row['image'] = $imageUrls[trim((string) ($row['image'] ?? ''))] ?? '';
             $row['collect'] = in_array((int) $row['id'], $collectIds, true);
             unset($row['click_actual'], $row['click_virtual'], $row['sort']);
         }
         unset($row);
 
         return new PageResult($lists, $pageResult->total, $pageResult->page, $pageResult->pageSize);
+    }
+
+    public function publishedCardsSql(TenantSystemContext $context): string
+    {
+        return Article::where([])->where('tenant_id', $context->tenantId)->where('is_show', 1)
+            ->field(['id', 'title', 'abstract', 'desc' => 'description'])->buildSql();
+    }
+
+    /** @param array<array-key,mixed> $ids */
+    public function summariesByIds(array $ids): array
+    {
+        if (!array_is_list($ids) || count($ids) > 200) {
+            throw BusinessException::invalid('ARTICLE_SUMMARY_IDS_INVALID', 'A maximum of 200 article summary IDs is supported.');
+        }
+        foreach ($ids as $id) {
+            if (!is_int($id) || $id < 1) {
+                throw BusinessException::invalid('ARTICLE_SUMMARY_IDS_INVALID', 'IDs must be positive integers.');
+            }
+        }
+        if ($ids === []) {
+            return [];
+        }
+
+        $rows = Article::where([])->whereIn('id', array_values(array_unique($ids)))->where('is_show', 1)
+            ->field(['id', 'cid', 'title', 'abstract', 'desc', 'image', 'author', 'create_time'])
+            ->select()->toArray();
+        $imageUrls = $this->assets->forReadMany(array_column($rows, 'image'));
+        $summaries = [];
+        foreach ($rows as $row) {
+            $row['image'] = $imageUrls[trim((string) ($row['image'] ?? ''))] ?? '';
+            $summaries[(int) $row['id']] = $row;
+        }
+        return $summaries;
     }
 
     public function categories(): array
@@ -83,24 +118,19 @@ final class PublicArticleService implements PublicArticleQueries, MemberCollecti
 
     public function detail(int $id, int $memberId = 0): array
     {
-        $fixed = false;
-        $article = \think\facade\Db::transaction(function () use ($id, &$fixed): array {
-            $body = Article::where('id', $id)->where('is_show', 1)->field(['body_document_id'])->lock(true)->find();
-            if ($body === null) {
-                return [];
-            }
-            $fixed = $body->body_document_id !== null;
-            $content = $fixed ? $this->bodies->render($this->documents->publicationBody(
-                new \PeanutAdmin\Modules\Document\Contract\DocumentOwnerReference('peanut.article', 'article', (string) $id, 'body'),
-            )) : null;
-            $result = Article::getArticleDetailArr($id);
-            if ($fixed && $result !== []) {
-                $result['content'] = $content;
-            }
-            return $result;
-        });
+        $body = Article::where('id', $id)->where('is_show', 1)->field(['body_document_id'])->find();
+        if ($body === null) {
+            return [];
+        }
+        $fixed = $body->body_document_id !== null;
+        $article = Article::getArticleDetailArr($id);
         if ($article === []) {
             return [];
+        }
+        if ($fixed) {
+            $article['content'] = $this->bodies->render($this->documents->publicationBody(
+                new \PeanutAdmin\Modules\Document\Contract\DocumentOwnerReference('peanut.article', 'article', (string) $id, 'body'),
+            ));
         }
         $article['image'] = $this->assets->forRead((string) ($article['image'] ?? ''));
         if (!$fixed) {
@@ -200,10 +230,12 @@ final class PublicArticleService implements PublicArticleQueries, MemberCollecti
     {
         $categories = ArticleCate::where([])->field(['id', 'name'])->where('is_show', 1)
             ->order(['sort' => 'desc', 'id' => 'desc'])->select()->toArray();
+        $articles = Article::topPublishedByCategories(array_column($categories, 'id'), 10);
+        $imageUrls = $this->assets->forReadMany(array_column($articles, 'image'));
         $byCategory = [];
-        foreach (Article::topPublishedByCategories(array_column($categories, 'id'), 10) as $article) {
+        foreach ($articles as $article) {
             $article['click'] = (int) $article['click_actual'] + (int) $article['click_virtual'];
-            $article['image'] = $this->assets->forRead((string) ($article['image'] ?? ''));
+            $article['image'] = $imageUrls[trim((string) ($article['image'] ?? ''))] ?? '';
             unset($article['click_actual'], $article['click_virtual'], $article['category_rank']);
             $byCategory[(int) $article['cid']][] = $article;
         }
@@ -224,9 +256,10 @@ final class PublicArticleService implements PublicArticleQueries, MemberCollecti
             ->limit($limit)
             ->select()
             ->toArray();
+        $imageUrls = $this->assets->forReadMany(array_column($rows, 'image'));
         foreach ($rows as &$row) {
             $row['click'] = (int) $row['click_actual'] + (int) $row['click_virtual'];
-            $row['image'] = $this->assets->forRead((string) ($row['image'] ?? ''));
+            $row['image'] = $imageUrls[trim((string) ($row['image'] ?? ''))] ?? '';
             unset($row['click_actual'], $row['click_virtual']);
         }
         unset($row);
@@ -280,9 +313,10 @@ final class PublicArticleService implements PublicArticleQueries, MemberCollecti
             $query->limit($limit);
         }
         $rows = $query->select()->toArray();
+        $imageUrls = $this->assets->forReadMany(array_column($rows, 'image'));
         foreach ($rows as &$row) {
             $row['click'] = (int) $row['click_actual'] + (int) $row['click_virtual'];
-            $row['image'] = $this->assets->forRead((string) ($row['image'] ?? ''));
+            $row['image'] = $imageUrls[trim((string) ($row['image'] ?? ''))] ?? '';
             unset($row['click_actual'], $row['click_virtual'], $row['sort']);
         }
         unset($row);

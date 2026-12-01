@@ -14,6 +14,7 @@ use PeanutAdmin\Modules\Workflow\Persistence\Model\WorkflowDefinitionVersionReco
 use PeanutAdmin\Modules\Workflow\Persistence\Model\WorkflowInstanceRecord as Instance;
 use PeanutAdmin\Modules\Workflow\Persistence\Model\WorkflowNodeExecutionRecord as Node;
 use PeanutAdmin\Modules\Workflow\Persistence\Model\WorkflowEventRecord as Event;
+use think\db\BaseQuery;
 use think\facade\Db;
 
 final readonly class WorkflowQueries
@@ -63,17 +64,17 @@ final readonly class WorkflowQueries
 
     public function instance(AuthorizedOperationContext $c, string $instanceKey): array
     {
-        [$row, $graph] = $this->visibleInstance($c, $instanceKey);
+        [$row, $graph, $subjectContext] = $this->visibleInstance($c, $instanceKey);
         $active = Node::scope('tenant', $this->scope($c))->where('instance_id', $row['id'])->whereIn('status', ['pending', 'active', 'blocked'])->order('sequence_no')->select();
         $nodes = array_map(static fn($n): array => ['node_execution_key' => $n['node_execution_key'], 'node_key' => $n['node_key'], 'label' => $graph->node($n['node_key'])['label'], 'type' => $n['node_type'], 'status' => $n['status'], 'revision' => (int) $n['revision'], 'cycle_no' => (int) $n['cycle_no'], 'task_termination_evidence_required' => $n['effect_key'] !== null && $n['effect_receipt_json'] === null && $n['task_job_key'] !== null], $active->all());
         $items = $this->itemQuery($c)->where('i.id', $row['id']);
         $this->own($c, $items, null);
-        $own = array_map(fn(array $item): array => $this->itemSummary($c, $item), $items->order('w.id')->select()->toArray());
+        $own = array_map(fn(array $item): array => $this->itemSummary($c, $subjectContext, $item), $items->order('w.id')->select()->toArray());
         $reassignable = [];
         if (in_array($row['status'], ['running', 'blocked'], true)
             && $this->allowed($c, $graph, $row['subject_key'], 'reassign', ['peanut.workflow.diagnostics.reassign'])) {
             // Maintenance is object-authorized, independent of the maintainer's own responsibilities.
-            $pending = Db::name('workflow_work_item')->alias('w')
+            $pending = Db::name('workflow_work_item')->alias('w') // @phpstan-ignore peanut.rawDbQuery (Pending assignments use the authorized instance in the context tenant and the node join preserves tenant equality.)
                 ->join('workflow_node_execution n', 'n.id=w.node_execution_id AND n.tenant_id=w.tenant_id')
                 ->where('w.tenant_id', $c->tenantContext->tenantId)->where('w.instance_id', $row['id'])
                 ->where('w.status', 'pending')->whereIn('n.status', ['active', 'blocked'])
@@ -89,19 +90,25 @@ final readonly class WorkflowQueries
             foreach (['withdraw', 'terminate', 'retry', 'reassign'] as $action) {
                 if ($action === 'terminate') {
                     $unknownEffect = false;
+                    $taskManageable = null;
                     foreach ($active as $execution) {
                         if ($execution['task_job_key'] !== null && $execution['effect_receipt_json'] === null && !str_starts_with((string) $execution['blocked_reason'], 'TASK_CANCELLED:')) {
                             $unknownEffect = true;
+                            break;
                         }
-                        if ($execution['task_job_key'] !== null && $execution['effect_receipt_json'] === null && !$this->taskManagementAllowed($c)) {
-                            $unknownEffect = true;
+                        if ($execution['task_job_key'] !== null && $execution['effect_receipt_json'] === null) {
+                            $taskManageable ??= $this->taskReadAllowed($c);
+                            if (!$taskManageable) {
+                                $unknownEffect = true;
+                                break;
+                            }
                         }
                     }
                     if ($unknownEffect) {
                         continue;
                     }
                 }
-                if ($action === 'withdraw' && ((int) $row['initiated_by_member_id'] !== $c->tenantContext->memberId || $row['substantive_at'] !== null)) {
+                if ($action === 'withdraw' && !$this->canConsiderWithdraw($c, $row)) {
                     continue;
                 }
                 if ($action === 'retry' && $row['status'] !== 'blocked') {
@@ -120,13 +127,126 @@ final readonly class WorkflowQueries
             }
         }
         $blocker = null;
-        if ($this->allowed($c, $graph, $row['subject_key'], $graph->data['subject_read_operation'], ['peanut.workflow.diagnostics.read']) && $this->permissions !== null && $this->permissions->decide($c->tenantContext, $this->permissions->principal($c->tenantContext), 'peanut.task.jobs.read')->allowed) {
+        if ($this->allowed($c, $graph, $row['subject_key'], $graph->data['subject_read_operation'], ['peanut.workflow.diagnostics.read']) && $this->taskReadAllowed($c)) {
             $actions[] = 'diagnostics';
         }
         if ($row['status'] === 'blocked') {
             $blocker = ['code' => 'ACTION_BLOCKED', 'message' => $row['blocked_reason'], 'node_execution_key' => $nodes[0]['node_execution_key'] ?? ''];
         }
         return ['instance_key' => $row['instance_key'], 'status' => $row['status'], 'result_code' => $row['result_code'], 'revision' => (int) $row['revision'], 'subject_type' => $row['subject_type'], 'subject_key' => $row['subject_key'], 'subject_revision_key' => $row['subject_revision_key'], 'active_nodes' => $nodes, 'own_work_items' => $own, 'reassign_work_items' => $reassignable, 'available_actions' => $actions, 'event_cursor' => (int) Event::scope('tenant', $this->scope($c))->where('instance_id', $row['id'])->max('sequence_no'), 'blocker' => $blocker];
+    }
+
+    /**
+     * Reads the first visible work item in detail order for a subsequent task decision.
+     * The decision command independently checks current authorization, versions and assignment.
+     *
+     * @return array{status:string,result_code:?string,revision:int,work_item:?array{work_item_key:string,node_execution_key:string,revision:int,node_revision:int}}
+     */
+    public function taskDecisionBasis(AuthorizedOperationContext $c, string $instanceKey): array
+    {
+        [$instance] = $this->visibleInstance($c, $instanceKey);
+        $query = $this->workItemQuery($c)->where('i.id', $instance['id']);
+        $this->own($c, $query, null);
+        $item = $query->field('w.work_item_key,n.node_execution_key,w.revision,n.revision AS node_revision')->order('w.id')->find();
+
+        return [
+            'status' => $instance['status'],
+            'result_code' => $instance['result_code'],
+            'revision' => (int) $instance['revision'],
+            'work_item' => $item === null ? null : [
+                'work_item_key' => $item['work_item_key'],
+                'node_execution_key' => $item['node_execution_key'],
+                'revision' => (int) $item['revision'],
+                'node_revision' => (int) $item['node_revision'],
+            ],
+        ];
+    }
+
+    /**
+     * Lightweight current projections for business lists, up to 200 keys.
+     *
+     * @param list<string> $instanceKeys
+     * @return array<string,array{status:string,result_code:?string,revision:int,has_own_work_item:bool,can_withdraw:bool}>
+     */
+    public function instanceSummaries(AuthorizedOperationContext $c, array $instanceKeys): array
+    {
+        $rows = $this->authorizedInstances($c, $instanceKeys);
+        if ($rows === []) {
+            return [];
+        }
+
+        $items = Db::name('workflow_work_item')->alias('w') // @phpstan-ignore peanut.rawDbQuery (The context tenant and authorized instance IDs constrain work items and the node join.)
+            ->join('workflow_node_execution n', 'n.id=w.node_execution_id AND n.tenant_id=w.tenant_id')
+            ->where('w.tenant_id', $c->tenantContext->tenantId)
+            ->whereIn('w.instance_id', array_column($rows, 'id'));
+        $this->own($c, $items, null);
+        $ownIds = array_fill_keys($items->group('w.instance_id')->column('w.instance_id'), true);
+
+        $withdrawCandidates = [];
+        foreach ($rows as $row) {
+            if ($this->canConsiderWithdraw($c, $row)) {
+                $withdrawCandidates[$row['subject_resource_key']][] = $row['subject_key'];
+            }
+        }
+        $withdrawable = [];
+        foreach ($withdrawCandidates as $resource => $keys) {
+            $withdrawable[$resource] = array_fill_keys($this->authorization->authorizedSubjectKeys(
+                $c, $resource, 'withdraw', ['peanut.workflow.instance.withdraw'], $keys,
+            ), true);
+        }
+
+        $summaries = [];
+        foreach ($rows as $key => $row) {
+            $summaries[$key] = [
+                'status' => $row['status'],
+                'result_code' => $row['result_code'],
+                'revision' => (int) $row['revision'],
+                'has_own_work_item' => isset($ownIds[$row['id']]),
+                'can_withdraw' => $this->canConsiderWithdraw($c, $row)
+                    && isset($withdrawable[$row['subject_resource_key']][$row['subject_key']]),
+            ];
+        }
+        return $summaries;
+    }
+
+    /**
+     * Business history projection with the first 20 events per instance, in sequence order.
+     *
+     * @param list<string> $instanceKeys
+     * @return array<string,array{status:string,result_code:?string,events:list<array{event_key:string,actor_member_id:?string,comment:?string,occurred_at:string}>}>
+     */
+    public function instanceHistories(AuthorizedOperationContext $c, array $instanceKeys): array
+    {
+        $rows = $this->authorizedInstances($c, $instanceKeys);
+        if ($rows === []) {
+            return [];
+        }
+
+        $ranked = Db::name('workflow_event')->where('tenant_id', $c->tenantContext->tenantId) // @phpstan-ignore peanut.rawDbQuery (Ranking is computed only for the context tenant and authorized instance IDs.)
+            ->whereIn('instance_id', array_column($rows, 'id'))
+            ->field('instance_id,event_key,actor_member_id,comment_text,occurred_at')
+            ->fieldRaw('ROW_NUMBER() OVER (PARTITION BY instance_id ORDER BY sequence_no) AS event_rank')->buildSql();
+        $events = Db::table($ranked . ' ranked_events')->where('event_rank', '<=', 20) // @phpstan-ignore peanut.rawDbQuery (The outer window-rank filter consumes only the already tenant-scoped events.)
+            ->order('event_rank')->select()->toArray();
+
+        $byInstance = [];
+        foreach ($events as $event) {
+            $byInstance[$event['instance_id']][] = [
+                'event_key' => $event['event_key'],
+                'actor_member_id' => $event['actor_member_id'] === null ? null : (string) $event['actor_member_id'],
+                'comment' => $event['comment_text'],
+                'occurred_at' => self::utc($event['occurred_at']),
+            ];
+        }
+        $histories = [];
+        foreach ($rows as $key => $row) {
+            $histories[$key] = [
+                'status' => $row['status'],
+                'result_code' => $row['result_code'],
+                'events' => $byInstance[$row['id']] ?? [],
+            ];
+        }
+        return $histories;
     }
 
     /** Current-authorized frozen materials; preparing owner-native versions never occurs inside command transactions. */
@@ -159,7 +279,7 @@ final readonly class WorkflowQueries
             throw WorkflowException::definitionInvalid('Invalid inbox filter.');
         }
         if ($filter === 'initiated') {
-            $query = Db::name('workflow_instance')->alias('i')->where('i.tenant_id', $c->tenantContext->tenantId)->where('i.initiated_by_member_id', $c->tenantContext->memberId);
+            $query = Db::name('workflow_instance')->alias('i')->where('i.tenant_id', $c->tenantContext->tenantId)->where('i.initiated_by_member_id', $c->tenantContext->memberId); // @phpstan-ignore peanut.rawDbQuery (The initiated inbox binds the context tenant and initiating member before visibility filtering.)
             $this->visibility($c, $query);
             $total = (clone $query)->count();
             // No per-row secondary queries: initiated inbox contains the minimal instance projection.
@@ -185,7 +305,7 @@ final readonly class WorkflowQueries
             throw WorkflowException::definitionInvalid();
         }
         [$row] = $this->visibleInstance($c, $instanceKey);
-        $rows = Db::name('workflow_event')->alias('e')->leftJoin('workflow_node_execution n', 'n.id=e.node_execution_id AND n.tenant_id=e.tenant_id')->where('e.tenant_id', $c->tenantContext->tenantId)->where('e.instance_id', $row['id'])->where('e.sequence_no', '>', $afterSequence)->field('e.sequence_no,e.event_key,n.node_execution_key,e.actor_member_id,e.comment_text,e.metadata_json,e.attachment_snapshots_json,e.occurred_at')->order('e.sequence_no')->limit($pageSize)->select()->toArray();
+        $rows = Db::name('workflow_event')->alias('e')->leftJoin('workflow_node_execution n', 'n.id=e.node_execution_id AND n.tenant_id=e.tenant_id')->where('e.tenant_id', $c->tenantContext->tenantId)->where('e.instance_id', $row['id'])->where('e.sequence_no', '>', $afterSequence)->field('e.sequence_no,e.event_key,n.node_execution_key,e.actor_member_id,e.comment_text,e.metadata_json,e.attachment_snapshots_json,e.occurred_at')->order('e.sequence_no')->limit($pageSize)->select()->toArray(); // @phpstan-ignore peanut.rawDbQuery (The event page binds tenant and authorized instance; the optional node join preserves tenant equality.)
         return array_map(static fn(array $e): array => ['sequence_no' => (int) $e['sequence_no'], 'event_key' => $e['event_key'], 'node_execution_key' => $e['node_execution_key'], 'actor_member_id' => $e['actor_member_id'] === null ? null : (string) $e['actor_member_id'], 'comment' => $e['comment_text'], 'metadata' => self::decode($e['metadata_json']), 'attachments' => self::eventAttachments($e['attachment_snapshots_json']), 'occurred_at' => self::utc($e['occurred_at'])], $rows);
     }
 
@@ -244,11 +364,20 @@ final readonly class WorkflowQueries
 
     private function itemQuery(AuthorizedOperationContext $c): mixed
     {
-        $links = Db::name('workflow_task_identity_link')->getTable();
+        $links = Db::name('workflow_task_identity_link')->getTable(); // @phpstan-ignore peanut.rawDbQuery (Resolves the link table name; the correlated projection binds the work item tenant and current member.)
         $member = (int) $c->tenantContext->memberId;
         $projection = 'w.*,i.instance_key,i.revision AS instance_revision,i.subject_key,i.initiated_by_member_id,i.status AS instance_status,n.node_execution_key,n.revision AS node_revision,n.status AS node_status,v.graph_json';
         $projection .= ',COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(\'relation_type\',l.relation_type,\'sources_json\',l.sources_json)) FROM ' . $links . ' l WHERE l.tenant_id=w.tenant_id AND l.work_item_id=w.id AND l.member_id=' . $member . '),JSON_ARRAY()) AS own_links_json';
-        return Db::name('workflow_work_item')->alias('w')->join('workflow_instance i', 'i.id=w.instance_id AND i.tenant_id=w.tenant_id')->join('workflow_node_execution n', 'n.id=w.node_execution_id AND n.tenant_id=w.tenant_id')->join('workflow_definition_version v', 'v.definition_id=i.definition_id AND v.version=i.definition_version AND v.tenant_id=i.tenant_id')->where('w.tenant_id', $c->tenantContext->tenantId)->fieldRaw($projection);
+        return $this->workItemQuery($c)->fieldRaw($projection);
+    }
+
+    private function workItemQuery(AuthorizedOperationContext $c): \think\db\Query
+    {
+        return Db::name('workflow_work_item')->alias('w') // @phpstan-ignore peanut.rawDbQuery (The work-item query and all instance, node and definition joins stay within the context tenant.)
+            ->join('workflow_instance i', 'i.id=w.instance_id AND i.tenant_id=w.tenant_id')
+            ->join('workflow_node_execution n', 'n.id=w.node_execution_id AND n.tenant_id=w.tenant_id')
+            ->join('workflow_definition_version v', 'v.definition_id=i.definition_id AND v.version=i.definition_version AND v.tenant_id=i.tenant_id')
+            ->where('w.tenant_id', $c->tenantContext->tenantId);
     }
 
     private function own(AuthorizedOperationContext $c, mixed $query, ?string $filter): void
@@ -264,7 +393,7 @@ final readonly class WorkflowQueries
         if ($filter === 'claimable') {
             $query->whereNull('w.assignee_member_id')->where('w.status', 'pending');
         }
-        $table = Db::name('workflow_task_identity_link')->getTable();
+        $table = Db::name('workflow_task_identity_link')->getTable(); // @phpstan-ignore peanut.rawDbQuery (Resolves the link table name for a correlated EXISTS on work item tenant, ID and current member.)
         $links = static function ($subquery) use ($table, $member, $relation): void {
             $subquery->table($table)->alias('l')->whereColumn('l.tenant_id', '=', 'w.tenant_id')->whereColumn('l.work_item_id', '=', 'w.id')->where('l.member_id', $member)->fieldRaw('1');
             if ($relation !== null) {
@@ -285,7 +414,7 @@ final readonly class WorkflowQueries
         $this->authorization->applyVisibleScopes($c, $query);
     }
 
-    private function itemSummary(AuthorizedOperationContext $c, array $row): array
+    private function itemSummary(AuthorizedOperationContext $c, AuthorizedOperationContext $subjectContext, array $row): array
     {
         $graph = WorkflowGraph::fromArray(self::decode($row['graph_json']));
         $node = $graph->node($row['node_key']);
@@ -299,17 +428,21 @@ final readonly class WorkflowQueries
             if (!$selfApproval) {
                 if ($row['assignee_member_id'] === null && in_array('candidate', $relations, true)) {
                     $candidate = array_values(array_filter($links, static fn(array $l): bool => $l['relation_type'] === 'candidate'))[0];
-                    if ($this->assignments->eligible($c, $member, self::decode($candidate['sources_json'])) && $this->allowed($c, $graph, $row['subject_key'], 'read', ['peanut.workflow.task.claim'])) {
+                    if ($this->assignments->eligible($subjectContext, $member, self::decode($candidate['sources_json'])) && $this->allowed($c, $graph, $row['subject_key'], 'read', ['peanut.workflow.task.claim'])) {
                         $actions[] = 'claim';
                     }
-                } elseif ((int) $row['assignee_member_id'] === $member && $this->assignments->eligible($c, $member, $sources)) {
+                } elseif ((int) $row['assignee_member_id'] === $member && $this->assignments->eligible($subjectContext, $member, $sources)) {
                     if ($node['config']['allocation_mode'] === 'claim' && $this->allowed($c, $graph, $row['subject_key'], 'read', ['peanut.workflow.task.release'])) {
                         $actions[] = 'release';
                     }
+                    $decisions = [];
                     foreach ($graph->outgoing($node['key']) as $edge) {
                         $action = $edge['action'];
                         $permission = $action === 'resubmit' ? 'peanut.workflow.instance.resubmit' : 'peanut.workflow.task.' . (in_array($action, ['approve', 'reject'], true) ? 'decide' : $action);
-                        if ($this->allowed($c, $graph, $row['subject_key'], $edge['operation'], [$permission, ...$edge['permission_keys']])) {
+                        $permissions = [$permission, ...$edge['permission_keys']];
+                        $rule = serialize([$edge['operation'], $permissions]);
+                        $decisions[$rule] ??= $this->allowed($c, $graph, $row['subject_key'], $edge['operation'], $permissions);
+                        if ($decisions[$rule]) {
                             $actions[] = $action;
                         }
                     }
@@ -336,40 +469,112 @@ final readonly class WorkflowQueries
         if (!hash_equals($graph->sha256, $version['graph_sha256'])) {
             throw WorkflowException::internal();
         }
-        if (!$this->allowed($c, $graph, $row['subject_key'], $graph->data['subject_read_operation'], ['peanut.workflow.instance.read'])) {
+        $subjectContext = $this->authorizedSubject($c, $graph, $row['subject_key'], $graph->data['subject_read_operation'], ['peanut.workflow.instance.read'])
+            ?? throw WorkflowException::subjectNotFound();
+        return [$row, $graph, $subjectContext];
+    }
+
+    /** Batch operations fail closed if any requested instance is missing or no longer readable. */
+    private function authorizedInstances(AuthorizedOperationContext $c, array $instanceKeys): array
+    {
+        if (!array_is_list($instanceKeys) || count($instanceKeys) > 200) {
+            throw WorkflowException::definitionInvalid('Invalid instance batch.');
+        }
+        foreach ($instanceKeys as $key) {
+            if (!is_string($key) || preg_match('/^instance_[0-9a-f]{32}$/D', $key) !== 1) {
+                throw WorkflowException::subjectNotFound();
+            }
+        }
+        if ($instanceKeys === []) {
+            return [];
+        }
+
+        $this->lifecycle->assertAvailable($c->tenantContext->tenantId);
+        $keys = array_values(array_unique($instanceKeys));
+        $instances = Db::name('workflow_instance')->alias('i')->where('i.tenant_id', $c->tenantContext->tenantId) // @phpstan-ignore peanut.rawDbQuery (The authorized instance lookup binds the context tenant and requested keys; the version join preserves tenant equality.)
+            ->whereIn('i.instance_key', $keys)
+            ->leftJoin('workflow_definition_version v', 'v.definition_id=i.definition_id AND v.version=i.definition_version AND v.tenant_id=i.tenant_id')
+            ->field('i.id,i.instance_key,i.definition_id,i.definition_version,i.subject_key,i.status,i.result_code,i.revision,i.initiated_by_member_id,i.substantive_at,v.graph_json,v.graph_sha256')
+            ->select()->toArray();
+        if (count($instances) !== count($keys)) {
             throw WorkflowException::subjectNotFound();
         }
-        return [$row, $graph];
+
+        $graphs = $subjects = $rows = [];
+        foreach ($instances as $row) {
+            if ($row['graph_sha256'] === null) {
+                throw WorkflowException::internal();
+            }
+            $versionKey = $row['definition_id'] . ':' . $row['definition_version'];
+            $graph = $graphs[$versionKey] ??= WorkflowGraph::fromArray(self::decode($row['graph_json']));
+            if (!hash_equals($graph->sha256, $row['graph_sha256'])) {
+                throw WorkflowException::internal();
+            }
+            $resource = $graph->data['subject_resource_key'];
+            $operation = $graph->data['subject_read_operation'];
+            $subjects[$resource][$operation][] = $row['subject_key'];
+            unset($row['graph_json'], $row['graph_sha256']);
+            $rows[$row['instance_key']] = $row + ['subject_resource_key' => $resource];
+        }
+        foreach ($subjects as $resource => $operations) {
+            foreach ($operations as $operation => $subjectKeys) {
+                $allowed = $this->authorization->authorizedSubjectKeys(
+                    $c, $resource, $operation, ['peanut.workflow.instance.read'], $subjectKeys,
+                );
+                if (array_diff($subjectKeys, $allowed) !== []) {
+                    throw WorkflowException::subjectNotFound();
+                }
+            }
+        }
+
+        return $rows;
+    }
+
+    private function canConsiderWithdraw(AuthorizedOperationContext $c, \ArrayAccess|array $row): bool
+    {
+        return in_array($row['status'], ['running', 'blocked'], true)
+            && (int) $row['initiated_by_member_id'] === $c->tenantContext->memberId
+            && $row['substantive_at'] === null;
     }
 
     private function allowed(AuthorizedOperationContext $basis, WorkflowGraph $graph, string $subject, string $operation, array $permissions): bool
     {
+        return $this->authorizedSubject($basis, $graph, $subject, $operation, $permissions) !== null;
+    }
+
+    private function authorizedSubject(AuthorizedOperationContext $basis, WorkflowGraph $graph, string $subject, string $operation, array $permissions): ?AuthorizedOperationContext
+    {
         try {
             $c = $this->authorization->authorize($basis, $graph->data['subject_resource_key'], $operation, array_values(array_unique($permissions)), $subject);
-            return $c->tenantContext === $basis->tenantContext && $c->resourceKey === $graph->data['subject_resource_key'] && $c->operation === $operation && count($c->targets) === 1 && $c->targets[0]->targetIds === [$subject] && $c->targets[0]->targetResourceKey === $c->resourceKey && $c->targets[0]->targetRole === 'primary';
+            if ($c->tenantContext !== $basis->tenantContext || $c->resourceKey !== $graph->data['subject_resource_key']
+                || $c->operation !== $operation || count($c->targets) !== 1 || $c->targets[0]->targetIds !== [$subject]
+                || $c->targets[0]->targetResourceKey !== $c->resourceKey || $c->targets[0]->targetRole !== 'primary') {
+                return null;
+            }
+            return $c;
         } catch (\PeanutAdmin\DataPermission\Exception\DataAuthorizationException $e) {
             if ($e->errorCode === 'AUTHZ_PERMISSION_DENIED') {
-                return false;
+                return null;
             }
             throw $e;
         } catch (\app\common\exception\BusinessException $e) {
             if (in_array($e->errorCode, ['ARTICLE_MATERIAL_PERMISSION_DENIED', 'ARTICLE_MATERIAL_READ_DENIED', 'ARTICLE_NOT_FOUND', 'ARTICLE_MATERIAL_AUTHORIZATION_STALE'], true)) {
-                return false;
+                return null;
             }
             throw $e;
         } catch (\PeanutAdmin\Modules\Identity\Contract\TenantSessionAccessException $e) {
             if (in_array($e->problemCode, ['TENANT_SESSION_ACCESS_DENIED', 'TENANT_SESSION_NOT_FOUND'], true)) {
-                return false;
+                return null;
             }
             throw $e;
         } catch (WorkflowException $e) {
             if (in_array($e->errorCode, ['WORKFLOW_ASSIGNMENT_DENIED', 'WORKFLOW_SUBJECT_NOT_FOUND'], true)) {
-                return false;
+                return null;
             }
             throw $e;
         } catch (\PeanutAdmin\Kernel\Authorization\Application\AdminAccessException $e) {
             if (in_array($e->errorCode, ['RESOURCE_NOT_FOUND', 'WORKFLOW_BUSINESS_ACCESS_DENIED'], true)) {
-                return false;
+                return null;
             }
             throw $e;
         }
@@ -379,9 +584,10 @@ final readonly class WorkflowQueries
     {
         return ['definition_id' => (string) $r['id'], 'module_key' => $r['module_key'], 'workflow_key' => $r['workflow_key'], 'status' => $r['status'], 'draft_revision' => (int) $r['revision'], 'latest_version' => (int) $r['latest_version'], 'active_version' => $r['active_version'] === null ? null : (int) $r['active_version']];
     }
-    private function taskManagementAllowed(AuthorizedOperationContext $c): bool
+    private function taskReadAllowed(AuthorizedOperationContext $c): bool
     {
-        return $this->permissions !== null && $this->permissions->decide($c->tenantContext, $this->permissions->principal($c->tenantContext), 'peanut.task.jobs.manage')->allowed;
+        return $this->permissions !== null && class_exists(\PeanutAdmin\Modules\Task\Contract\TaskJobService::class)
+            && \PeanutAdmin\Modules\Task\Contract\TaskJobService::permits($this->permissions, $c->tenantContext, 'read');
     }
     private function definitionContext(AuthorizedOperationContext $c): void
     {

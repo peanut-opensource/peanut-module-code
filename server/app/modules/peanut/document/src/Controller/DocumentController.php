@@ -8,12 +8,19 @@ use app\adminapi\controller\BaseAdminController;
 use app\common\exception\BusinessException;
 use PeanutAdmin\Modules\Document\Contract\DocumentCommands;
 use PeanutAdmin\Modules\Document\Contract\DocumentQueries;
+use think\App;
 
 /** Authenticated contextual API; the use case always resolves the compiled owner and current business permission. */
 class DocumentController extends BaseAdminController
 {
-    protected string $commandsClass = DocumentCommands::class;
-    protected string $queriesClass = DocumentQueries::class;
+    public function __construct(
+        App $app,
+        private readonly DocumentCommands $commands,
+        private readonly DocumentQueries $queries,
+    ) {
+        parent::__construct($app);
+    }
+
     public function detail()
     {
         $in = $this->input(false, ['document_id','revision_id']);
@@ -33,6 +40,12 @@ class DocumentController extends BaseAdminController
             array_key_exists('limit', $in) ? $this->id($in, 'limit') : 20,
             array_key_exists('before_revision_no', $in) ? $this->id($in, 'before_revision_no') : null,
         ));
+    }
+    public function changes()
+    {
+        $in = $this->input(false, ['document_id','limit','before_change_id']);
+        return $this->data($this->queries->changes($this->tenantAdminContext(), $this->id($in, 'document_id'),
+            isset($in['limit']) ? $this->id($in, 'limit') : 20, isset($in['before_change_id']) ? $this->id($in, 'before_change_id') : null));
     }
     public function operation()
     {

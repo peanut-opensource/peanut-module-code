@@ -3,7 +3,14 @@
 declare(strict_types=1);
 
 $common = require dirname(__DIR__, 5) . '/api/metadata/application/common.php';
-extract($common, EXTR_SKIP);
+$ref = $common['ref'];
+$parameterRef = $common['parameterRef'];
+$responseRef = $common['responseRef'];
+$jsonBody = $common['jsonBody'];
+$success = $common['success'];
+$emptySuccess = $common['emptySuccess'];
+$query = $common['query'];
+$operation = $common['operation'];
 
 $applicationError = $responseRef('ErrorResponse');
 $applicationEnvelope = static fn(array $data): array => [
@@ -47,7 +54,7 @@ $articleDetailProperties = [
 
 $legacyPaths = json_decode(<<<'JSON'
 {
-    "/api/article/lists": {
+    "/api/v1/article/consumer-article/lists": {
         "x-peanut-required-modules": [
             "peanut.article"
         ],
@@ -112,7 +119,7 @@ $legacyPaths = json_decode(<<<'JSON'
             }
         }
     },
-    "/api/article/detail": {
+    "/api/v1/article/consumer-article/detail": {
         "x-peanut-required-modules": [
             "peanut.article"
         ],
@@ -161,7 +168,7 @@ JSON, true, 512, JSON_THROW_ON_ERROR);
 return [
     'paths' => [
         ...$legacyPaths,
-        '/api/index/index' => ['x-peanut-required-modules' => ['peanut.article'], 'get' => $operation(
+        '/api/v1/article/consumer-article/mobile-index' => ['x-peanut-required-modules' => ['peanut.article'], 'get' => $operation(
             'getApplicationHome',
             'Application',
             [
@@ -169,7 +176,7 @@ return [
                 '403' => $applicationError,
             ],
         )],
-        '/api/article/cate' => ['x-peanut-required-modules' => ['peanut.article'], 'get' => $operation(
+        '/api/v1/article/consumer-article/cate' => ['x-peanut-required-modules' => ['peanut.article'], 'get' => $operation(
             'listPublicArticleCategories',
             'Article',
             [
@@ -177,7 +184,7 @@ return [
                 '403' => $applicationError,
             ],
         )],
-        '/api/pc/index' => ['x-peanut-required-modules' => ['peanut.article'], 'get' => $operation(
+        '/api/v1/article/consumer-article/pc-index' => ['x-peanut-required-modules' => ['peanut.article'], 'get' => $operation(
             'getPcHome',
             'Article',
             [
@@ -185,7 +192,7 @@ return [
                 '403' => $applicationError,
             ],
         )],
-        '/api/pc/infoCenter' => ['x-peanut-required-modules' => ['peanut.article'], 'get' => $operation(
+        '/api/v1/article/consumer-article/info-center' => ['x-peanut-required-modules' => ['peanut.article'], 'get' => $operation(
             'getPcInformationCenter',
             'Article',
             [
@@ -193,7 +200,7 @@ return [
                 '403' => $applicationError,
             ],
         )],
-        '/api/pc/articleDetail' => ['x-peanut-required-modules' => ['peanut.article'], 'get' => $operation(
+        '/api/v1/article/consumer-article/pc-detail' => ['x-peanut-required-modules' => ['peanut.article'], 'get' => $operation(
             'getPcArticleDetail',
             'Article',
             [
@@ -210,7 +217,7 @@ return [
                 $query('source', ['type' => 'string', 'enum' => ['default', 'all', 'new', 'hot'], 'default' => 'default']),
             ],
         )],
-        '/api/article/addCollect' => ['x-peanut-required-modules' => ['peanut.article', 'peanut.member'], 'post' => $operation(
+        '/api/v1/article/consumer-article/add-collect' => ['x-peanut-required-modules' => ['peanut.article', 'peanut.member'], 'post' => $operation(
             'addArticleCollection',
             'Article',
             [
@@ -223,7 +230,7 @@ return [
             requestBody: $jsonBody($ref('ApplicationArticleCollectionRequest')),
             errors: ['ARTICLE_NOT_FOUND'],
         )],
-        '/api/article/cancelCollect' => ['x-peanut-required-modules' => ['peanut.article', 'peanut.member'], 'post' => $operation(
+        '/api/v1/article/consumer-article/cancel-collect' => ['x-peanut-required-modules' => ['peanut.article', 'peanut.member'], 'post' => $operation(
             'cancelArticleCollection',
             'Article',
             [
@@ -234,7 +241,7 @@ return [
             ],
             requestBody: $jsonBody($ref('ApplicationArticleCollectionRequest')),
         )],
-        '/api/article/collect' => ['x-peanut-required-modules' => ['peanut.article', 'peanut.member'], 'get' => $operation(
+        '/api/v1/article/consumer-article/collect' => ['x-peanut-required-modules' => ['peanut.article', 'peanut.member'], 'get' => $operation(
             'listArticleCollections',
             'Article',
             [

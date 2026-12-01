@@ -1,4 +1,6 @@
 export default {
+  'notificationInbox.listActions': 'List actions',
+  'noticeLog.page.description': 'Review notification delivery records, status, and failure details.',
   'notificationInbox.title': 'Notifications',
   'notificationInbox.description':
     'View messages for your account and manage their read and archive status.',

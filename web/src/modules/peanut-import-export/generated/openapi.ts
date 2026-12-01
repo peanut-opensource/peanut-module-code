@@ -4,33 +4,33 @@ import type { Client, ClientOptions } from 'openapi-fetch';
 import type { paths } from '@/generated/openapi';
 
 export interface ModuleApiOperations {
-  exportTenantConfiguration: paths['/adminapi/peanut.import-export.configuration.export']['get'];
-  previewTenantConfigurationImport: paths['/adminapi/peanut.import-export.configuration.dry-run']['post'];
-  applyTenantConfigurationImport: paths['/adminapi/peanut.import-export.configuration.apply']['post'];
-  submitOperationLogExport: paths['/adminapi/peanut.import-export.operation-log.export']['post'];
-  getLegacyImportExportOperation: paths['/adminapi/peanut.import-export.operation.status']['get'];
-  downloadLegacyImportExportResult: paths['/adminapi/peanut.import-export.result.download']['get'];
-  listImportExportOperations: paths['/adminapi/api/v1/import-export/operations']['get'];
-  submitImportOperation: paths['/adminapi/api/v1/import-export/imports']['post'];
-  submitExportOperation: paths['/adminapi/api/v1/import-export/exports']['post'];
-  cancelImportExportOperation: paths['/adminapi/api/v1/import-export/operations/{operationKey}/cancel']['post'];
-  downloadImportExportResult: paths['/adminapi/api/v1/files/{fileKey}/content']['get'];
+  exportTenantConfiguration: paths['/adminapi/v1/import-export/configuration-transfer/export']['get'];
+  previewTenantConfigurationImport: paths['/adminapi/v1/import-export/configuration-transfer/dry-run']['post'];
+  applyTenantConfigurationImport: paths['/adminapi/v1/import-export/configuration-transfer/apply']['post'];
+  submitOperationLogExport: paths['/adminapi/v1/import-export/operation-log-export/export']['post'];
+  getLegacyImportExportOperation: paths['/adminapi/v1/import-export/operation-log-export/export-status']['get'];
+  downloadLegacyImportExportResult: paths['/adminapi/v1/import-export/operation-log-export/export-download']['get'];
+  listImportExportOperations: paths['/adminapi/v1/import-export/import-export-operation/index']['get'];
+  submitImportOperation: paths['/adminapi/v1/import-export/import-export-operation/submit-import']['post'];
+  submitExportOperation: paths['/adminapi/v1/import-export/import-export-operation/submit-export']['post'];
+  cancelImportExportOperation: paths['/adminapi/v1/import-export/import-export-operation/cancel/{operationKey}']['post'];
+  downloadImportExportResult: paths['/adminapi/v1/import-export/import-export-operation/download/{fileKey}']['get'];
 }
 
 export function createModuleApi(client: Client<paths>) {
   const pathClient = wrapAsPathBasedClient(client);
   return {
-    exportTenantConfiguration: pathClient['/adminapi/peanut.import-export.configuration.export'].GET,
-    previewTenantConfigurationImport: pathClient['/adminapi/peanut.import-export.configuration.dry-run'].POST,
-    applyTenantConfigurationImport: pathClient['/adminapi/peanut.import-export.configuration.apply'].POST,
-    submitOperationLogExport: pathClient['/adminapi/peanut.import-export.operation-log.export'].POST,
-    getLegacyImportExportOperation: pathClient['/adminapi/peanut.import-export.operation.status'].GET,
-    downloadLegacyImportExportResult: pathClient['/adminapi/peanut.import-export.result.download'].GET,
-    listImportExportOperations: pathClient['/adminapi/api/v1/import-export/operations'].GET,
-    submitImportOperation: pathClient['/adminapi/api/v1/import-export/imports'].POST,
-    submitExportOperation: pathClient['/adminapi/api/v1/import-export/exports'].POST,
-    cancelImportExportOperation: pathClient['/adminapi/api/v1/import-export/operations/{operationKey}/cancel'].POST,
-    downloadImportExportResult: pathClient['/adminapi/api/v1/files/{fileKey}/content'].GET,
+    exportTenantConfiguration: pathClient['/adminapi/v1/import-export/configuration-transfer/export'].GET,
+    previewTenantConfigurationImport: pathClient['/adminapi/v1/import-export/configuration-transfer/dry-run'].POST,
+    applyTenantConfigurationImport: pathClient['/adminapi/v1/import-export/configuration-transfer/apply'].POST,
+    submitOperationLogExport: pathClient['/adminapi/v1/import-export/operation-log-export/export'].POST,
+    getLegacyImportExportOperation: pathClient['/adminapi/v1/import-export/operation-log-export/export-status'].GET,
+    downloadLegacyImportExportResult: pathClient['/adminapi/v1/import-export/operation-log-export/export-download'].GET,
+    listImportExportOperations: pathClient['/adminapi/v1/import-export/import-export-operation/index'].GET,
+    submitImportOperation: pathClient['/adminapi/v1/import-export/import-export-operation/submit-import'].POST,
+    submitExportOperation: pathClient['/adminapi/v1/import-export/import-export-operation/submit-export'].POST,
+    cancelImportExportOperation: pathClient['/adminapi/v1/import-export/import-export-operation/cancel/{operationKey}'].POST,
+    downloadImportExportResult: pathClient['/adminapi/v1/import-export/import-export-operation/download/{fileKey}'].GET,
   };
 }
 

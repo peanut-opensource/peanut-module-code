@@ -4,17 +4,17 @@ import type { Client, ClientOptions } from 'openapi-fetch';
 import type { paths } from '@/generated/openapi';
 
 export interface ModuleApiOperations {
-  listModuleSettings: paths['/adminapi/api/v1/settings']['get'];
-  replaceModuleSetting: paths['/adminapi/api/v1/settings/{moduleKey}/{settingKey}']['put'];
-  unsetModuleSetting: paths['/adminapi/api/v1/settings/{moduleKey}/{settingKey}']['delete'];
+  listModuleSettings: paths['/adminapi/v1/settings/settings/index']['get'];
+  replaceModuleSetting: paths['/adminapi/v1/settings/settings/replace/{moduleKey}/{settingKey}']['put'];
+  unsetModuleSetting: paths['/adminapi/v1/settings/settings/unset/{moduleKey}/{settingKey}']['delete'];
 }
 
 export function createModuleApi(client: Client<paths>) {
   const pathClient = wrapAsPathBasedClient(client);
   return {
-    listModuleSettings: pathClient['/adminapi/api/v1/settings'].GET,
-    replaceModuleSetting: pathClient['/adminapi/api/v1/settings/{moduleKey}/{settingKey}'].PUT,
-    unsetModuleSetting: pathClient['/adminapi/api/v1/settings/{moduleKey}/{settingKey}'].DELETE,
+    listModuleSettings: pathClient['/adminapi/v1/settings/settings/index'].GET,
+    replaceModuleSetting: pathClient['/adminapi/v1/settings/settings/replace/{moduleKey}/{settingKey}'].PUT,
+    unsetModuleSetting: pathClient['/adminapi/v1/settings/settings/unset/{moduleKey}/{settingKey}'].DELETE,
   };
 }
 

@@ -1,67 +1,65 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.finance', 'menu.finance.accountLog']" />
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('menu.finance.accountLog') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('accountLog.page.description') }}
+      </p>
+    </PageHeader>
     <el-card class="general-card">
-      <template #header>{{ $t('menu.finance.accountLog') }}</template>
       <el-alert type="warning" :closable="false" style="margin-bottom: 16px">
         {{ $t('accountLog.alert') }}
       </el-alert>
-      <el-row :gutter="16">
-        <el-col :span="21">
-          <el-form :model="formModel" label-position="left" label-width="100px">
-            <el-row :gutter="16">
-              <el-col :span="8">
-                <el-form-item
-                  prop="user_info"
-                  :label="$t('accountLog.form.userInfo')"
-                >
-                  <el-input
-                    v-model="formModel.user_info"
-                    clearable
-                    :placeholder="$t('accountLog.form.userInfo.placeholder')"
-                    @keyup.enter="search"
-                  />
-                </el-form-item>
-              </el-col>
-              <el-col :span="8">
-                <el-form-item
-                  prop="change_type"
-                  :label="$t('accountLog.form.changeType')"
-                >
-                  <el-select
-                    v-model="formModel.change_type"
-                    clearable
-                    :placeholder="$t('accountLog.form.changeType.placeholder')"
-                    style="width: 100%"
-                  >
-                    <el-option
-                      v-for="item in changeTypeOptions"
-                      :key="item.value"
-                      :label="item.label"
-                      :value="item.value"
-                    />
-                  </el-select>
-                </el-form-item>
-              </el-col>
-              <el-col :span="8">
-                <el-form-item
-                  prop="timeRange"
-                  :label="$t('accountLog.form.time')"
-                >
-                  <el-date-picker
-                    v-model="formModel.timeRange"
-                    type="datetimerange"
-                    value-format="YYYY-MM-DD HH:mm:ss"
-                    style="width: 100%"
-                    clearable
-                  />
-                </el-form-item>
-              </el-col>
-            </el-row>
-          </el-form>
-        </el-col>
-        <el-col :span="3" class="filter-actions">
-          <el-space direction="vertical" :size="18">
+      <el-form
+        class="pa-page-filters pa-page-query"
+        :model="formModel"
+        label-position="left"
+        @submit.prevent="search"
+      >
+        <el-form-item
+          prop="user_info"
+          :label="$t('accountLog.form.userInfo')"
+        >
+          <el-input
+            v-model="formModel.user_info"
+            clearable
+            :placeholder="$t('accountLog.form.userInfo.placeholder')"
+            @keyup.enter="search"
+          />
+        </el-form-item>
+        <el-form-item
+          prop="change_type"
+          :label="$t('accountLog.form.changeType')"
+        >
+          <el-select
+            v-model="formModel.change_type"
+            clearable
+            :placeholder="$t('accountLog.form.changeType.placeholder')"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="item in changeTypeOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item
+          class="pa-page-filter-range"
+          prop="timeRange"
+          :label="$t('accountLog.form.time')"
+        >
+          <el-date-picker
+            v-model="formModel.timeRange"
+            type="datetimerange"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            style="width: 100%"
+            clearable
+          />
+        </el-form-item>
+        <el-form-item class="pa-page-filters__actions">
+          <el-space>
             <el-button type="primary" :icon="Search" @click="search">
               {{ $t('accountLog.form.search') }}
             </el-button>
@@ -69,16 +67,22 @@
               {{ $t('accountLog.form.reset') }}
             </el-button>
           </el-space>
-        </el-col>
-      </el-row>
-      <el-divider style="margin-top: 0" />
-      <el-table v-loading="loading" row-key="id" :data="renderData" border>
+        </el-form-item>
+      </el-form>
+      <el-table
+        v-loading="loading"
+        class="pa-page-table"
+        row-key="id"
+        :data="renderData"
+        border
+      >
         <el-table-column
           prop="account"
           :label="$t('accountLog.columns.account')"
-          width="140"
+          width="125"
+          show-overflow-tooltip
         />
-        <el-table-column :label="$t('accountLog.columns.nickname')" width="180">
+        <el-table-column :label="$t('accountLog.columns.nickname')" width="145">
           <template #default="{ row }">
             <el-space>
               <el-avatar :size="40" :src="row.avatar">
@@ -91,11 +95,11 @@
         <el-table-column
           prop="mobile"
           :label="$t('accountLog.columns.mobile')"
-          width="140"
+          width="125"
         />
         <el-table-column
           :label="$t('accountLog.columns.changeAmount')"
-          width="120"
+          width="104"
         >
           <template #default="{ row }">
             <span :class="{ 'amount-expense': row.action === 2 }">
@@ -106,23 +110,26 @@
         <el-table-column
           prop="left_amount"
           :label="$t('accountLog.columns.leftAmount')"
-          width="120"
+          width="104"
         />
         <el-table-column
           prop="change_type_desc"
           :label="$t('accountLog.columns.changeType')"
-          width="180"
+          min-width="140"
+          show-overflow-tooltip
         />
         <el-table-column
           prop="source_sn"
           :label="$t('accountLog.columns.sourceSn')"
-          width="180"
+          width="155"
+          show-overflow-tooltip
         />
         <el-table-column
           prop="create_time"
           :label="$t('accountLog.columns.createTime')"
-          width="180"
+          width="165"
         />
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
       <div class="pagination-wrapper">
         <el-pagination
@@ -136,11 +143,12 @@
         />
       </div>
     </el-card>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
   import { ref, reactive } from 'vue';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { Refresh, Search } from '@element-plus/icons-vue';
   import useLoading from '@/hooks/loading';
   import {
@@ -222,16 +230,8 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    padding: 0 20px 20px 20px;
-  }
-
   .amount-expense {
     color: var(--el-color-danger);
-  }
-
-  .filter-actions {
-    text-align: right;
   }
 
   .pagination-wrapper {

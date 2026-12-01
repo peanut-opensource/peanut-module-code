@@ -72,7 +72,7 @@ Controller的initialize由构造函数直接无参调用，不自动注入；Ser
 
 ## 5. 文章编辑例子
 
-文章模块由独立模块应用维护，不随通用脚手架交付；以下链路适用于已采用该模块的应用。`POST /adminapi/peanut.article.edit` 登记在[模块应用的文章路由](https://github.com/peanut-opensource/peanut-module-code/blob/dev/server/app/modules/peanut/article/route/app.php)。该路由实际依次登记Login、OfficialModule、Auth和OperationLog中间件。
+文章模块由独立模块应用维护，不随通用脚手架交付；以下链路适用于已采用该模块的应用。`POST /adminapi/v1/article/article/edit` 登记在[模块应用的文章路由](https://github.com/peanut-opensource/peanut-module-code/blob/dev/server/app/modules/peanut/article/route/app.php)。该路由实际依次登记Login、OfficialModule、Auth和OperationLog中间件。
 
 员工会话、Host和状态检查 → 模块检查 → 文章编辑权限 → ArticleController/CrudTrait::edit → ArticleValidate及允许/可写字段 → ArticleAdministration合同 → 服务核上下文和动作权限 → 事务内锁定分类、文章并核文件引用 → tenantOwnership Scope及模型写入检查 → 保存和响应 → 留痕及上下文恢复。
 
@@ -117,6 +117,8 @@ app/event.php保留AppInit、HttpRun、HttpEnd、LogLevel和LogWrite项，但默
 
 维护者首次在无消费者、所选 Core 无编译写者的窗口执行 `scripts/core-dev select --php-core-dir /absolute/php-core --web-core-dir /absolute/web-core --backend-env /absolute/server/.env`，再执行 `scripts/core-dev install --client web,platform`。`--client` 接受逗号分隔的 `web`、`platform`、`pc`、`uniapp`，省略时为 `all`；`install/link/status/link-status` 只处理所选 Web 客户端，PHP 仍使用所选本地 Core。多个客户端共用一次 Web Core 依赖安装和构建，客户端自身依赖须事先按各端原生锁准备。选择保存在当前工程忽略的 `.local/core-dev.json`，不含凭据；显式源码路径优先，其次复用已保存的源码选择。首次 `select` 缺少源码路径时，可复用 `peanut config` 已明确保存在 `.local/toolchain/host.json` 的 `core.php/core.web` 绝对路径，不推断相邻仓或私有 Project。host 的 Core 路径服务工具配置和本地发行输入，`core-dev.json` 服务源码联调；二者不互相回写，后续 config 不会改变已有源码选择。`select` 只保存选择，`install` 才通过原生 Composer path 和现有 Web 链接入口激活依赖，初次生成 Web dist；两步均不连接或迁移数据库。`scripts/core-dev status --client web,platform` 核实际链接。切换 Core 或刷新依赖前重新核运行消费者和 Core 写者，不能替换在途候选现场。
 
+切回固定包使用 `peanut core release --client web,platform`（脚本入口 `scripts/core-dev reset`）。PHP 按 `server/composer.lock` 恢复；若 Composer 记录已匹配但包文件仍缺失，只重装 `peanut-admin/core`。所选 Web 端逐一核对，已匹配固定包的端跳过安装；未选择的端保持原状。PHP 和所选端全部就绪后才清除本工程的源码选择；中途失败保留选择，已完成的恢复不会回滚。本地 Composer 投影只调整业务模块对 Core 的依赖，保留模块自身版本和应用对模块的版本约束；两者不兼容时由 Composer 报错。
+
 Core 安装和构建复用当前 Code 的 `project-env` 独立 PHP/Web scope，工具来自 `peanut config` 已准备的 `.local/toolchain/cores/php|web/host.json`。PHP 入口的环境文件检查、manifest 解析、Composer、服务登记与登记验证统一使用该 PHP scope，避免前后阶段使用不同解释器。入口不再以 Corepack 选择或下载 pnpm，也不固定调用应用的 Composer wrapper；缺少 scope、工具或 prepared 状态时明确失败，先显式配置准备。所选 Core manifest 的要求仍由 `project-env` 核对。源码选择可独立于发行 Core 路径，但更换来源或工具要求后需重新核对对应 scope 的配置与准备状态。
 
 从 Code 根使用已准备的 Web Core 工具启动现有 watch（只启动一个）：
@@ -131,14 +133,14 @@ python3 "$code_root/scripts/project-env" --root "$web_core" --state-root "$code_
 
 选择生效后，PHP 普通源码无需重新安装。`local-core-composer` 和 Core 选择配置共用本工程 `.local/core-links/php` 临界区，依赖/配置写入在持有记录时核原生 PID 与 canonical router 进程，运行中明确拒绝切换。OPcache、常驻 worker 或已加载类仍须由其 owner 按原运行合同刷新/重启，脚本不替别人重启服务。在已选 Web Core 根单独运行 `pnpm run watch`；它先构建，再持续编译各包，通过 Core 已有的 `scripts/local-core-writer.mjs` 保护输出写集。多客户端共享这一个编译写者，各自用原生开发入口读取已链接的 dist，不为每个客户端再获取同一 Core writer。Core 根与包级原生 build/watch 共用原记录，嵌套命令只复用活祖先进程凭据。安装、切换链接或刷新依赖前，先由实际 owner 关闭相关客户端和 Core watch；现有安装/选择入口仍保护 `.local/core-links/<client>/owner.json` 与 Core writer，不能在原生客户端运行期间手工换链接。这些入口保护正常工具调用，不承诺拦截任意手工链接写入、裸包管理器操作或绕入口启动的进程。异常强杀留下记录时先核 PID、实际进程和 Core 路径，由原 owner 确认空闲后清理该记录，不把别人的编译器停掉。
 
-各客户端配置独立：复制各自 `.env.example` 为本目录 `.env`，保留其中实际有用的字段。Web 和 Platform 各用根 `vite.config.ts`；`npm run dev` 直接启动 Vite，Web/Platform/UniApp 配置用原生 `loadEnv` 加载当前 mode，Nuxt 使用自己的 dotenv（默认 `.env`，可通过原生 `--dotenv` 显式选择）。环境变量遵循框架优先级，不再读取共享 `.local/host-client.env`、额外 selector 或拒绝普通父环境。UniApp 的 H5、小程序、custom、SSR 等 `dev:*` 直接运行原生 `uni`，保留原参数。启动不会安装依赖、改锁、构建或启动 Core watch。
+各客户端配置独立：复制各自 `.env.example` 为本目录 `.env`，保留其中实际有用的字段。Web 和 Platform 各用根 `vite.config.ts`；`pnpm run dev` 直接启动 Vite，Web/Platform/UniApp 配置用原生 `loadEnv` 加载当前 mode，Nuxt 使用自己的 dotenv（默认 `.env`，可通过原生 `--dotenv` 显式选择）。环境变量遵循框架优先级，不再读取共享 `.local/host-client.env`、额外 selector 或拒绝普通父环境。UniApp 的 H5、小程序、custom、SSR 等 `dev:*` 直接运行原生 `uni`，保留原参数。启动不会安装依赖、改锁、构建或启动 Core watch。
 
 | 客户端 | 原生开发入口 | 本目录配置 |
 | --- | --- | --- |
-| Web | `npm run dev` | `VITE_HOST`、`VITE_PORT`、`VITE_ALLOWED_HOSTS`、`VITE_OPEN_BROWSER`、`VITE_API_PROXY_TARGET`、`VITE_API_BASE_URL`、`VITE_DEPLOYMENT_MODE`、`REPORT` |
-| Platform | `npm run dev` | `VITE_HOST`、`VITE_PORT`、`VITE_ALLOWED_HOSTS`、`VITE_OPEN_BROWSER`、`VITE_API_PROXY_TARGET`、`VITE_API_BASE_URL` |
-| PC | `npm run dev` | `NUXT_HOST`、`NUXT_PORT`、`NUXT_DEV_PROXY_ORIGIN`、`NUXT_DEV_PROXY_TARGET`、`NUXT_PC_RENDER_MODE` 及 SSR/公开 runtime 配置，详见本目录示例 |
-| UniApp | `npm run dev:h5` 或所需 `dev:*` | `VITE_HOST`、`VITE_PORT`、`VITE_API_PROXY_TARGET`、`VITE_APP_BASE_URL` |
+| Web | `pnpm run dev` | `VITE_HOST`、`VITE_PORT`、`VITE_ALLOWED_HOSTS`、`VITE_OPEN_BROWSER`、`VITE_API_PROXY_TARGET`、`VITE_API_BASE_URL`、`VITE_DEPLOYMENT_MODE`、`REPORT` |
+| Platform | `pnpm run dev` | `VITE_HOST`、`VITE_PORT`、`VITE_ALLOWED_HOSTS`、`VITE_OPEN_BROWSER`、`VITE_API_PROXY_TARGET`、`VITE_API_BASE_URL` |
+| PC | `pnpm run dev` | `NUXT_HOST`、`NUXT_PORT`、`NUXT_DEV_PROXY_ORIGIN`、`NUXT_DEV_PROXY_TARGET`、`NUXT_PC_RENDER_MODE` 及 SSR/公开 runtime 配置，详见本目录示例 |
+| UniApp | `pnpm run dev:h5` 或所需 `dev:*` | `VITE_HOST`、`VITE_PORT`、`VITE_API_PROXY_TARGET`、`VITE_APP_BASE_URL` |
 
 端口由各客户端配置；维护者填写自己登记的实际端口。Docker 对外端口仍由 Docker 编排配置管理，不替换宿主客户端配置。文档站使用自己的原生 VitePress 命令及启动参数；`DOCS_PORT` 是编排监听选项。`PHP_PORT`、网关/HTTP/Redis 端口属于其服务，不进入浏览器配置。开发 API 通过同源路径代理到明确上游，代理保留原始 Host；不设置固定租户 Host，不在浏览器 JavaScript 中设置 Host。生产也使用同域名下的 API/资源路径，浏览器 API 前缀留空；UniApp 小程序/App 的绝对后端地址按实际终端另行配置。`VITE_` 和公开 runtime 字段会交付客户端，不能存放秘密。
 
@@ -146,17 +148,17 @@ python3 "$code_root/scripts/project-env" --root "$web_core" --state-root "$code_
 
 清理本地残留时逐对象核 owner、活跃进程、直接引用和恢复用途。已终态且能重建的临时输出或字节相同的重复副本可删除；有效配置先保全并核完整摘要。安装身份、凭据、数据库/上传备份、FAIL/UNKNOWN 现场、冻结候选、未知 owner 和活跃 PID/shim 保留，不清空整个 `.local`，不把旧证据批量改名为永久备份。旧自动化对已退役入口的引用按当前开发期测试政策保留，另行授权测试时再按最终设计处理。
 
-日常可变源码联调不构成候选资格：阶段候选通过冻结合同生成 PHP ZIP、Web 六个 TGZ，并由同格式模板 TGZ 创建 APP，按候选原生 Composer/npm 锁安装到 APP 自身 `vendor`/`node_modules`，必须拒绝维护者源码链接；正式交付再核适用公开包的最终内容、来源及原生正式锁。
+日常可变源码联调不构成候选资格：阶段候选通过冻结合同生成 PHP ZIP、Web 六个 TGZ，并由同格式模板 TGZ 创建 APP，按候选原生 Composer/pnpm 锁安装到 APP 自身 `vendor`/`node_modules`，必须拒绝维护者源码链接；正式交付再核适用公开包的最终内容、来源及原生正式锁。
 
-首次安装继续使用网页安装向导，控制台入口是 `php server/database/install.php`。首次空库检查、动态管理员/租户、模块选择、租户模块开通、健康检查和完成锁均由安装业务负责。结构通过官方 `migrate:run` 执行唯一 `server/database/migrations` 目录；动态身份创建后，官方 `seed:run --seed=InitialSeeder` 写默认数据并同步权限目录。种子从实际唯一默认租户读取身份，不依赖另一个 PDO 的会话变量；重复或部分初始化拒绝重放。安装完成身份位于 `server/private/installation/installed.json`，包含原生迁移版本与当前源码摘要，不能据此声称官方账本提供历史 checksum 验证。
+首次安装继续使用网页安装向导，控制台入口是 `php server/database/install.php`。首次空库检查、动态管理员/租户、模块选择、健康检查和完成锁均由安装业务负责。安装器汇集安装快照、宿主前向迁移和已选模块的 `backend.migrations`，由 ThinkPHP 原生执行器按版本顺序执行。动态身份创建后，通过 `seed:run --seed=InitialSeeder` 写宿主品牌默认值。Settings 和 File 各自提供原生种子，权限与菜单目录随模块激活同步。重复或部分初始化拒绝重放 Host 种子。安装完成身份位于 `server/private/installation/installed.json`，包含原生迁移版本与当前源码摘要，不能据此声称官方账本提供历史 checksum 验证。
 
 生成应用默认 `peanut create --demo=none`；显式 `--demo=workbench` 记录到应用manifest与 `peanut.demo.preset`，只在正常首次安装的原生锁内将稳定工作台示例写入实际默认租户的 `application.workbench-demo` 设置。工作台读取该持久记录并显示Demo标识；升级不播种，`scripts/seed-demo-data` 只提供 `--plan`，不提供安装后 `--apply`。该preset不启用下述演示账号模式或弱密码策略。
 
 既有 `server/database/seed-multi-tenant-demo.php` 仍保留专项演示数据能力；它与首次安装、脚手架开发库初始化是不同操作。需要该能力时，先按其既有 target/resource 准入及恢复合同核对明确目标，在对应后端环境配置 `PEANUT_DEMO_MODE`、演示租户邮件/密码/域名等所需值，再显式选择 `PHP_ENV_NAME` 并执行 `php server/database/seed-multi-tenant-demo.php --apply --default-host=<明确的default租户域名>`。它不负责选择工具、安装依赖、生成秘密或启动服务；不得向共享开发库重放旧演示配方，也不能把退出的聚合脚本当作当前初始化入口。
 
-数据库只采用 ThinkPHP 原生迁移和 `pa_migrations`（可由 database.migration_table 配置）。本次最终结构为唯一 `20261101000000_initial_baseline.php`，后续用 `php server/think migrate:create <Name>` 增加标准 PHP 迁移；初始基线明确不支持回滚。旧 baseline 覆盖、自研版本账本、schema:application 及历史 partial continuation 已退役。不存在自动清库、重建身份或旧数据库兼容路径。维护者迁移合同仅见Code源码仓`docs/maintenance/migration-protocols.md`，不随生成APP交付。
+安装基线在 `server/database/installation/20261101020000_initial_scaffold_baseline.php`，由应用安装快照固定并配合 `server/database/schema/baseline-schema.sql` 创建宿主初始表。宿主后续迁移位于 `server/database/migrations`，新建使用 `php server/think migrate:create <Name>`。初始基线不可逆，已执行迁移保持原版本和类名，后续变更新增迁移。
 
-模块安装/升级仍负责信任、依赖、锁、模块状态、目录和租户业务，结构变更由应用主目录原生迁移统一交付；不再读取模块私有 SQL 目录或 backend.migrations。安装执行原生 pending 迁移并核声明的自有表，缺失结构明确拒绝，不能把模块目录提升视为数据库交付。模块 schema 的新增/删除应在应用版本中审阅并交付，卸载保留原生迁移历史。
+模块通过 manifest 的 `backend.migrations` 声明自己的 `database/migrations`。安装或升级选定模块及必需依赖时，宿主先检查迁移身份、已应用版本与宿主前置条件，再由原生执行器运行待执行的模块迁移并核对自有表。宿主和模块共用 ThinkPHP 账本，默认是 `pa_migrations`。卸载保留迁移历史和默认保留的数据。模块作者入口见[模块开发与交付](../public/module-development.md)。
 
 开发 APP 吸收脚手架源码仍使用 CLI `peanut upgrade` 或 `scripts/scaffold-upgrade` 的固定模板、完整 inventory、来源摘要、三方比较、归属与显式冲突决策。源码 apply 不安装依赖、不构建客户端、不迁移数据库、不部署。`.peanut/scaffold-baseline` 是有效源码比较元数据，与已删除的数据库基线目录无关；APP 自有业务、秘密、配置与持久文件不进入自动覆盖。
 
@@ -170,7 +172,7 @@ SSR常驻Node为多个请求生成HTML，全局可变Token、租户、store或�
 
 公共 Layout 只消费既有网站公开配置；头像、昵称、登录和充值导航在 `MemberNavigation.client.vue` 中读取。新闻详情用请求级 `useAsyncData` 保存固定公开字段，匿名请求不携个人凭据，响应额外字段不进入新闻 payload。`ArticleFavorite.client.vue` 在浏览器消费既有鉴权详情接口中的收藏布尔值，收藏写入沿原权限接口；失败或失效个人会话保留可匿名阅读的正文。关于我们复用网站标题、logo、简介、slogan 和 copyright，不新增配置表。
 
-PC URL 为 `/`，物理产物仍放 `server/public/pc`；Admin、Platform、Mobile 和 PHP API 保留独立 Nginx location。在 `pc/.env`（或原生 `--dotenv` 选择的文件）/命令环境中设置 `NUXT_PC_RENDER_MODE=hybrid|spa`：Hybrid 执行 `npm run build` 并运行 `.output/server/index.mjs`；SPA 必须另用包含 `NUXT_PC_RENDER_MODE=spa` 的配置执行 `npm run generate`，只部署该次生成的完整 `.output/public`，无需 PC Node SSR 服务。当前部署选定 SPA，只消费同次 APP 发行生成的完整浏览器产物；SSR 常驻服务及 Hybrid 运行合同本批后置，不能将 Hybrid 的 public 目录当成完整 SPA。
+PC URL 为 `/`，物理产物仍放 `server/public/pc`；Admin、Platform、Mobile 和 PHP API 保留独立 Nginx location。在 `pc/.env`（或原生 `--dotenv` 选择的文件）/命令环境中设置 `NUXT_PC_RENDER_MODE=hybrid|spa`：Hybrid 执行 `pnpm run build` 并运行 `.output/server/index.mjs`；SPA 必须另用包含 `NUXT_PC_RENDER_MODE=spa` 的配置执行 `pnpm run generate`，只部署该次生成的完整 `.output/public`，无需 PC Node SSR 服务。当前部署选定 SPA，只消费同次 APP 发行生成的完整浏览器产物；SSR 常驻服务及 Hybrid 运行合同本批后置，不能将 Hybrid 的 public 目录当成完整 SPA。
 
 hybrid公开首屏、浏览器个人态、代理、缓存、退出及完整SPA模式需要真实HTTP/浏览器验证。类型检查、源码构建或模拟上游不能证明生产PHP、数据库、CDN及实际终端正确。发布前另核各依赖支持范围，不把开发标识当发布版本。
 

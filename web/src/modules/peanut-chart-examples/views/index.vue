@@ -1,14 +1,17 @@
 <template>
-  <PageContent class="chart-examples">
+  <PageContent class="chart-examples pa-page-stack">
     <PageHeader>
       <h1>图表示例</h1>
       <p class="pa-page-header__description">
         静态演示数据，不代表业务统计。示例可独立安装和卸载。
       </p>
     </PageHeader>
-    <el-space class="chart-examples__controls" wrap>
+    <el-space wrap>
       <el-switch v-model="loading" active-text="加载状态" />
       <el-switch v-model="dark" active-text="深色主题" />
+      <el-button :disabled="!lineChartReady || loading" @click="resetZoom"
+        >重置缩放</el-button
+      >
       <el-button :disabled="!lineChartReady || loading" @click="exportImage"
         >导出折线图 PNG</el-button
       >
@@ -41,15 +44,16 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, shallowRef, watch, type ComponentPublicInstance } from 'vue';
+  import { computed, ref, shallowRef, type ComponentPublicInstance } from 'vue';
   import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { Chart, type EChartsOption } from '@peanut-admin/peanut-chart/charts';
-  import useThemes from '@/hooks/themes';
+  import { useAppStore } from '@/store';
+  import downloadChartPng from '../src/png-download';
 
-  const { isDark } = useThemes();
-  const dark = ref(isDark.value);
-  watch(isDark, (value) => {
-    dark.value = value;
+  const app = useAppStore();
+  const dark = computed({
+    get: () => app.theme === 'dark',
+    set: (enabled: boolean) => app.toggleTheme(enabled),
   });
   const loading = ref(false);
   const lineChartReady = ref(false);
@@ -62,12 +66,25 @@
   const onChartClick = (event: { name?: string; seriesName?: string }) => {
     interaction.value = `已点击：${event.seriesName || ''} ${event.name || ''}`;
   };
+  const resetZoom = () => {
+    if (!lineChart.value || !lineChartReady.value || loading.value) return;
+    try {
+      // vue-echarts exposes the native ECharts dispatchAction method.
+      lineChart.value.dispatchAction({ type: 'restore' });
+      interaction.value = '折线图已恢复完整范围';
+    } catch {
+      interaction.value = '重置缩放失败，请重试';
+    }
+  };
+
   const exportImage = () => {
     if (!lineChart.value || !lineChartReady.value || loading.value) return;
-    const link = document.createElement('a');
-    link.href = lineChart.value.getDataURL({ type: 'png', pixelRatio: 2 });
-    link.download = 'chart-example.png';
-    link.click();
+    try {
+      downloadChartPng(lineChart.value);
+      interaction.value = 'PNG 下载已触发';
+    } catch {
+      interaction.value = '导出 PNG 失败，请重试';
+    }
   };
 
   const categories = ['周一', '周二', '周三', '周四', '周五'];
@@ -195,9 +212,6 @@
 </script>
 
 <style scoped>
-  .chart-examples__controls {
-    margin: 16px 0;
-  }
   .chart-examples__card {
     margin-bottom: 16px;
   }

@@ -1,4 +1,5 @@
 export default {
+  'officialSettings.description': '查看当前租户可用的设置并更新允许修改的配置。',
   'officialSettings.title': '设置',
   'officialSettings.view': '设置列表',
   'officialSettings.count': '{count} 项设置',

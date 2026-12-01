@@ -14,18 +14,18 @@ use think\facade\Route;
 
 if (($peanutRouteApplication ?? null) === 'adminapi') {
     Route::group(function (): void {
-        Route::get('peanut.notification.channel.detail', [NoticeChannelController::class, 'detail']);
-        Route::post('peanut.notification.channel.save', [NoticeChannelController::class, 'save']);
-        Route::get('peanut.notification.log.list', [NoticeLogController::class, 'lists']);
-        Route::get('peanut.notification.log.detail', [NoticeLogController::class, 'detail']);
-        Route::get('peanut.notification.scene.list', [NoticeSceneController::class, 'lists']);
-        Route::get('peanut.notification.scene.detail', [NoticeSceneController::class, 'detail']);
-        Route::post('peanut.notification.scene.save', [NoticeSceneController::class, 'save']);
-        Route::get('api/v1/notifications', [NotificationInboxController::class, 'index'])
+        Route::get('v1/notification/notice-channel/detail', [NoticeChannelController::class, 'detail'])->option(['peanut_permission' => 'peanut.notification.channel.detail']);
+        Route::post('v1/notification/notice-channel/save', [NoticeChannelController::class, 'save'])->option(['peanut_permission' => 'peanut.notification.channel.save']);
+        Route::get('v1/notification/notice-log/lists', [NoticeLogController::class, 'lists'])->option(['peanut_permission' => 'peanut.notification.log.list']);
+        Route::get('v1/notification/notice-log/detail', [NoticeLogController::class, 'detail'])->option(['peanut_permission' => 'peanut.notification.log.detail']);
+        Route::get('v1/notification/notice-scene/lists', [NoticeSceneController::class, 'lists'])->option(['peanut_permission' => 'peanut.notification.scene.list']);
+        Route::get('v1/notification/notice-scene/detail', [NoticeSceneController::class, 'detail'])->option(['peanut_permission' => 'peanut.notification.scene.detail']);
+        Route::post('v1/notification/notice-scene/save', [NoticeSceneController::class, 'save'])->option(['peanut_permission' => 'peanut.notification.scene.save']);
+        Route::get('v1/notification/notification-inbox/index', [NotificationInboxController::class, 'index'])
             ->option(['peanut_permission' => 'peanut.notification.inbox.read']);
-        Route::post('api/v1/notifications/:messageKey/read', [NotificationInboxController::class, 'markRead'])
+        Route::post('v1/notification/notification-inbox/mark-read/:messageKey', [NotificationInboxController::class, 'markRead'])
             ->option(['peanut_permission' => 'peanut.notification.inbox.manage']);
-        Route::post('api/v1/notifications/bulk', [NotificationInboxController::class, 'bulk'])
+        Route::post('v1/notification/notification-inbox/bulk', [NotificationInboxController::class, 'bulk'])
             ->option(['peanut_permission' => 'peanut.notification.inbox.manage']);
     })->middleware(LoginMiddleware::class)
         ->middleware(OfficialModuleMiddleware::class, 'peanut.notification', 'http.admin')

@@ -25,10 +25,21 @@ final readonly class WorkflowHttpContext
         return AuthorizedOperationContext::fromDecision(AuthorizationDecision::allow($tenant, $resource, $operation, [], hash('sha256', $tenant->requestId . ':' . $permission . ':' . $operation . ':' . $tenant->authorizationRevision)));
     }
 
-    public function optionalOperation(string $permission, string $resource, string $operation): ?AuthorizedOperationContext
+    public function taskOperation(string $action): AuthorizedOperationContext
+    {
+        $tenant = $this->current->tenantAdmin();
+        if (!class_exists(\PeanutAdmin\Modules\Task\Contract\TaskJobService::class)
+            || !\PeanutAdmin\Modules\Task\Contract\TaskJobService::permits($this->authorization, $tenant, $action)) {
+            throw WorkflowException::assignmentDenied();
+        }
+        return AuthorizedOperationContext::fromDecision(AuthorizationDecision::allow($tenant, 'peanut.task-job',
+            $action === 'read' ? 'read' : 'manage', [], hash('sha256', $tenant->requestId . ':task:' . $action . ':' . $tenant->authorizationRevision)));
+    }
+
+    public function optionalTaskOperation(string $action): ?AuthorizedOperationContext
     {
         try {
-            return $this->operation($permission, $resource, $operation);
+            return $this->taskOperation($action);
         } catch (WorkflowException $exception) {
             if ($exception->httpStatus === 403) {
                 return null;

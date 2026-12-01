@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "key": "peanut.collaboration",
-  "name": "Document Collaboration",
+  "name": "文档协同",
   "description": "Authenticated native collaboration rooms with batched Document persistence and immutable save targets.",
-  "version": "1.0.18",
+  "version": "1.0.21-rc.5",
   "kernel_constraint": "^1.0",
   "license": "Apache-2.0",
   "php_package": "peanut-business/peanut-collaboration",
@@ -14,7 +14,7 @@
     },
     {
       "module_key": "peanut.document",
-      "version": "^1.0.2"
+      "version": "^1.0.26"
     },
     {
       "module_key": "peanut.file",
@@ -51,9 +51,6 @@
       "pa_collaboration_connection",
       "pa_collaboration_admission",
       "pa_collaboration_barrier"
-    ],
-    "retired_tables": [
-      "pa_collaboration_runtime"
     ]
   },
   "contracts": {

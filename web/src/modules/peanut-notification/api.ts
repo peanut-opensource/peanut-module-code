@@ -81,13 +81,13 @@ export interface NoticeSceneRecord {
 
 export function getNoticeSceneList() {
   return axios.get<{ list: NoticeSceneRecord[]; total: number }>(
-    '/adminapi/peanut.notification.scene.list'
+    '/adminapi/v1/notification/notice-scene/lists'
   );
 }
 
 export function getNoticeSceneDetail(id: number) {
   return axios.get<NoticeSceneRecord>(
-    '/adminapi/peanut.notification.scene.detail',
+    '/adminapi/v1/notification/notice-scene/detail',
     {
       params: { id },
     }
@@ -100,14 +100,14 @@ export function saveNoticeScene(
     'id' | 'sms_template_id' | 'sms_content' | 'sms_status'
   >
 ) {
-  return axios.post('/adminapi/peanut.notification.scene.save', data);
+  return axios.post('/adminapi/v1/notification/notice-scene/save', data);
 }
 
 export type ChannelSection = 'sms_default' | 'sms_aliyun' | 'sms_tencent';
 
 export async function getNoticeChannelDetail() {
   const response = await axios.get<unknown>(
-    '/adminapi/peanut.notification.channel.detail'
+    '/adminapi/v1/notification/notice-channel/detail'
   );
   if (!isNoticeChannelDetail(response.data)) {
     // Do not include raw channel configuration or secret fields in errors.
@@ -120,7 +120,7 @@ export function saveNoticeChannel(
   section: ChannelSection,
   data: Record<string, unknown>
 ) {
-  return axios.post('/adminapi/peanut.notification.channel.save', {
+  return axios.post('/adminapi/v1/notification/notice-channel/save', {
     section,
     ...data,
   });
@@ -161,7 +161,7 @@ export function getNoticeLogList(params?: {
   page_size?: number;
 }) {
   return axios.get<PageData<NoticeLogRecord>>(
-    '/adminapi/peanut.notification.log.list',
+    '/adminapi/v1/notification/notice-log/lists',
     {
       params,
     }
@@ -170,7 +170,7 @@ export function getNoticeLogList(params?: {
 
 export function getNoticeLogDetail(id: number) {
   return axios.get<NoticeLogRecord>(
-    '/adminapi/peanut.notification.log.detail',
+    '/adminapi/v1/notification/notice-log/detail',
     {
       params: { id },
     }

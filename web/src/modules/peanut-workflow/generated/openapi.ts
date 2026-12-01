@@ -4,21 +4,71 @@ import type { Client, ClientOptions } from 'openapi-fetch';
 import type { paths } from '@/generated/openapi';
 
 export interface ModuleApiOperations {
-  getWorkflowStartSummary: paths['/adminapi/api/v1/workflow/definitions/{moduleKey}/{workflowKey}/summary']['get'];
-  getWorkflowFrozenMaterials: paths['/adminapi/api/v1/workflow/instances/{instanceKey}/materials']['get'];
-  getWorkflowEvents: paths['/adminapi/api/v1/workflow/instances/{instanceKey}/events']['get'];
-  getWorkflowNotificationDiagnostics: paths['/adminapi/api/v1/workflow/instances/{instanceKey}/notifications']['get'];
-  recoverWorkflowNotification: paths['/adminapi/api/v1/workflow/instances/{instanceKey}/notifications/recover']['post'];
+  listWorkflowDefinitions: paths['/adminapi/v1/workflow/workflow-definition/index']['get'];
+  getWorkflowDesignerDefinition: paths['/adminapi/v1/workflow/workflow-definition/detail/{moduleKey}/{workflowKey}']['get'];
+  getWorkflowDesignerScenario: paths['/adminapi/v1/workflow/workflow-definition/scenario/{moduleKey}/{workflowKey}']['get'];
+  saveWorkflowDesignerDraft: paths['/adminapi/v1/workflow/workflow-definition/save-draft/{moduleKey}/{workflowKey}']['put'];
+  validateWorkflowDesignerGraph: paths['/adminapi/v1/workflow/workflow-definition/validate-graph']['post'];
+  previewWorkflowDesignerGraph: paths['/adminapi/v1/workflow/workflow-definition/preview']['post'];
+  publishWorkflowDesignerDefinition: paths['/adminapi/v1/workflow/workflow-definition/publish/{moduleKey}/{workflowKey}']['post'];
+  activateWorkflowDesignerDefinition: paths['/adminapi/v1/workflow/workflow-definition/activate/{moduleKey}/{workflowKey}']['post'];
+  retireWorkflowDesignerDefinition: paths['/adminapi/v1/workflow/workflow-definition/retire/{moduleKey}/{workflowKey}']['post'];
+  getWorkflowStartSummary: paths['/adminapi/v1/workflow/workflow/summary/{moduleKey}/{workflowKey}']['get'];
+  startWorkflowInstance: paths['/adminapi/v1/workflow/workflow/start']['post'];
+  getWorkflowInbox: paths['/adminapi/v1/workflow/workflow/inbox']['get'];
+  getWorkflowRuntimeInstance: paths['/adminapi/v1/workflow/workflow/instance/{instanceKey}']['get'];
+  claimWorkflowTask: paths['/adminapi/v1/workflow/workflow/claim/{workItemKey}']['post'];
+  releaseWorkflowTask: paths['/adminapi/v1/workflow/workflow/release/{workItemKey}']['post'];
+  decideWorkflowTask: paths['/adminapi/v1/workflow/workflow/decide/{workItemKey}']['post'];
+  completeWorkflowTask: paths['/adminapi/v1/workflow/workflow/complete/{workItemKey}']['post'];
+  returnWorkflowTask: paths['/adminapi/v1/workflow/workflow/return-task/{workItemKey}']['post'];
+  resubmitWorkflowTask: paths['/adminapi/v1/workflow/workflow/resubmit/{workItemKey}']['post'];
+  getWorkflowTaskDiagnostics: paths['/adminapi/v1/workflow/workflow/diagnostics/{instanceKey}']['get'];
+  reconcileWorkflowServiceTask: paths['/adminapi/v1/workflow/workflow/reconcile/{instanceKey}']['post'];
+  recoverWorkflowServiceTask: paths['/adminapi/v1/workflow/workflow/recover/{instanceKey}']['post'];
+  withdrawWorkflowInstance: paths['/adminapi/v1/workflow/workflow/withdraw/{instanceKey}']['post'];
+  terminateWorkflowInstance: paths['/adminapi/v1/workflow/workflow/terminate/{instanceKey}']['post'];
+  retryBlockedWorkflowInstance: paths['/adminapi/v1/workflow/workflow/retry/{instanceKey}']['post'];
+  reassignWorkflowPendingItem: paths['/adminapi/v1/workflow/workflow/reassign/{instanceKey}']['post'];
+  getWorkflowFrozenMaterials: paths['/adminapi/v1/workflow/workflow/materials/{instanceKey}']['get'];
+  getWorkflowEvents: paths['/adminapi/v1/workflow/workflow/events/{instanceKey}']['get'];
+  getWorkflowNotificationDiagnostics: paths['/adminapi/v1/workflow/workflow/notification-diagnostics/{instanceKey}']['get'];
+  recoverWorkflowNotification: paths['/adminapi/v1/workflow/workflow/recover-notification/{instanceKey}']['post'];
 }
 
 export function createModuleApi(client: Client<paths>) {
   const pathClient = wrapAsPathBasedClient(client);
   return {
-    getWorkflowStartSummary: pathClient['/adminapi/api/v1/workflow/definitions/{moduleKey}/{workflowKey}/summary'].GET,
-    getWorkflowFrozenMaterials: pathClient['/adminapi/api/v1/workflow/instances/{instanceKey}/materials'].GET,
-    getWorkflowEvents: pathClient['/adminapi/api/v1/workflow/instances/{instanceKey}/events'].GET,
-    getWorkflowNotificationDiagnostics: pathClient['/adminapi/api/v1/workflow/instances/{instanceKey}/notifications'].GET,
-    recoverWorkflowNotification: pathClient['/adminapi/api/v1/workflow/instances/{instanceKey}/notifications/recover'].POST,
+    listWorkflowDefinitions: pathClient['/adminapi/v1/workflow/workflow-definition/index'].GET,
+    getWorkflowDesignerDefinition: pathClient['/adminapi/v1/workflow/workflow-definition/detail/{moduleKey}/{workflowKey}'].GET,
+    getWorkflowDesignerScenario: pathClient['/adminapi/v1/workflow/workflow-definition/scenario/{moduleKey}/{workflowKey}'].GET,
+    saveWorkflowDesignerDraft: pathClient['/adminapi/v1/workflow/workflow-definition/save-draft/{moduleKey}/{workflowKey}'].PUT,
+    validateWorkflowDesignerGraph: pathClient['/adminapi/v1/workflow/workflow-definition/validate-graph'].POST,
+    previewWorkflowDesignerGraph: pathClient['/adminapi/v1/workflow/workflow-definition/preview'].POST,
+    publishWorkflowDesignerDefinition: pathClient['/adminapi/v1/workflow/workflow-definition/publish/{moduleKey}/{workflowKey}'].POST,
+    activateWorkflowDesignerDefinition: pathClient['/adminapi/v1/workflow/workflow-definition/activate/{moduleKey}/{workflowKey}'].POST,
+    retireWorkflowDesignerDefinition: pathClient['/adminapi/v1/workflow/workflow-definition/retire/{moduleKey}/{workflowKey}'].POST,
+    getWorkflowStartSummary: pathClient['/adminapi/v1/workflow/workflow/summary/{moduleKey}/{workflowKey}'].GET,
+    startWorkflowInstance: pathClient['/adminapi/v1/workflow/workflow/start'].POST,
+    getWorkflowInbox: pathClient['/adminapi/v1/workflow/workflow/inbox'].GET,
+    getWorkflowRuntimeInstance: pathClient['/adminapi/v1/workflow/workflow/instance/{instanceKey}'].GET,
+    claimWorkflowTask: pathClient['/adminapi/v1/workflow/workflow/claim/{workItemKey}'].POST,
+    releaseWorkflowTask: pathClient['/adminapi/v1/workflow/workflow/release/{workItemKey}'].POST,
+    decideWorkflowTask: pathClient['/adminapi/v1/workflow/workflow/decide/{workItemKey}'].POST,
+    completeWorkflowTask: pathClient['/adminapi/v1/workflow/workflow/complete/{workItemKey}'].POST,
+    returnWorkflowTask: pathClient['/adminapi/v1/workflow/workflow/return-task/{workItemKey}'].POST,
+    resubmitWorkflowTask: pathClient['/adminapi/v1/workflow/workflow/resubmit/{workItemKey}'].POST,
+    getWorkflowTaskDiagnostics: pathClient['/adminapi/v1/workflow/workflow/diagnostics/{instanceKey}'].GET,
+    reconcileWorkflowServiceTask: pathClient['/adminapi/v1/workflow/workflow/reconcile/{instanceKey}'].POST,
+    recoverWorkflowServiceTask: pathClient['/adminapi/v1/workflow/workflow/recover/{instanceKey}'].POST,
+    withdrawWorkflowInstance: pathClient['/adminapi/v1/workflow/workflow/withdraw/{instanceKey}'].POST,
+    terminateWorkflowInstance: pathClient['/adminapi/v1/workflow/workflow/terminate/{instanceKey}'].POST,
+    retryBlockedWorkflowInstance: pathClient['/adminapi/v1/workflow/workflow/retry/{instanceKey}'].POST,
+    reassignWorkflowPendingItem: pathClient['/adminapi/v1/workflow/workflow/reassign/{instanceKey}'].POST,
+    getWorkflowFrozenMaterials: pathClient['/adminapi/v1/workflow/workflow/materials/{instanceKey}'].GET,
+    getWorkflowEvents: pathClient['/adminapi/v1/workflow/workflow/events/{instanceKey}'].GET,
+    getWorkflowNotificationDiagnostics: pathClient['/adminapi/v1/workflow/workflow/notification-diagnostics/{instanceKey}'].GET,
+    recoverWorkflowNotification: pathClient['/adminapi/v1/workflow/workflow/recover-notification/{instanceKey}'].POST,
   };
 }
 

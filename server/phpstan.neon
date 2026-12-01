@@ -1,0 +1,13 @@
+parameters:
+    customRulesetUsed: true
+    paths:
+        - app/modules
+        - app/adminapi
+        - app/api
+    reportUnmatchedIgnoredErrors: true
+
+services:
+    -
+        class: PeanutAdmin\PHPStan\Rules\TenantRawQueryRule
+        tags:
+            - phpstan.rules.rule

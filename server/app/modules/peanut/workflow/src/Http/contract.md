@@ -1,6 +1,6 @@
 # Workflow graph and HTTP contract
 
-The only graph protocol is `contract_version: 2`. Member IDs, definition IDs and business keys are JSON strings. Revisions, sequence numbers and protocol versions are JSON integers. HTTP payloads reject undeclared fields. All persistent writes require `Idempotency-Key`; PUT draft and publish use the same rule. Replaying a key with a different body conflicts; replay still checks current access. Responses use `{data,meta:{request_id}}`; lists add `page,page_size,total` to meta. The admin prefix is `/adminapi/api/v1/workflow`.
+The only graph protocol is `contract_version: 2`. Member IDs, definition IDs and business keys are JSON strings. Revisions, sequence numbers and protocol versions are JSON integers. HTTP payloads reject undeclared fields. All persistent writes require `Idempotency-Key`; PUT draft and publish use the same rule. Replaying a key with a different body conflicts; replay still checks current access. Responses use `{data,meta:{request_id}}`; lists add `page,page_size,total` to meta. The admin prefix is `/adminapi/v1/workflow`.
 
 The trusted Module registry selects scenarios by module/workflow, checks the business object, current owner and department, and supplies typed fields and local actions. No HTTP value selects a class. Graph values do not grant permissions. Layout is separate and excluded from the execution hash.
 

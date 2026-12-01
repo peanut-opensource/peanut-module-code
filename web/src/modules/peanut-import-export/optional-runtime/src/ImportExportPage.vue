@@ -1,12 +1,31 @@
 <script setup lang="ts">
+  import { ArrowDown } from '@element-plus/icons-vue';
   import {
     ElAlert,
     ElButton,
     ElCard,
+    ElCollapse,
+    ElCollapseItem,
+    ElForm,
+    ElFormItem,
+    ElIcon,
+    ElSelect,
+    ElOption,
+    ElTable,
+    ElTableColumn,
+    ElProgress,
+    ElTag,
+    ElDropdown,
+    ElDropdownMenu,
+    ElDropdownItem,
+    ElCheckbox,
     ElEmpty,
     ElInput,
     ElPagination,
+    ElDialog,
   } from 'element-plus';
+  import { PageContent, PageHeader, PageToolbar } from '@peanut-admin/ui-vue';
+  import { useMediaQuery } from '@vueuse/core';
   import { computed, onMounted, ref } from 'vue';
   import { useI18n } from 'vue-i18n';
   import { useImportExportRuntime } from './runtime';
@@ -18,7 +37,34 @@
   const inputFileKey = ref('');
   const mappingJson = ref('{}');
   const formError = ref('');
+  const errorPreviewVisible = ref(false);
+  const openErrorPreview = async (fileKey: string) => {
+    errorPreviewVisible.value = false;
+    await runtime.previewErrors(fileKey);
+    errorPreviewVisible.value = state.errorPreview?.fileKey === fileKey;
+  };
+  const narrow = useMediaQuery('(max-width: 768px)');
+  const visibleColumns = ref(['direction', 'progress', 'rows', 'expires']);
+  const optionalColumns = ['direction', 'progress', 'rows', 'expires'];
+  const toggleColumn = (column: string) => {
+    visibleColumns.value = visibleColumns.value.includes(column)
+      ? visibleColumns.value.filter((item) => item !== column)
+      : [...visibleColumns.value, column];
+  };
+  const selectFile = (fileKey: string) => {
+    inputFileKey.value = fileKey;
+  };
   const busy = computed(() => state.loading || state.mutating);
+  const mutationLocked = computed(
+    () =>
+      state.actionFeedback?.kind === 'unknown' ||
+      state.actionFeedback?.refreshFailed === true
+  );
+  const feedbackMessage = computed(() =>
+    state.actionFeedback?.kind === 'unknown'
+      ? t('importExport.actionUnknown')
+      : t('importExport.actionAccepted')
+  );
   const errorMessage = computed(() => {
     const messages: Record<number, string> = {
       401: 'importExport.error401',
@@ -34,8 +80,17 @@
     state.page = page;
     return runtime.load();
   };
-  const canCreate = computed(runtime.canCreate);
+  const cancelOperation = (operationKey: string) => {
+    const operation = state.items.find(
+      (item) => item.operationKey === operationKey
+    );
+    if (operation) return runtime.cancel(operation);
+    return Promise.resolve();
+  };
+  const canImport = computed(() => runtime.canCreate('import'));
+  const canExport = computed(() => runtime.canCreate('export'));
   const canCancel = computed(runtime.canCancel);
+  const canDownload = computed(runtime.canDownload);
   const statuses = [
     'queued',
     'running',
@@ -72,87 +127,171 @@
 </script>
 
 <template>
-  <div class="container import-export-page">
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ t('importExport.title') }}</h1>
+      <p class="pa-page-header__description">
+        {{ t('importExport.description') }}
+      </p>
+    </PageHeader>
     <ElCard class="general-card" shadow="never">
-      <template #header>
-        <div class="operations-header">
-          <div
-            ><h1>{{ t('importExport.title') }}</h1
-            ><p>{{ t('importExport.description') }}</p></div
+      <slot
+        v-if="canImport"
+        name="submission"
+        :disabled="busy || mutationLocked"
+      />
+      <ElCollapse v-if="canImport || canExport">
+        <ElCollapseItem name="create" title="高级任务提交">
+          <section
+            class="submission"
+            :aria-label="t('importExport.createDescription')"
           >
-          <ElButton
-            :loading="state.loading"
-            :disabled="busy"
-            @click="runtime.load"
-            >{{ t('importExport.refresh') }}</ElButton
-          >
-        </div>
-      </template>
-      <section
-        v-if="canCreate"
-        class="submission"
-        :aria-label="t('importExport.createDescription')"
-      >
-        <p class="hint">{{ t('importExport.createDescription') }}</p>
-        <label
-          >{{ t('importExport.provider')
-          }}<ElInput
-            v-model="providerKey"
-            :disabled="busy"
-            :placeholder="t('importExport.providerPlaceholder')"
-            v-bind="{ ariaLabel: t('importExport.provider') }"
-        /></label>
-        <label
-          >{{ t('importExport.file')
-          }}<ElInput
-            v-model="inputFileKey"
-            :disabled="busy"
-            :placeholder="t('importExport.filePlaceholder')"
-            v-bind="{ ariaLabel: t('importExport.file') }"
-        /></label>
-        <label
-          >{{ t('importExport.mapping')
-          }}<ElInput
-            v-model="mappingJson"
-            type="textarea"
-            :disabled="busy"
-            placeholder='{"CSV heading":"column_key"}'
-            v-bind="{ ariaLabel: t('importExport.mapping') }"
-        /></label>
-        <ElAlert
-          v-if="formError"
-          :title="formError"
-          type="warning"
-          :closable="false"
-        />
-        <div class="operations-actions">
-          <ElButton
-            type="primary"
-            :disabled="busy || !providerKey.trim() || !inputFileKey.trim()"
-            @click="submitImport"
-            >{{ t('importExport.import') }}</ElButton
-          >
-          <ElButton
-            :disabled="busy || !providerKey.trim()"
-            @click="runtime.submitExport(providerKey.trim())"
-            >{{ t('importExport.export') }}</ElButton
-          >
-        </div>
-      </section>
-      <div
-        class="status-filters"
-        role="group"
-        :aria-label="t('importExport.status')"
-      >
-        <ElButton
-          v-for="status in statuses"
-          :key="status"
-          :disabled="busy"
-          :type="state.status === status ? 'primary' : 'default'"
-          @click="runtime.setStatus(status)"
-          >{{ t(`importExport.status.${status}`) }}</ElButton
+            <p class="hint"
+              >{{
+                t('importExport.createDescription')
+              }}
+              仅支持当前应用已登记并授权的
+              provider；此处不代表所有业务均已开放导入。</p
+            >
+            <label
+              >{{ t('importExport.provider')
+              }}<ElInput
+                v-model="providerKey"
+                :disabled="busy"
+                :placeholder="t('importExport.providerPlaceholder')"
+                v-bind="{ ariaLabel: t('importExport.provider') }"
+            /></label>
+            <label
+              >{{ t('importExport.file')
+              }}<ElInput
+                v-model="inputFileKey"
+                :disabled="busy"
+                :placeholder="t('importExport.filePlaceholder')"
+                v-bind="{ ariaLabel: t('importExport.file') }"
+            /></label>
+            <slot name="file-picker" :select="selectFile" :disabled="busy" />
+            <label
+              >{{ t('importExport.mapping')
+              }}<ElInput
+                v-model="mappingJson"
+                type="textarea"
+                :disabled="busy"
+                placeholder='{"CSV heading":"column_key"}'
+                v-bind="{ ariaLabel: t('importExport.mapping') }"
+            /></label>
+            <ElAlert
+              v-if="formError"
+              :title="formError"
+              type="warning"
+              :closable="false"
+            />
+            <div class="operations-actions">
+              <ElButton
+                v-if="canImport"
+                type="primary"
+                :disabled="
+                  busy ||
+                  mutationLocked ||
+                  !providerKey.trim() ||
+                  !inputFileKey.trim()
+                "
+                @click="submitImport"
+                >{{ t('importExport.import') }}</ElButton
+              >
+              <ElButton
+                v-if="canExport"
+                :disabled="busy || mutationLocked || !providerKey.trim()"
+                @click="runtime.submitExport(providerKey.trim())"
+                >{{ t('importExport.export') }}</ElButton
+              >
+            </div>
+          </section>
+        </ElCollapseItem>
+      </ElCollapse>
+      <PageToolbar class="pa-page-query" :label="t('importExport.status')">
+        <ElForm class="pa-page-filters" label-position="left"
+          ><ElFormItem :label="t('importExport.status')">
+            <ElSelect
+              :model-value="state.status"
+              :disabled="busy"
+              @change="runtime.setStatus"
+              ><ElOption
+                v-for="status in statuses"
+                :key="status"
+                :label="t(`importExport.status.${status}`)"
+                :value="status"
+            /></ElSelect> </ElFormItem
+        ></ElForm>
+      </PageToolbar>
+      <div class="pa-page-results-toolbar pa-page-results-toolbar--standalone">
+        <div class="pa-page-results-title"
+          ><h2>{{ t('importExport.taskList') }}</h2
+          ><span>{{ state.total }} 条</span></div
         >
+        <div class="pa-page-results-actions pa-page-results-actions--right">
+          <ElDropdown trigger="click">
+            <ElButton>
+              {{ t('importExport.tableActions') }}
+              <ElIcon class="el-icon--right"><ArrowDown /></ElIcon>
+            </ElButton>
+            <template #dropdown>
+              <ElDropdownMenu>
+                <ElDropdownItem :disabled="busy" @click="runtime.load">
+                  {{ t('importExport.refresh') }}
+                </ElDropdownItem>
+              </ElDropdownMenu>
+            </template>
+          </ElDropdown>
+          <ElDropdown trigger="click" :hide-on-click="false"
+            ><ElButton>显示列</ElButton
+            ><template #dropdown
+              ><ElDropdownMenu
+                ><ElDropdownItem v-for="column in optionalColumns" :key="column"
+                  ><ElCheckbox
+                    :model-value="visibleColumns.includes(column)"
+                    :label="column"
+                    :value="column"
+                    @change="toggleColumn(column)"
+                    >{{ t(`importExport.${column}`) }}</ElCheckbox
+                  ></ElDropdownItem
+                ></ElDropdownMenu
+              ></template
+            ></ElDropdown
+          >
+        </div>
       </div>
+      <ElAlert
+        v-if="state.actionFeedback"
+        :title="feedbackMessage"
+        :type="state.actionFeedback.kind === 'accepted' ? 'success' : 'warning'"
+        :closable="false"
+        show-icon
+      >
+        <p v-if="state.actionFeedback.operationKey">
+          {{ t('importExport.actionOperationKey') }}:
+          {{ state.actionFeedback.operationKey }}
+        </p>
+        <p v-if="state.actionFeedback.taskJobKey">
+          {{ t('importExport.actionTaskKey') }}:
+          {{ state.actionFeedback.taskJobKey }}
+        </p>
+        <p v-if="state.actionFeedback.requestId">
+          {{ t('importExport.requestId') }}:
+          {{ state.actionFeedback.requestId }}
+        </p>
+        <p v-if="state.actionFeedback.refreshFailed">{{
+          t('importExport.actionRefreshFailed')
+        }}</p>
+        <ElButton
+          v-if="
+            state.actionFeedback.kind === 'unknown' &&
+            state.actionFeedback.verifiedRead
+          "
+          type="warning"
+          @click="runtime.acknowledgeUnknown"
+          >{{ t('importExport.actionReviewed') }}</ElButton
+        >
+      </ElAlert>
       <ElAlert
         v-if="state.error"
         :title="errorMessage"
@@ -160,113 +299,211 @@
         :closable="false"
         show-icon
       >
+        <p>{{ state.error.message }}</p>
         <p v-if="state.error.requestId"
           >{{ t('importExport.requestId') }}: {{ state.error.requestId }}</p
         >
       </ElAlert>
-      <div v-else-if="state.loading" class="loading-state" role="status">{{
-        t('importExport.loading')
-      }}</div>
-      <ElEmpty
-        v-else-if="state.items.length === 0"
-        :description="t('importExport.empty')"
-      />
-      <div v-else class="table-wrap">
-        <table>
-          <thead
-            ><tr
-              ><th>{{ t('importExport.provider') }}</th
-              ><th>{{ t('importExport.direction') }}</th
-              ><th>{{ t('importExport.status') }}</th
-              ><th>{{ t('importExport.progress') }}</th
-              ><th>{{ t('importExport.rows') }}</th
-              ><th>{{ t('importExport.expires') }}</th
-              ><th>{{ t('importExport.actions') }}</th></tr
-            ></thead
-          >
-          <tbody
-            ><tr v-for="operation in state.items" :key="operation.operationKey">
-              <td>{{ operation.providerKey }}</td
-              ><td>{{ t(`importExport.direction.${operation.direction}`) }}</td
-              ><td
-                >{{ t(`importExport.status.${operation.status}`) }}
-                <div v-if="operation.lastErrorCode" class="operation-error">{{
-                  operation.lastErrorCode
-                }}</div>
-              </td>
-              <td
-                ><progress
-                  :value="operation.processedRows"
-                  :max="
-                    Math.max(operation.totalRows, operation.processedRows, 1)
-                  "
-              /></td>
-              <td>{{
-                t('importExport.rowsSummary', {
-                  accepted: operation.acceptedRows,
-                  rejected: operation.rejectedRows,
-                })
-              }}</td
-              ><td>{{ operation.retentionUntil }}</td>
-              <td
-                ><div class="operations-actions"
-                  ><ElButton
-                    v-if="['queued', 'running'].includes(operation.status)"
-                    text
-                    :disabled="!canCancel || busy"
-                    @click="runtime.cancel(operation)"
-                    >{{ t('importExport.cancel') }}</ElButton
-                  ><ElButton
-                    v-if="operation.resultFileKey"
-                    text
-                    :disabled="busy"
-                    @click="runtime.download(operation.resultFileKey)"
-                    >{{ t('importExport.result') }}</ElButton
-                  ><ElButton
-                    v-if="operation.errorFileKey"
-                    text
-                    :disabled="busy"
-                    @click="runtime.download(operation.errorFileKey)"
-                    >{{ t('importExport.errors') }}</ElButton
-                  ></div
-                ></td
+      <ElTable
+        v-loading="state.loading"
+        class="pa-page-table"
+        :data="state.items"
+        row-key="operationKey"
+        border
+        max-height="max(240px, calc(100dvh - 380px))"
+        scrollbar-tabindex="0"
+        :aria-label="t('importExport.title')"
+      >
+        <ElTableColumn
+          prop="operationKey"
+          label="任务编号"
+          min-width="210"
+          :fixed="narrow ? false : 'left'"
+          show-overflow-tooltip
+        />
+        <ElTableColumn
+          prop="providerKey"
+          :label="t('importExport.provider')"
+          min-width="190"
+          :fixed="narrow ? false : 'left'"
+          show-overflow-tooltip
+        />
+        <ElTableColumn
+          v-if="visibleColumns.includes('direction')"
+          :label="t('importExport.direction')"
+          width="100"
+          ><template #default="{ row, $index }">
+            <!-- Element Plus probes this slot with an empty row at index -1. -->
+            <template v-if="$index >= 0">{{
+              t(`importExport.direction.${row.direction}`)
+            }}</template>
+          </template></ElTableColumn
+        >
+        <ElTableColumn :label="t('importExport.status')" width="170"
+          ><template #default="{ row, $index }"
+            ><ElTag
+              v-if="$index >= 0"
+              :type="
+                row.status === 'failed'
+                  ? 'danger'
+                  : row.status === 'succeeded'
+                  ? 'success'
+                  : 'info'
+              "
+              >{{ t(`importExport.status.${row.status}`) }}</ElTag
+            ><div v-if="row.lastErrorCode" class="operation-error">{{
+              row.lastErrorCode
+            }}</div></template
+          ></ElTableColumn
+        >
+        <ElTableColumn
+          v-if="visibleColumns.includes('progress')"
+          :label="t('importExport.progress')"
+          width="170"
+          ><template #default="{ row, $index }"
+            ><ElProgress
+              v-if="$index >= 0"
+              :percentage="
+                Math.min(
+                  100,
+                  Math.round(
+                    (row.processedRows /
+                      Math.max(row.totalRows, row.processedRows, 1)) *
+                      100
+                  )
+                )
+              "
+            /><small v-if="$index >= 0"
+              >{{ row.processedRows }} / {{ row.totalRows }}</small
+            ></template
+          ></ElTableColumn
+        >
+        <ElTableColumn
+          v-if="visibleColumns.includes('rows')"
+          :label="t('importExport.rows')"
+          min-width="180"
+          ><template #default="{ row, $index }">
+            <template v-if="$index >= 0">{{
+              t('importExport.rowsSummary', {
+                accepted: row.acceptedRows,
+                rejected: row.rejectedRows,
+              })
+            }}</template>
+          </template></ElTableColumn
+        >
+        <ElTableColumn
+          v-if="visibleColumns.includes('expires')"
+          prop="retentionUntil"
+          :label="t('importExport.expires')"
+          width="190"
+        />
+        <ElTableColumn
+          :label="t('importExport.actions')"
+          :width="narrow ? 160 : 230"
+          fixed="right"
+          ><template #default="{ row, $index }"
+            ><div v-if="$index >= 0" class="operations-actions">
+              <ElButton
+                v-if="['queued', 'running'].includes(row.status) && canCancel"
+                link
+                type="warning"
+                :disabled="busy || mutationLocked"
+                @click="cancelOperation(row.operationKey)"
+                >{{ t('importExport.cancel') }}</ElButton
               >
-            </tr></tbody
-          >
-        </table>
+              <ElButton
+                v-if="row.resultFileKey"
+                link
+                type="primary"
+                :disabled="busy || !canDownload"
+                @click="runtime.download(row.resultFileKey)"
+                >{{ t('importExport.result') }}</ElButton
+              >
+              <ElButton
+                v-if="row.errorFileKey"
+                link
+                type="primary"
+                :loading="state.previewLoading"
+                :disabled="busy || !canDownload"
+                @click="openErrorPreview(row.errorFileKey)"
+                >{{ t('importExport.previewErrors') }}</ElButton
+              >
+              <ElButton
+                v-if="row.errorFileKey"
+                link
+                type="danger"
+                :disabled="busy || !canDownload"
+                @click="runtime.download(row.errorFileKey)"
+                >{{ t('importExport.errors') }}</ElButton
+              >
+              <small
+                v-if="(row.errorFileKey || row.resultFileKey) && !canDownload"
+              >
+                {{ t('importExport.filePermissionRequired') }}
+              </small>
+            </div></template
+          ></ElTableColumn
+        >
+        <template #empty
+          ><ElEmpty
+            :description="state.error ? errorMessage : t('importExport.empty')"
+        /></template>
+      </ElTable>
+      <ElDialog
+        v-model="errorPreviewVisible"
+        :title="t('importExport.previewTitle')"
+        width="min(720px, 94vw)"
+        @closed="runtime.clearErrorPreview()"
+      >
+        <p>{{ t('importExport.previewHint') }}</p>
+        <ElTable
+          :data="state.errorPreview?.rows ?? []"
+          border
+          max-height="380px"
+          :aria-label="t('importExport.previewTitle')"
+        >
+          <ElTableColumn
+            prop="rowNumber"
+            :label="t('importExport.rowNumber')"
+            width="110"
+          />
+          <ElTableColumn
+            prop="columnKey"
+            :label="t('importExport.columnKey')"
+            min-width="150"
+          />
+          <ElTableColumn
+            prop="errorCode"
+            :label="t('importExport.errorCode')"
+            min-width="220"
+          />
+          <template #empty><el-empty :image-size="64" /></template>
+        </ElTable>
+        <ElAlert
+          v-if="state.errorPreview?.truncated"
+          :title="t('importExport.previewTruncated')"
+          type="info"
+          :closable="false"
+        />
+      </ElDialog>
+      <div class="pa-page-pagination">
+        <ElPagination
+          :current-page="state.page"
+          :page-size="state.pageSize"
+          :total="state.total"
+          :disabled="busy"
+          :page-sizes="[20, 50, 100]"
+          layout="total, sizes, prev, pager, next"
+          @size-change="(size: number) => { state.pageSize = size; changePage(1); }"
+          @current-change="changePage"
+        />
       </div>
-      <ElPagination
-        v-if="state.total > 0"
-        :current-page="state.page"
-        :page-size="state.pageSize"
-        :total="state.total"
-        :disabled="busy"
-        layout="prev, pager, next, total"
-        @current-change="changePage"
-      />
     </ElCard>
-  </div>
+  </PageContent>
 </template>
 
 <style scoped>
-  .container {
-    padding: 20px;
-  }
-  .operations-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-  h1 {
-    margin: 0;
-    font-size: 20px;
-    line-height: 1.4;
-  }
-  .operations-header p,
   .hint {
-    margin: 8px 0 0;
     color: var(--el-text-color-secondary);
     line-height: 1.7;
   }
@@ -280,43 +517,13 @@
     display: grid;
     gap: 6px;
   }
-  .status-filters,
   .operations-actions {
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
   }
-  .status-filters {
-    margin-bottom: 20px;
-  }
-  .status-filters :deep(.el-button + .el-button),
   .operations-actions :deep(.el-button + .el-button) {
     margin-left: 0;
-  }
-  .loading-state {
-    padding: 32px 0;
-    color: var(--el-text-color-secondary);
-  }
-  .table-wrap {
-    overflow-x: auto;
-    margin-bottom: 20px;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  th,
-  td {
-    padding: 12px;
-    border-bottom: 1px solid var(--el-border-color);
-    text-align: left;
-  }
-  th {
-    color: var(--el-text-color-secondary);
-    background: var(--el-fill-color-light);
-  }
-  progress {
-    min-width: 120px;
   }
   .operation-error {
     margin-top: 4px;

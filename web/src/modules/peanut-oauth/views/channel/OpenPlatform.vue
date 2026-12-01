@@ -116,12 +116,12 @@
   };
 </script>
 
+<script lang="ts">
+  export default { name: 'OpenPlatform' };
+</script>
+
 <style scoped>
   .channel-panel {
     min-height: 160px;
   }
 </style>
-
-<script lang="ts">
-  export default { name: 'OpenPlatform' };
-</script>

@@ -11,6 +11,7 @@ main() {
   clients=''
   compose_project='-'
   prepare_release=false
+  prepare_first_install=false
   version=''
   branch=main
   for argument in "$@"; do
@@ -18,18 +19,26 @@ main() {
       --target=*) target="${argument#*=}" ;;
       --compose-project=*) compose_project="${argument#*=}" ;;
       --prepare-release) prepare_release=true ;;
+      --prepare-first-install) prepare_first_install=true ;;
       --version=*) version="${argument#*=}" ;;
       --branch=*) branch="${argument#*=}" ;;
-      *) fail 'usage: scripts/deploy-update.sh --prepare-release [--version=<app-version>] | --target=<commit> [--branch=<branch>] [--compose-project=<project>]' ;;
+      *) fail 'usage: scripts/deploy-update.sh --prepare-first-install | --prepare-release [--version=<app-version>] | --target=<commit> [--branch=<branch>] [--compose-project=<project>]' ;;
     esac
   done
   [[ -z "$target" || "$target" =~ ^[a-f0-9]{40}$ ]] || fail 'target must be a full commit hash'
   [[ "$compose_project" == - || "$compose_project" =~ ^[a-z0-9][a-z0-9_-]{0,62}$ ]] || fail 'invalid Compose project'
-  git check-ref-format "refs/heads/$branch" >/dev/null || fail 'invalid product branch'
+  if $prepare_first_install; then
+    [[ "$#" == 1 ]] || fail '--prepare-first-install takes no deployment or release options'
+    for marker in server/{private,runtime}/installation/{installed,executing}.json; do
+      [[ ! -e "$marker" && ! -L "$marker" ]] || fail 'first-install preparation requires an uninstalled application'
+    done
+  else
+    git check-ref-format "refs/heads/$branch" >/dev/null || fail 'invalid product branch'
+    [[ "$(git rev-parse --show-toplevel)" == "$ROOT" ]] || fail 'run from the product Git checkout'
+  fi
   edition="$(python3 -c 'import json; print(json.load(open(".peanut/application-manifest.json"))["application"]["edition"])')"
   case "$edition" in standalone) clients=admin ;; multi-tenant) clients=admin,platform ;; *) fail 'invalid application Edition' ;; esac
-  [[ "$(git rev-parse --show-toplevel)" == "$ROOT" ]] || fail 'run from the product Git checkout'
-  if $prepare_release; then
+  if $prepare_release || $prepare_first_install; then
     [[ -z "$target" && "$compose_project" == - && "$branch" == main ]] || fail 'release preparation runs on the development/release machine'
     declared_version="$(python3 -c 'import json; print(json.load(open(".peanut/application-manifest.json"))["application"]["version"])')"
     [[ -z "$version" || "$version" == "$declared_version" ]] || fail 'version differs from the product declaration'
@@ -50,11 +59,30 @@ try {
 }
 PHP
     check_php_lock before-prepare
-    static_target admin
+    static_dirs=(admin)
+    extra_clients=()
     if [[ "$clients" == admin,platform ]]; then
-      static_target platform
+      static_dirs+=(platform)
     fi
-    NODE_ENV=production VITE_API_BASE_URL='' php -d zend.exception_ignore_args=1 <<'PHP'
+    if $prepare_release; then
+      if [[ -f pc/package.json ]]; then
+        extra_clients+=(pc)
+        static_dirs+=(pc)
+      fi
+      if [[ -f uniapp/package.json ]]; then
+        extra_clients+=(uniapp)
+        static_dirs+=(mobile)
+      fi
+    fi
+    for destination in "${static_dirs[@]}"; do
+      static_target "$destination"
+    done
+    if $prepare_first_install; then
+      # Reject source, lock and destination failures before moving existing storage.
+      python3 server/docker/scripts/migrate-storage-layout.py "$ROOT/server"
+    fi
+    NODE_ENV=production VITE_API_BASE_URL='' VITE_APP_BASE_URL='' NUXT_PUBLIC_API_BASE='' \
+      PEANUT_RELEASE_EXTRA_CLIENTS="$(IFS=,; printf '%s' "${extra_clients[*]:-}")" php -d zend.exception_ignore_args=1 <<'PHP'
 <?php
 try {
     require 'server/vendor/autoload.php';
@@ -65,9 +93,11 @@ try {
     require_once 'server/vendor/topthink/framework/src/helper.php';
     $application->config->set(require 'server/config/deployment.php', 'deployment');
     $clients = $application->config->get('deployment.mode') === 'multi-tenant' ? ['web', 'platform'] : ['web'];
+    $extraClients = array_filter(explode(',', (string) getenv('PEANUT_RELEASE_EXTRA_CLIENTS')));
     $result = (new app\common\module\Dependencies(getcwd() . '/server'))->prepareRelease(
         new app\platform\infrastructure\module\ModuleLockResolver(getcwd() . '/server', '../modules.lock'),
-        $clients,
+        [...$clients, ...$extraClients],
+        publicRelease: $extraClients !== [],
     );
     foreach ($result['operations'] as $operation) {
         echo $operation['output'];
@@ -81,9 +111,18 @@ try {
 }
 PHP
     check_php_lock after-prepare
+    if $prepare_first_install; then
+      # The module Composer update deliberately uses --no-scripts.
+      (cd server && composer run-script post-autoload-dump)
+    fi
     printf '%s\n' '{"operation":"compile","arguments":[]}' | php -d zend.exception_ignore_args=1 server/module
-    printf '[deploy-update] Prepared %s %s static files; review and commit server/public/admin' "$declared_version" "$edition"
-    [[ "$clients" != admin,platform ]] || printf ' and server/public/platform'
+    if $prepare_first_install; then
+      php -d display_errors=0 -d log_errors=0 -d zend.exception_ignore_args=1 scripts/check-installation-contract.php
+      printf '[deploy-update] Prepared %s %s for first installation.\n' "$declared_version" "$edition"
+      return
+    fi
+    printf '[deploy-update] Prepared %s %s static files; review and commit' "$declared_version" "$edition"
+    printf ' server/public/%s' "${static_dirs[@]}"
     printf ' with the product source before main/tag review.\n'
     return
   fi
@@ -153,7 +192,8 @@ PY
     compose_run stop nginx php
     [[ -z "$(compose_run ps --status running -q nginx php)" ]] || fail 'instance writers are still running'
   fi
-  git merge --ff-only "$new_head"
+  git merge --ff-only --no-overwrite-ignore "$new_head"
+  python3 server/docker/scripts/migrate-storage-layout.py "$ROOT/server"
   if $dependencies_changed; then
     if [[ "$compose_project" == - ]]; then
       composer install --working-dir=server --no-dev --no-scripts --no-plugins --no-interaction --prefer-dist
@@ -204,7 +244,7 @@ static_target() {
   local destination="server/public/$1"
   [[ ! -L server && ! -L server/public && ! -L "$destination" ]] || fail 'static destination must not be linked'
   [[ ! -e "$destination" || -d "$destination" ]] || fail 'static destination is not a directory'
-  if git check-ignore --quiet --no-index -- "$destination/index.html"; then
+  if $prepare_release && git check-ignore --quiet --no-index -- "$destination/index.html"; then
     fail 'remove the backend static directory ignore rule before preparing a Git release'
   fi
 }

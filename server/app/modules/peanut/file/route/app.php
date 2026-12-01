@@ -18,37 +18,37 @@ use think\facade\Route;
 
 if (($peanutRouteApplication ?? null) === 'adminapi') {
     Route::group(function (): void {
-        Route::post('peanut.file.upload.image', [UploadController::class, 'image']);
-        Route::post('peanut.file.upload.video', [UploadController::class, 'video']);
-        Route::post('peanut.file.upload.file', [UploadController::class, 'file']);
-        Route::get('peanut.file.list', [FileController::class, 'lists']);
-        Route::post('api/v1/files/resolve', [FileController::class, 'resolve']);
-        Route::post('api/v1/files/visibility/preview', [\PeanutAdmin\Modules\File\Controller\FileVisibilityController::class, 'preview'])
+        Route::post('v1/file/upload/image', [UploadController::class, 'image'])->option(['peanut_permission' => 'peanut.file.upload.image']);
+        Route::post('v1/file/upload/video', [UploadController::class, 'video'])->option(['peanut_permission' => 'peanut.file.upload.video']);
+        Route::post('v1/file/upload/file', [UploadController::class, 'file'])->option(['peanut_permission' => 'peanut.file.upload.file']);
+        Route::get('v1/file/file/lists', [FileController::class, 'lists'])->option(['peanut_permission' => 'peanut.file.list']);
+        Route::post('v1/file/file/resolve', [FileController::class, 'resolve'])->option(['peanut_authenticated_module' => 'peanut.file']);
+        Route::post('v1/file/file-visibility/preview', [\PeanutAdmin\Modules\File\Controller\FileVisibilityController::class, 'preview'])
             ->completeMatch()
             ->option(['peanut_permission' => 'peanut.file.visibility.change']);
-        Route::post('api/v1/files/visibility/batches', [\PeanutAdmin\Modules\File\Controller\FileVisibilityController::class, 'submit'])
+        Route::post('v1/file/file-visibility/submit', [\PeanutAdmin\Modules\File\Controller\FileVisibilityController::class, 'submit'])
             ->completeMatch()
             ->option(['peanut_permission' => 'peanut.file.visibility.change']);
-        Route::get('api/v1/files/visibility/batches', [\PeanutAdmin\Modules\File\Controller\FileVisibilityController::class, 'recent'])
+        Route::get('v1/file/file-visibility/recent', [\PeanutAdmin\Modules\File\Controller\FileVisibilityController::class, 'recent'])
             ->completeMatch()
             ->option(['peanut_permission' => 'peanut.file.visibility.change']);
-        Route::get('api/v1/files/visibility/batches/:batchKey', [\PeanutAdmin\Modules\File\Controller\FileVisibilityController::class, 'status'])
+        Route::get('v1/file/file-visibility/status/:batchKey', [\PeanutAdmin\Modules\File\Controller\FileVisibilityController::class, 'status'])
             ->completeMatch()
             ->option(['peanut_permission' => 'peanut.file.visibility.change']);
-        Route::post('api/v1/files/visibility/batches/:batchKey/resume', [\PeanutAdmin\Modules\File\Controller\FileVisibilityController::class, 'resume'])
+        Route::post('v1/file/file-visibility/resume/:batchKey', [\PeanutAdmin\Modules\File\Controller\FileVisibilityController::class, 'resume'])
             ->completeMatch()
             ->option(['peanut_permission' => 'peanut.file.visibility.change']);
-        Route::get('api/v1/files/assets', [FileController::class, 'assets'])
+        Route::get('v1/file/file/assets', [FileController::class, 'assets'])
             ->option(['peanut_permission' => 'peanut.file.list']);
-        Route::post('peanut.file.move', [FileController::class, 'move']);
-        Route::post('peanut.file.rename', [FileController::class, 'rename']);
-        Route::post('peanut.file.delete', [FileController::class, 'delete']);
-        Route::get('peanut.file.snapshot.pending', [FileController::class,'pendingSnapshots'])->option(['peanut_permission' => 'peanut.file.manage']);
-        Route::post('peanut.file.snapshot.recover', [FileController::class,'recoverSnapshot'])->option(['peanut_permission' => 'peanut.file.delete']);
-        Route::get('peanut.file.category.list', [FileController::class, 'listCate']);
-        Route::post('peanut.file.category.add', [FileController::class, 'addCate']);
-        Route::post('peanut.file.category.edit', [FileController::class, 'editCate']);
-        Route::post('peanut.file.category.delete', [FileController::class, 'delCate']);
+        Route::post('v1/file/file/move', [FileController::class, 'move'])->option(['peanut_permission' => 'peanut.file.move']);
+        Route::post('v1/file/file/rename', [FileController::class, 'rename'])->option(['peanut_permission' => 'peanut.file.rename']);
+        Route::post('v1/file/file/delete', [FileController::class, 'delete'])->option(['peanut_permission' => 'peanut.file.delete']);
+        Route::get('v1/file/file/pending-snapshots', [FileController::class,'pendingSnapshots'])->option(['peanut_permission' => 'peanut.file.manage']);
+        Route::post('v1/file/file/recover-snapshot', [FileController::class,'recoverSnapshot'])->option(['peanut_permission' => 'peanut.file.delete']);
+        Route::get('v1/file/file/list-cate', [FileController::class, 'listCate'])->option(['peanut_permission' => 'peanut.file.category.list']);
+        Route::post('v1/file/file/add-cate', [FileController::class, 'addCate'])->option(['peanut_permission' => 'peanut.file.category.add']);
+        Route::post('v1/file/file/edit-cate', [FileController::class, 'editCate'])->option(['peanut_permission' => 'peanut.file.category.edit']);
+        Route::post('v1/file/file/del-cate', [FileController::class, 'delCate'])->option(['peanut_permission' => 'peanut.file.category.delete']);
     })->middleware(LoginMiddleware::class)
         ->middleware(OfficialModuleMiddleware::class, 'peanut.file', 'http.admin')
         ->middleware(AuthMiddleware::class)
@@ -56,40 +56,40 @@ if (($peanutRouteApplication ?? null) === 'adminapi') {
 }
 
 if (($peanutRouteApplication ?? null) === 'api') {
-    Route::get('storage/delivery', [ApiStorageController::class, 'delivery']);
+    Route::get('v1/file/storage/delivery', [ApiStorageController::class, 'delivery']);
     if (isset($peanutRouteModules['peanut.member'])) {
-        Route::post('upload/image', [ApiUploadController::class, 'image'])
+        Route::post('v1/file/upload/image', [ApiUploadController::class, 'image'])->option(['peanut_member_operation' => 'http.member.post.v1/upload/image'])
             ->middleware(CheckTokenMiddleware::class)
             ->middleware(OfficialModuleMiddleware::class, 'peanut.file', 'http.member-upload');
     }
 }
 
 if (($peanutRouteApplication ?? null) === 'platform') {
-    Route::get('infrastructure/storage/accounts', [PlatformStorageController::class, 'accounts'])
+    Route::get('v1/file/platform-storage/accounts', [PlatformStorageController::class, 'accounts'])
         ->completeMatch()->middleware(PlatformLoginMiddleware::class)
         ->middleware(PlatformPermissionMiddleware::class, 'platform.storage.account.read');
-    Route::get('infrastructure/storage/spaces', [PlatformStorageController::class, 'spaces'])
+    Route::get('v1/file/platform-storage/spaces', [PlatformStorageController::class, 'spaces'])
         ->completeMatch()->middleware(PlatformLoginMiddleware::class)
         ->middleware(PlatformPermissionMiddleware::class, 'platform.storage.space.read');
-    Route::get('infrastructure/storage/routes', [PlatformStorageController::class, 'routes'])
+    Route::get('v1/file/platform-storage/routes', [PlatformStorageController::class, 'routes'])
         ->completeMatch()->middleware(PlatformLoginMiddleware::class)
         ->middleware(PlatformPermissionMiddleware::class, 'platform.storage.route.read');
-    Route::get('infrastructure/storage', [PlatformStorageController::class, 'snapshot'])
+    Route::get('v1/file/platform-storage/snapshot', [PlatformStorageController::class, 'snapshot'])
         ->completeMatch()->middleware(PlatformLoginMiddleware::class)
         ->middleware(PlatformPermissionMiddleware::class, 'platform.storage.legacy.read');
-    Route::post('infrastructure/storage/account', [PlatformStorageController::class, 'createAccount'])
-        ->middleware(PlatformLoginMiddleware::class)
+    Route::post('v1/file/platform-storage/create-account', [PlatformStorageController::class, 'createAccount'])
+        ->completeMatch()->middleware(PlatformLoginMiddleware::class)
         ->middleware(PlatformPermissionMiddleware::class, 'platform.ops.maintenance.manage');
-    Route::post('infrastructure/storage/account/update', [PlatformStorageController::class, 'updateAccount'])
-        ->middleware(PlatformLoginMiddleware::class)
+    Route::post('v1/file/platform-storage/update-account', [PlatformStorageController::class, 'updateAccount'])
+        ->completeMatch()->middleware(PlatformLoginMiddleware::class)
         ->middleware(PlatformPermissionMiddleware::class, 'platform.ops.maintenance.manage');
-    Route::post('infrastructure/storage/space', [PlatformStorageController::class, 'createSpace'])
-        ->middleware(PlatformLoginMiddleware::class)
+    Route::post('v1/file/platform-storage/create-space', [PlatformStorageController::class, 'createSpace'])
+        ->completeMatch()->middleware(PlatformLoginMiddleware::class)
         ->middleware(PlatformPermissionMiddleware::class, 'platform.ops.maintenance.manage');
-    Route::post('infrastructure/storage/space/update', [PlatformStorageController::class, 'updateSpace'])
-        ->middleware(PlatformLoginMiddleware::class)
+    Route::post('v1/file/platform-storage/update-space', [PlatformStorageController::class, 'updateSpace'])
+        ->completeMatch()->middleware(PlatformLoginMiddleware::class)
         ->middleware(PlatformPermissionMiddleware::class, 'platform.ops.maintenance.manage');
-    Route::post('infrastructure/storage/route', [PlatformStorageController::class, 'setRoute'])
-        ->middleware(PlatformLoginMiddleware::class)
+    Route::post('v1/file/platform-storage/set-route', [PlatformStorageController::class, 'setRoute'])
+        ->completeMatch()->middleware(PlatformLoginMiddleware::class)
         ->middleware(PlatformPermissionMiddleware::class, 'platform.ops.maintenance.manage');
 }

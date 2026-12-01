@@ -83,9 +83,7 @@
                       "
                     />
                     <el-button
-                      v-permission="[
-                        'peanut.oauth.official-account.menu.save',
-                      ]"
+                      v-permission="['peanut.oauth.official-account.menu.save']"
                       type="danger"
                       link
                       @click="removeChild(item, childIndex)"
@@ -385,12 +383,12 @@
   };
 </script>
 
+<script lang="ts">
+  export default { name: 'OfficialAccountMenu' };
+</script>
+
 <style scoped>
   .channel-panel {
     min-height: 180px;
   }
 </style>
-
-<script lang="ts">
-  export default { name: 'OfficialAccountMenu' };
-</script>

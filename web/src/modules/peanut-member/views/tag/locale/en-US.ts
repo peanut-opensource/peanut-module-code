@@ -1,4 +1,5 @@
 export default {
+  'memberTag.page.description': 'Manage the tags used to identify and group members.',
   'memberTag.operation.add': 'Add Tag',
   'memberTag.operation.edit': 'Edit',
   'memberTag.operation.delete': 'Delete',

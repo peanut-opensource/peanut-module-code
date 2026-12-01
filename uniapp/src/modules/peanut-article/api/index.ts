@@ -19,7 +19,7 @@ export interface IndexData {
   decorate: DecorationPage;
 }
 
-/** GET api/index/index — home page data */
+/** GET api/v1/article/consumer-article/mobile-index — home page data */
 export function getIndexData() {
-  return http.get<IndexData>('api/index/index', undefined, false);
+  return http.get<IndexData>('api/v1/article/consumer-article/mobile-index', undefined, false);
 }

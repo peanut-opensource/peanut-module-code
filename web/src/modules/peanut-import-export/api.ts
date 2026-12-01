@@ -88,20 +88,20 @@ export interface ConfigurationTransferRequest {
 
 export function exportTenantConfiguration() {
   return axios.get<ConfigurationTransferPackage>(
-    '/adminapi/peanut.import-export.configuration.export'
+    '/adminapi/v1/import-export/configuration-transfer/export'
   );
 }
 
 export function dryRunTenantConfiguration(data: ConfigurationTransferRequest) {
   return axios.post<ConfigurationTransferPlan>(
-    '/adminapi/peanut.import-export.configuration.dry-run',
+    '/adminapi/v1/import-export/configuration-transfer/dry-run',
     data
   );
 }
 
 export function applyTenantConfiguration(data: ConfigurationTransferRequest) {
   return axios.post<ConfigurationTransferPlan>(
-    '/adminapi/peanut.import-export.configuration.apply',
+    '/adminapi/v1/import-export/configuration-transfer/apply',
     data
   );
 }

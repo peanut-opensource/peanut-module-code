@@ -13,7 +13,7 @@ $messageKey = ['name' => 'messageKey', 'in' => 'path', 'required' => true, 'sche
 
 return [
     'paths' => [
-        '/adminapi/peanut.notification.channel.detail' => ['get' => [
+        '/adminapi/v1/notification/notice-channel/detail' => ['get' => [
             'tags' => ['Notice'], 'operationId' => 'getNotificationChannelConfiguration',
             'responses' => [
                 '200' => $success('NotificationChannelDetailResponse'),
@@ -21,7 +21,7 @@ return [
             ],
             'x-peanut-errors' => ['NOTIFICATION_PERMISSION_DENIED'],
         ]],
-        '/adminapi/peanut.notification.channel.save' => ['post' => [
+        '/adminapi/v1/notification/notice-channel/save' => ['post' => [
             'tags' => ['Notice'], 'operationId' => 'saveNotificationChannelConfiguration',
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/NotificationChannelSaveRequest']]]],
             'responses' => [
@@ -30,7 +30,7 @@ return [
             ],
             'x-peanut-errors' => ['NOTIFICATION_PERMISSION_DENIED'],
         ]],
-        '/adminapi/peanut.notification.scene.list' => ['get' => [
+        '/adminapi/v1/notification/notice-scene/lists' => ['get' => [
             'tags' => ['Notice'], 'operationId' => 'listNotificationScenes',
             'responses' => [
                 '200' => $success('NotificationSceneListResponse'),
@@ -38,7 +38,7 @@ return [
             ],
             'x-peanut-errors' => ['NOTIFICATION_PERMISSION_DENIED'],
         ]],
-        '/adminapi/peanut.notification.scene.detail' => ['get' => [
+        '/adminapi/v1/notification/notice-scene/detail' => ['get' => [
             'tags' => ['Notice'], 'operationId' => 'getNotificationScene',
             'parameters' => [[
                 'name' => 'id', 'in' => 'query', 'required' => true,
@@ -50,7 +50,7 @@ return [
             ],
             'x-peanut-errors' => ['NOTIFICATION_PERMISSION_DENIED', 'NOTIFICATION_SCENE_NOT_FOUND'],
         ]],
-        '/adminapi/peanut.notification.scene.save' => ['post' => [
+        '/adminapi/v1/notification/notice-scene/save' => ['post' => [
             'tags' => ['Notice'], 'operationId' => 'saveNotificationScene',
             'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/NotificationSceneSaveRequest']]]],
             'responses' => [
@@ -59,7 +59,7 @@ return [
             ],
             'x-peanut-errors' => ['NOTIFICATION_PERMISSION_DENIED', 'NOTIFICATION_SCENE_NOT_FOUND'],
         ]],
-        '/adminapi/peanut.notification.log.list' => ['get' => [
+        '/adminapi/v1/notification/notice-log/lists' => ['get' => [
             'tags' => ['Notice'], 'operationId' => 'listNotificationLogs',
             'parameters' => [
                 ['name' => 'receiver', 'in' => 'query', 'schema' => ['type' => 'string']],
@@ -79,7 +79,7 @@ return [
             ],
             'x-peanut-errors' => ['NOTIFICATION_PERMISSION_DENIED'],
         ]],
-        '/adminapi/peanut.notification.log.detail' => ['get' => [
+        '/adminapi/v1/notification/notice-log/detail' => ['get' => [
             'tags' => ['Notice'], 'operationId' => 'getNotificationLog',
             'parameters' => [[
                 'name' => 'id', 'in' => 'query', 'required' => false,
@@ -91,7 +91,7 @@ return [
             ],
             'x-peanut-errors' => ['NOTIFICATION_PERMISSION_DENIED'],
         ]],
-        '/adminapi/api/v1/notifications' => [
+        '/adminapi/v1/notification/notification-inbox/index' => [
             'get' => [
                 'tags' => ['Notice'], 'operationId' => 'listInboxNotifications',
                 'parameters' => [
@@ -102,7 +102,7 @@ return [
                 'responses' => ['200' => $success('NotificationListResponse'), '401' => $error, '403' => $error, '422' => $error],
             ],
         ],
-        '/adminapi/api/v1/notifications/{messageKey}/read' => [
+        '/adminapi/v1/notification/notification-inbox/mark-read/{messageKey}' => [
             'post' => [
                 'tags' => ['Notice'], 'operationId' => 'markInboxNotificationRead',
                 'parameters' => [$messageKey, [
@@ -115,7 +115,7 @@ return [
                 'responses' => ['200' => $success('NotificationResponse'), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error],
             ],
         ],
-        '/adminapi/api/v1/notifications/bulk' => [
+        '/adminapi/v1/notification/notification-inbox/bulk' => [
             'post' => [
                 'tags' => ['Notice'], 'operationId' => 'bulkUpdateInboxNotifications',
                 'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => [

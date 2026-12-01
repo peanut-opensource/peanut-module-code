@@ -17,15 +17,17 @@ use app\common\http\PageResult;
 use PeanutAdmin\Modules\File\Service\Storage\StorageService;
 use app\common\support\PaginationInput;
 use PeanutAdmin\Modules\File\Support\PositiveIds;
+use PeanutAdmin\Kernel\Tree\TreeBuilder;
 use think\facade\Db;
 
 /** Application use cases for File media and categories. */
 final class FileAdministrationService implements FileAdministration
 {
+    private const PREVIEW_BLOCKED_STATES = ['restricting', 'verifying', 'restricted_attention'];
+
     public function __construct(
         private readonly StorageService $storage,
         private readonly CurrentExecutionContext $executionContext,
-        private readonly FileService $files,
         private readonly FileAuthorizationService $authorization,
     ) {}
 
@@ -75,12 +77,25 @@ final class FileAdministrationService implements FileAdministration
                 $objects[(string) $object['file_key']] = $object;
             }
         }
-        foreach ($lists as &$item) {
+        $viewer = match ($type) {
+            FileEnum::IMAGE => 'builtin.image', FileEnum::VIDEO => 'builtin.video', default => null,
+        };
+        $previewKeys = array_filter($fileKeys, static fn(string $key): bool => !in_array(
+            $objects[$key]['status'] ?? null,
+            self::PREVIEW_BLOCKED_STATES,
+            true,
+        ));
+        $previews = $previewKeys === [] ? [] : $this->storage->resolvePreviewPage(
+            $this->executionContext->tenantAdmin(),
+            $previewKeys,
+            $viewer,
+        );
+        foreach ($lists as $index => &$item) {
             $object = $objects[(string) $item['file_key']] ?? null;
             $item['visibility_state'] = $object['status'] ?? null;
             $item['access_type'] = $object['access_type'] ?? null;
             $item['file_revision'] = isset($object['revision']) ? (int) $object['revision'] : null;
-            if (in_array($object['status'] ?? null, ['restricting','verifying','restricted_attention'], true)) {
+            if (in_array($object['status'] ?? null, self::PREVIEW_BLOCKED_STATES, true)) {
                 $item['url'] = '';
                 $item['preview_state'] = 'preview_unavailable';
                 $item['can_download_original'] = false;
@@ -91,10 +106,7 @@ final class FileAdministrationService implements FileAdministration
                 $item['authorization_revision'] = null;
                 continue;
             }
-            $viewer = match ($type) {
-                FileEnum::IMAGE => 'builtin.image', FileEnum::VIDEO => 'builtin.video', default => null
-            };
-            $preview = $this->storage->resolveAuthorized($this->executionContext->tenantAdmin(), (string) $item['file_key'], 'preview', null, null, $viewer);
+            $preview = $previews[$index];
             $item['url'] = $preview['url'] ?? '';
             $item['preview_state'] = $preview['state'];
             $item['can_download_original'] = $preview['can_download_original'];
@@ -104,6 +116,13 @@ final class FileAdministrationService implements FileAdministration
             $item['capabilities'] = $preview['capabilities'] ?? null;
             $item['preview_unavailable_reason'] = $preview['capabilities']['unavailableReason'] ?? ($preview['state'] === 'preview_unavailable' ? 'FILE_PREVIEW_UNAVAILABLE' : null);
             $item['authorization_revision'] = $preview['authorization_revision'] ?? null;
+            if ($preview['state'] === 'available') {
+                $item['preview_access'] = array_intersect_key($preview, [
+                    'file_key' => true, 'delivery_file_key' => true, 'source_sha256' => true,
+                    'media_type' => true, 'state' => true, 'purpose' => true, 'bytes' => true,
+                    'variant_key' => true, 'expires_at' => true, 'url' => true, 'capabilities' => true,
+                ]);
+            }
         }
         unset($item);
 
@@ -143,7 +162,25 @@ final class FileAdministrationService implements FileAdministration
             }
         }
 
-        return $page->map(function (array $item) use ($objects, $metadata, $derivatives, $derivativeObjects): array {
+        $previewSources = [];
+        $previewVariants = [];
+        foreach ($page->items as $item) {
+            $fileKey = (string) $item['file_key'];
+            foreach ($derivatives[$fileKey] ?? [] as $derivative) {
+                $derivativeObject = $derivativeObjects[(string) $derivative['derivative_file_key']] ?? null;
+                if (!is_array($derivativeObject) || ($derivativeObject['status'] ?? null) !== 'ready') {
+                    continue;
+                }
+                $previewSources[] = $fileKey;
+                $previewVariants[] = (string) $derivative['variant_key'];
+            }
+        }
+        $variantPreviews = $previewSources === [] ? [] : $this->storage->resolvePreviewPage(
+            $this->executionContext->tenantAdmin(), $previewSources, 'builtin.image', $previewVariants,
+        );
+        $previewIndex = 0;
+
+        return $page->map(function (array $item) use ($objects, $metadata, $derivatives, $derivativeObjects, $variantPreviews, &$previewIndex): array {
             $fileKey = (string) $item['file_key'];
             $object = $objects[$fileKey] ?? [];
             $image = $metadata[$fileKey] ?? null;
@@ -160,7 +197,7 @@ final class FileAdministrationService implements FileAdministration
                     'width' => (int) $derivative['width'],
                     'height' => (int) $derivative['height'],
                     'media_type' => (string) $derivative['media_type'],
-                    'delivery_uri' => $this->storage->resolveAuthorized($this->executionContext->tenantAdmin(), $fileKey, 'preview', null, (string) $derivative['variant_key'], 'builtin.image')['url'] ?? '',
+                    'delivery_uri' => $variantPreviews[$previewIndex++]['url'] ?? '',
                 ];
             }
             return [
@@ -234,27 +271,33 @@ final class FileAdministrationService implements FileAdministration
         }
 
         $tenantId = $this->executionContext->tenantId();
-        $deleted = 0;
+        $now = time();
+        \think\facade\Db::transaction(static function () use ($ids, $now): void {
+            $lockedCount = File::where([])->whereIn('id', $ids)->order(['id' => 'asc'])->lock(true)->count();
+            if ($lockedCount !== count($ids)) {
+                throw new \InvalidArgumentException('包含不存在的素材');
+            }
+            $updated = File::where([])->whereIn('id', $ids)->update(['delete_time' => $now]);
+            if ($updated !== count($ids)) {
+                throw new \runtimeException('素材批量软删失败');
+            }
+        });
+
+        $deleted = count($ids);
         $storageDeleted = 0;
         foreach ($rows as $row) {
             $fileId = (int) $row['id'];
             $fileKey = (string) $row['file_key'];
-            if (File::where([])->where('id', $fileId)->update(['delete_time' => time()]) !== 1) {
-                throw new \runtimeException('素材 ' . $fileId . ' 记录删除失败');
-            }
             try {
                 $this->storage->delete($tenantId, $fileKey);
-                $deleted++;
                 $storageDeleted++;
             } catch (\Throwable $e) {
-                if ((new File())->withTrashed()->where('id', $fileId)->update(['delete_time' => null]) !== 1) {
-                    throw new \runtimeException(
-                        '素材 ' . $fileId . ' 删除失败且记录恢复失败：' . $e->getMessage(),
-                        0,
-                        $e,
-                    );
-                }
-                throw new \runtimeException('素材 ' . $fileId . ' 删除失败：' . $e->getMessage(), 0, $e);
+                \think\facade\Log::warning('FILE_STORAGE_DELETE_DEFERRED', [
+                    'tenant_id' => $tenantId,
+                    'file_id' => $fileId,
+                    'file_key' => $fileKey,
+                    'error' => $e->getMessage(),
+                ]);
             }
         }
 
@@ -276,7 +319,7 @@ final class FileAdministrationService implements FileAdministration
             ->order(['id' => 'asc'])
             ->select()
             ->toArray();
-        return linear_to_tree($categories);
+        return (new TreeBuilder())->build($categories, 'id', 'pid');
     }
 
     public function addCategory(array $params): void

@@ -16,12 +16,12 @@ export interface AccountLogResult {
   page_size: number;
 }
 
-/** GET api/account_log/lists */
+/** GET api/v1/member/member-account-log/lists */
 export function getAccountLogs(
   params: { page_no?: number; page_size?: number } = {}
 ) {
   return http.get<AccountLogResult>(
-    'api/account_log/lists',
+    'api/v1/member/member-account-log/lists',
     params as Record<string, unknown>
   );
 }

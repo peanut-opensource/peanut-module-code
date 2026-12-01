@@ -114,7 +114,8 @@ final class PlatformAuthService
                     $now,
                 );
             }
-            $tokens = $this->issuePair($now, $now->modify('+14 days'));
+            $refreshExpiry = $now->modify('+24 hours');
+            $tokens = $this->issuePair($now, $refreshExpiry, SessionLifetime::newSessionExpiry($now, $refreshExpiry));
             $session = $this->repository->createSession(
                 $principal,
                 $this->tokens->key($now),
@@ -190,6 +191,12 @@ final class PlatformAuthService
 
                 return new \PeanutAdmin\Kernel\Auth\AuthException('AUTH_REFRESH_REUSED', 401);
             }
+            if ($record->tokenStatus === 'active'
+                && $now >= $record->tokenExpiresAt && $record->tokenExpiresAt < $record->absoluteExpiresAt) {
+                // A refresh credential can expire before the development access session.
+                return new \PeanutAdmin\Kernel\Auth\AuthException('AUTH_SESSION_EXPIRED', 401);
+            }
+
             $failure = $this->tokenFailure($record, 'refresh', $now)
                 ?? $this->sessionFailure($record, $now);
             if ($failure !== null) {
@@ -198,7 +205,7 @@ final class PlatformAuthService
                 return $failure;
             }
 
-            $tokens = $this->issuePair($now, $record->absoluteExpiresAt);
+            $tokens = $this->issuePair($now, min($record->tokenExpiresAt, $record->absoluteExpiresAt), $record->absoluteExpiresAt);
             $this->repository->rotateTokens($record, $tokens, $now);
             $this->repository->recordEvent(
                 'token_refreshed',
@@ -291,7 +298,7 @@ final class PlatformAuthService
                     foreach (array_slice($first->getTrace(), 0, 5) as $frame) {
                         $trace[] = [
                             'class' => is_string($frame['class'] ?? null) ? $frame['class'] : null,
-                            'function' => is_string($frame['function'] ?? null) ? $frame['function'] : null,
+                            'function' => $frame['function'],
                             'line' => is_int($frame['line'] ?? null) ? $frame['line'] : null,
                         ];
                     }
@@ -379,18 +386,18 @@ final class PlatformAuthService
         return null;
     }
 
-    private function issuePair(DateTimeImmutable $now, DateTimeImmutable $absolute): PlatformTokenPair
-    {
-        $accessExpiresAt = $now->modify('+15 minutes');
-        if ($accessExpiresAt > $absolute) {
-            $accessExpiresAt = $absolute;
-        }
-
+    private function issuePair(
+        DateTimeImmutable $now,
+        DateTimeImmutable $refreshExpiry,
+        DateTimeImmutable $sessionExpiry,
+    ): PlatformTokenPair {
+        $accessExpiry = SessionLifetime::accessExpiry($now, $sessionExpiry);
         return new PlatformTokenPair(
             $this->tokens->platformAccess(),
             $this->tokens->platformRefresh(),
-            $accessExpiresAt,
-            $absolute,
+            $accessExpiry,
+            $refreshExpiry,
+            $accessExpiry->getTimestamp() - $now->getTimestamp(),
         );
     }
 

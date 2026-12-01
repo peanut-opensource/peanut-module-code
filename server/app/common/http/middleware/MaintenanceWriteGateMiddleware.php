@@ -16,9 +16,7 @@ final class MaintenanceWriteGateMiddleware
     private const WRITE_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
     public function __construct(
-        private readonly AuditContractHost $audit,
         private readonly CurrentExecutionContext $executionContext,
-        private readonly InstanceSafetyQueries $instanceSafety,
     ) {}
 
     public function handle($request, \Closure $next)
@@ -31,9 +29,9 @@ final class MaintenanceWriteGateMiddleware
 
         $requestId = RequestTrace::id($this->executionContext, $request, 'maintenance');
         try {
-            $window = $this->instanceSafety->blockingMaintenanceWindow();
+            $window = app(InstanceSafetyQueries::class)->blockingMaintenanceWindow();
             if ($window !== null) {
-                $this->audit->recordPlatform(
+                app(AuditContractHost::class)->recordPlatform(
                     'platform.maintenance.write-blocked',
                     'maintenance.write',
                     $requestId,
@@ -72,8 +70,8 @@ final class MaintenanceWriteGateMiddleware
     {
         $method = strtoupper((string) $request->method());
         $path = trim((string) $request->pathinfo(), '/');
-        return ($method === 'PUT' && $path === 'v1/ops/maintenance')
+        return ($method === 'PUT' && $path === 'v1/platform-ops/schedule-maintenance')
             || ($method === 'POST'
-                && preg_match('#^v1/ops/maintenance/maintenance_[a-f0-9]{32}/close$#D', $path) === 1);
+                && preg_match('#^v1/platform-ops/close-maintenance/maintenance_[a-f0-9]{32}$#D', $path) === 1);
     }
 }

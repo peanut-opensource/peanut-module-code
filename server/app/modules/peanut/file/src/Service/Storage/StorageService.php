@@ -32,6 +32,7 @@ use think\db\BaseQuery;
 use think\db\Raw;
 use think\facade\Db;
 use PeanutAdmin\Kernel\Auth\TenantContext;
+use PeanutAdmin\Kernel\Context\AuthorizedOperationContext;
 use app\common\execution\CurrentExecutionContext;
 use app\common\infrastructure\runtime\OperationalLog;
 use PeanutAdmin\Modules\File\Service\FileAuthorizationService;
@@ -125,7 +126,7 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
             'object_key' => $objectKey,
             'disposition' => StoragePurpose::disposition($purpose),
             'original_name' => $originalName,
-            'media_type' => $mediaType !== '' ? $mediaType : 'application/octet-stream',
+            'media_type' => $mediaType,
             'size_bytes' => $size,
             'sha256' => $sha256,
             'created_by_member_id' => $memberId && $memberId > 0 ? $memberId : null,
@@ -231,7 +232,7 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
             if ($object === null) {
                 throw new \RuntimeException('文件对象当前不可交付');
             }
-            $stored['url'] = $purpose === 'export.xlsx' ? $this->accessUrlForTenant($tenantId, $fileKey)
+            $stored['url'] = $purpose === 'export.xlsx' ? $this->originalAccessUrl($object)
                 : ($access === 'public' ? $this->url($object) : '');
             return $stored;
         } catch (\Throwable $error) {
@@ -396,21 +397,37 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
         $this->evidenceContext($actor);
         $this->evidenceTransaction(true);
         Db::transaction(function () use ($actor, $fact, $authorizeFact): void {
-            $keys = $fact->fileKeys;
+            $keys = array_values(array_unique($fact->fileKeys));
             sort($keys, SORT_STRING);
+            $preloaded = [];
+            if ($keys !== []) {
+                foreach ($this->ownedObjects($actor->tenantId)->whereIn('file_key', $keys)->select()->toArray() as $row) {
+                    $preloaded[(string) $row['file_key']] = $row;
+                }
+            }
             $snapshots = [];
             foreach ($keys as $key) {
-                $object = $this->objectForTenant($actor->tenantId, $key);
+                $object = $preloaded[$key] ?? null;
                 if ($object === null) {
                     throw BusinessException::notFound('FILE_EVIDENCE_NOT_FOUND', '私有凭证不存在');
                 }
                 $snapshots[] = $this->evidenceFile($object);
             }
             $authorizeFact($snapshots); // Locks the persisted financial fact before File objects.
+            $lockedObjects = [];
+            $commandsByKey = [];
+            if ($keys !== []) {
+                foreach ($this->ownedObjects($actor->tenantId)->whereIn('file_key', $keys)->order('file_key', 'asc')->lock(true)->select()->toArray() as $row) {
+                    $lockedObjects[(string) $row['file_key']] = $row;
+                }
+                foreach (Db::name('file_evidence_command')->where('tenant_id', $actor->tenantId) // @phpstan-ignore peanut.rawDbQuery (Evidence commands are restricted to the actor tenant, fact module and locked files.)
+                    ->where('module_key', $fact->moduleKey)->whereIn('file_key', $keys)->select()->toArray() as $cmd) {
+                    $commandsByKey[(string) $cmd['file_key']] = $cmd;
+                }
+            }
             foreach ($keys as $index => $key) {
-                $object = $this->find($this->ownedObjects($actor->tenantId)->where('file_key', $key)->lock(true));
-                $command = Db::name('file_evidence_command')->where('tenant_id', $actor->tenantId)
-                    ->where('module_key', $fact->moduleKey)->where('file_key', $key)->find();
+                $object = $lockedObjects[$key] ?? null;
+                $command = $commandsByKey[$key] ?? null;
                 if ($object === null || $object['status'] !== 'ready' || $object['access_type'] !== 'private'
                     || $object['purpose'] !== 'attachment.sensitive' || $command === null
                     || $this->evidenceMetadata($object) !== $this->evidenceMetadata($snapshots[$index])) {
@@ -419,7 +436,7 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
                 $this->authorization->authorize($actor, $object, 'preview');
                 $this->authorization->authorize($actor, $object, 'download_original');
             }
-            $query = fn(): BaseQuery => Db::name('file_evidence_fact')->where('tenant_id', $actor->tenantId)
+            $query = fn(): BaseQuery => Db::name('file_evidence_fact')->where('tenant_id', $actor->tenantId) // @phpstan-ignore peanut.rawDbQuery (The locked fact lookup uses the actor tenant plus the exact module and owner identity.)
                 ->where('module_key', $fact->moduleKey)->where('owner_type', $fact->ownerType)->where('owner_key', $fact->ownerKey);
             $digest = hash('sha256', json_encode($snapshots, JSON_THROW_ON_ERROR));
             $old = $query()->lock(true)->find();
@@ -432,10 +449,21 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
             $query()->insert(['tenant_id' => $actor->tenantId, 'module_key' => $fact->moduleKey,
                 'owner_type' => $fact->ownerType, 'owner_key' => $fact->ownerKey,
                 'basis_digest' => $fact->basisDigest, 'files_digest' => $digest]);
+            $nowUtc = gmdate('Y-m-d H:i:s.v');
+            $refRows = [];
             foreach ($keys as $key) {
-                FileReference::create(['tenant_id' => $actor->tenantId, 'file_key' => $key,
-                    'owner_module_key' => $fact->moduleKey, 'owner_type' => 'evidence-fact:' . $fact->ownerType, 'owner_id' => $fact->ownerKey,
-                    'reference_digest' => $fact->basisDigest, 'updated_at' => new Raw('UTC_TIMESTAMP(3)')]);
+                $refRows[] = [
+                    'tenant_id' => $actor->tenantId,
+                    'file_key' => $key,
+                    'owner_module_key' => $fact->moduleKey,
+                    'owner_type' => 'evidence-fact:' . $fact->ownerType,
+                    'owner_id' => $fact->ownerKey,
+                    'reference_digest' => $fact->basisDigest,
+                    'updated_at' => $nowUtc,
+                ];
+            }
+            if ($refRows !== []) {
+                Db::name('file_reference')->insertAll($refRows); // @phpstan-ignore peanut.rawDbQuery (Every reference row uses the actor tenant and an already locked and authorized file.)
             }
             $this->audit->appendTenantMember($actor, 'file.evidence.retained', 'file.evidence.retain', $fact->ownerType, $fact->ownerKey, null, null, count($keys), $fact->basisDigest);
         });
@@ -461,7 +489,7 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
 
     private function evidenceCommands(TenantContext $actor, BusinessEvidenceCommand $command): BaseQuery
     {
-        return Db::name('file_evidence_command')->where('tenant_id', $actor->tenantId)
+        return Db::name('file_evidence_command')->where('tenant_id', $actor->tenantId) // @phpstan-ignore peanut.rawDbQuery (The replay query is keyed by actor tenant, module and command.)
             ->where('module_key', $command->moduleKey)->where('command_key', $command->commandKey);
     }
 
@@ -486,7 +514,7 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
             throw BusinessException::conflict('FILE_EVIDENCE_OBJECT_CHANGED', '原凭证或存储不可用');
         }
         // Recheck the original protection under lock, including after provider I/O and for ready replays.
-        $reference = Db::name('file_reference')->where('tenant_id', $actor->tenantId)->where('file_key', $row['file_key'])
+        $reference = Db::name('file_reference')->where('tenant_id', $actor->tenantId)->where('file_key', $row['file_key']) // @phpstan-ignore peanut.rawDbQuery (The tenant-scoped replay locks the matching reference before returning the object.)
             ->where('owner_module_key', $row['module_key'])->where('owner_type', 'evidence-upload')
             ->where('owner_id', $row['command_key'])->lock(true)->find();
         if ($reference === null || (int) $reference['tenant_id'] !== $actor->tenantId
@@ -533,6 +561,118 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
         return $object === null ? '' : $this->url($object);
     }
 
+    /**
+     * Batch-resolves public file_key references using the public delivery policy.
+     *
+     * @param list<string> $references
+     * @return array<string, string>
+     */
+    public function publicUrls(array $references): array
+    {
+        $result = [];
+        $validKeys = [];
+        foreach ($references as $raw) {
+            $ref = trim((string) $raw);
+            if ($ref === '') {
+                continue;
+            }
+            if (preg_match('/^file_[0-9a-f]{32}$/D', $ref) !== 1) {
+                $result[$ref] = '';
+                continue;
+            }
+            $result[$ref] = '';
+            $validKeys[$ref] = true;
+        }
+        if ($validKeys === []) {
+            return $result;
+        }
+        $objects = $this->objectQuery(null)
+            ->whereIn('f.file_key', array_keys($validKeys))
+            ->where('f.status', 'ready')
+            ->leftJoin('file_derivative d', 'd.tenant_id=f.tenant_id AND d.derivative_file_key=f.file_key')
+            ->field('d.source_file_key AS derivative_source_key')
+            ->select()
+            ->toArray();
+        if ($objects === []) {
+            return $result;
+        }
+
+        $activeTenants = array_fill_keys($this->directory->activeTenantIds(
+            array_map('intval', array_column($objects, 'tenant_id')),
+        ), true);
+        $sourceKeys = array_filter(array_column($objects, 'derivative_source_key'));
+        $sources = $sourceKeys === [] ? [] : array_column(
+            $this->objectQuery(null)->whereIn('f.file_key', array_values(array_unique($sourceKeys)))
+                ->where('f.status', 'ready')->select()->toArray(),
+            null,
+            'file_key',
+        );
+
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $expiresAt = gmdate('Y-m-d H:i:s', time() + self::DELIVERY_URL_TTL);
+        $grantRows = [];
+        $tenantRevisions = [];
+        $origin = rtrim($this->applicationOrigin, '/');
+        foreach ($objects as $object) {
+            $fileKey = (string) $object['file_key'];
+            $tenantId = (int) $object['tenant_id'];
+            if (!isset($activeTenants[$tenantId])) {
+                continue;
+            }
+            if (isset($tenantRevisions[$tenantId])) {
+                $this->authorization->assertPublicObject($object);
+            } else {
+                $tenantRevisions[$tenantId] = $this->authorization->authorizePublic($object);
+            }
+            if ($object['derivative_source_key'] !== null) {
+                $source = $sources[$object['derivative_source_key']] ?? null;
+                if ($source === null || (int) $source['tenant_id'] !== $tenantId
+                    || !str_starts_with((string) $source['object_key'], $this->ownerPrefix($tenantId))) {
+                    $source = null;
+                }
+                $this->authorization->assertPublicObject($this->requireDerivativeSource($source));
+            }
+            $tokenId = bin2hex(random_bytes(16));
+            $grantRows[] = [
+                'token_id_hash' => hash('sha256', $tokenId),
+                'subject_tenant_id' => $tenantId,
+                'file_key' => $fileKey,
+                'file_revision' => (int) $object['revision'],
+                'visibility' => 'public',
+                'source_file_key' => $fileKey,
+                'source_revision' => (int) $object['revision'],
+                'source_visibility' => 'public',
+                'operation' => 'public',
+                'document_id' => null,
+                'authorization_revision' => $tenantRevisions[$tenantId],
+                'reference_digest' => null,
+                'subject_json' => null,
+                'expires_at' => $expiresAt,
+            ];
+            $token = $this->deliveryTokens->issue(
+                $tenantId,
+                $fileKey,
+                DeliveryVisibility::Public,
+                ReplayMode::Bounded,
+                $now,
+                self::DELIVERY_URL_TTL,
+                $tokenId,
+            );
+            $result[$fileKey] = $origin . '/api/v1/file/storage/delivery?' . http_build_query([
+                'tenant_id' => $tenantId,
+                'file_key' => $fileKey,
+                'token' => $token,
+            ]);
+        }
+        if ($grantRows !== []) {
+            foreach (array_chunk($grantRows, 200) as $chunk) {
+                Db::name('file_delivery_grant')->insertAll($chunk); // @phpstan-ignore peanut.rawDbQuery (Each public grant uses the tenant of a verified public object and its live authorization revision.)
+            }
+        }
+
+        return $result;
+    }
+
     public function normalizePublicReference(int $tenantId, string $reference): string
     {
         $reference = trim($reference);
@@ -547,6 +687,51 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
             return $reference;
         }
         throw BusinessException::invalid('FILE_REFERENCE_INVALID', '仅允许稳定资源引用，不允许交付链接或外部地址');
+    }
+
+    /**
+     * Batch-validates tenant public references in a single SELECT.
+     *
+     * @param list<string> $references
+     * @return array<string, string>
+     */
+    public function normalizePublicReferences(int $tenantId, array $references): array
+    {
+        $result = [];
+        $keysToCheck = [];
+        foreach ($references as $raw) {
+            $ref = trim((string) $raw);
+            if ($ref === '') {
+                $result[''] = '';
+                continue;
+            }
+            if (preg_match('/^file_[0-9a-f]{32}$/D', $ref) !== 1) {
+                throw BusinessException::invalid('FILE_REFERENCE_INVALID', '仅允许稳定资源引用，不允许交付链接或外部地址');
+            }
+            $keysToCheck[$ref] = true;
+            $result[$ref] = $ref;
+        }
+        if ($keysToCheck === []) {
+            return $result;
+        }
+        $rows = $this->objectQuery($this->logicalTenantId($tenantId))
+            ->whereIn('f.file_key', array_keys($keysToCheck))
+            ->where('f.status', 'ready')
+            ->select()
+            ->toArray();
+        $found = [];
+        foreach ($rows as $object) {
+            if (($object['access_type'] ?? null) === 'public'
+                && StoragePurpose::allowsDocumentPreviewInheritance((string) ($object['purpose'] ?? ''))) {
+                $found[(string) $object['file_key']] = true;
+            }
+        }
+        foreach (array_keys($keysToCheck) as $key) {
+            if (!isset($found[$key])) {
+                throw BusinessException::invalid('FILE_REFERENCE_INVALID', '素材引用无效');
+            }
+        }
+        return $result;
     }
 
     /** File-internal metadata rollback only; absent from FileStorage and all HTTP actions. */
@@ -570,9 +755,9 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
             $locked = $this->ownedObjects($context->tenantId)->where('file_key', $key)->lock(true)->find();
             $locked = is_array($locked) ? $locked : $locked?->toArray();
             if ($locked === null || (int) $locked['created_by_member_id'] !== $context->memberId || $locked['status'] !== 'ready'
-                || \PeanutAdmin\Modules\File\Model\File::withTrashed()->where('file_key', $key)->find() !== null
+                || (new \PeanutAdmin\Modules\File\Model\File())->db()->scope('withTrashed')->where('file_key', $key)->find() !== null
                 || FileReference::where('file_key', $key)->find() !== null
-                || Db::name('file_derivative')->where('source_file_key|derivative_file_key', $key)->find() !== null) {
+                || Db::name('file_derivative')->where('source_file_key|derivative_file_key', $key)->find() !== null) { // @phpstan-ignore peanut.rawDbQuery (Compensation checks the already authorized file key; both derivative foreign keys require the same tenant as that globally unique key.)
                 throw BusinessException::conflict('FILE_UPLOAD_COMPENSATION_CONFLICT', '上传已被持久引用或状态改变');
             }
             if (!$this->archive($context->tenantId, $key)) {
@@ -654,6 +839,11 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
         if ($object === null) {
             throw new \RuntimeException('文件对象不存在或不可用');
         }
+        return $this->originalAccessUrl($object);
+    }
+
+    private function originalAccessUrl(array $object): string
+    {
         $context = $this->execution->tenantAdmin();
         $grant = $this->authorization->authorize($context, $object, 'download_original');
         return $this->url($object, $grant, 'download_original');
@@ -705,6 +895,19 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
 
     public function assertDocumentSnapshotReadable(TenantContext $context, int $documentId, string $fileKey, string $sha256, string $verifiedMimeType): void
     {
+        $object = $this->lockedDocumentSnapshot($context, $documentId, $fileKey, $sha256, $verifiedMimeType);
+        $this->authorization->authorizeDocumentReference($context, $object, $documentId);
+    }
+
+    public function previewDocumentSnapshot(TenantContext $context, int $documentId, string $fileKey, string $sha256, string $verifiedMimeType): array
+    {
+        $object = $this->lockedDocumentSnapshot($context, $documentId, $fileKey, $sha256, $verifiedMimeType);
+        $access = $this->authorization->authorizeDocumentSnapshotPreview($context, $object, $documentId);
+        return $this->describeAuthorizedObject($context, $object, 'preview', $documentId, null, null, $access['grant'], $access['can_download_original']);
+    }
+
+    private function lockedDocumentSnapshot(TenantContext $context, int $documentId, string $fileKey, string $sha256, string $verifiedMimeType): array
+    {
         $actor = $this->execution->tenantAdmin();
         if ($actor->tenantId !== $context->tenantId || $actor->accountId !== $context->accountId || $actor->memberId !== $context->memberId
             || $actor->clientKey !== $context->clientKey || !hash_equals($actor->sessionKey, $context->sessionKey)) {
@@ -721,7 +924,7 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
             || $verifiedMimeType !== $object['media_type'] || $verifiedMimeType !== $capture->verified_mime_type) {
             throw BusinessException::conflict('FILE_DOCUMENT_SNAPSHOT_CHANGED', '不可变文件快照与文档版本不一致');
         }
-        $this->authorization->authorizeDocumentReference($context, $object, $documentId);
+        return $object;
     }
 
 
@@ -748,7 +951,7 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
             }
             $this->authorization->authorizeBackgroundDocumentSource($context, $object);
         } finally {
-            if ($opened['temporary'] ?? false) {
+            if ($opened['temporary']) {
                 @unlink($opened['path']);
             }
         }
@@ -907,7 +1110,7 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
             ->order('created_at')->order('file_key')->limit(100)->select()->toArray();
         return array_map(function (array $object): array {
             $capture = FileImmutableSnapshot::where('file_key', $object['file_key'])->find();
-            return ['file_key' => $object['file_key'],'status' => $capture?->status ?? 'interrupted_capture','created_at' => $object['created_at']];
+            return ['file_key' => $object['file_key'],'status' => $capture->status ?? 'interrupted_capture','created_at' => $object['created_at']];
         }, $objects);
     }
 
@@ -932,8 +1135,8 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
                 || ($recovery && strtotime($object['created_at'] . ' UTC') > time() - 3600)
                 || $capture?->status === 'claimed' || ($capture !== null && !$recovery && $capture->capture_id !== $captureId)
                 || FileReference::where('file_key', $key)->find() !== null
-                || \PeanutAdmin\Modules\File\Model\File::withTrashed()->where('file_key', $key)->find() !== null
-                || Db::name('file_derivative')->where('source_file_key|derivative_file_key', $key)->find() !== null) {
+                || (new \PeanutAdmin\Modules\File\Model\File())->db()->scope('withTrashed')->where('file_key', $key)->find() !== null
+                || Db::name('file_derivative')->where('source_file_key|derivative_file_key', $key)->find() !== null) { // @phpstan-ignore peanut.rawDbQuery (Recovery checks the already locked tenant file; both derivative foreign keys require the same tenant as that globally unique key.)
                 throw BusinessException::conflict('FILE_SNAPSHOT_RECOVERY_DENIED', '快照已被认领、仍被引用或尚未进入恢复窗口');
             }
             if ($object['snapshot_cleanup_acknowledged_at'] !== null || $capture?->status === 'abandoned') {
@@ -980,6 +1183,21 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
             throw BusinessException::notFound('STORAGE_INPUT_NOT_FOUND', '文件不存在或不可用');
         }
         $this->authorization->authorize($this->execution->tenantAdmin(), $object, 'download_original');
+        return $this->openedObject($object);
+    }
+
+    public function openImportSource(AuthorizedOperationContext $context, string $fileKey): array
+    {
+        $object = $this->deliverableObjectForTenant($context->tenantContext->tenantId, $fileKey);
+        if ($object === null || $object['access_type'] !== 'private') {
+            throw BusinessException::notFound('STORAGE_INPUT_NOT_FOUND', '文件不存在或不可用');
+        }
+        $this->authorization->authorizeBackgroundImportSource($context, $object);
+        return $this->openedObject($object);
+    }
+
+    private function openedObject(array $object): array
+    {
         return [
             ...$this->materialize($object),
             'filename' => (string) $object['original_name'],
@@ -1010,14 +1228,16 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
         if ($claims['visibility'] !== $expectedVisibility) {
             throw new BusinessException('STORAGE_DELIVERY_INPUT_INVALID', 422, '文件链接无效或已过期');
         }
-        $grant = Db::name('file_delivery_grant')->where('token_id_hash', hash('sha256', $claims['token_id']))->find();
+        $grant = Db::name('file_delivery_grant')->where('token_id_hash', hash('sha256', $claims['token_id']))->find(); // @phpstan-ignore peanut.rawDbQuery (The token has been verified against this tenant and file; the grant tenant, file and current revision are checked before use.)
         if (!is_array($grant) || (int) $grant['subject_tenant_id'] !== $tenantId
             || $grant['file_key'] !== $fileKey || (int) $grant['file_revision'] !== (int) $object['revision']
             || $grant['visibility'] !== $object['access_type']
             || strtotime((string) $grant['expires_at'] . ' UTC') <= time()) {
             throw BusinessException::forbidden('FILE_DELIVERY_REVOKED', '资源链接已失效');
         }
-        $source = $this->deliverableObjectForTenant($tenantId, (string) $grant['source_file_key']);
+        $source = $grant['source_file_key'] === $fileKey
+            ? $object
+            : $this->deliverableObjectForTenant($tenantId, (string) $grant['source_file_key']);
         if ($source === null || (int) $source['revision'] !== (int) $grant['source_revision']
             || $source['access_type'] !== $grant['source_visibility']) {
             throw BusinessException::forbidden('FILE_DELIVERY_REVOKED', '资源链接已失效');
@@ -1030,7 +1250,9 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
         } else {
             $subject = json_decode((string) $grant['subject_json'], true, 16, JSON_THROW_ON_ERROR);
             $context = $this->authorization->grantContext($subject);
-            if ($context->authorizationRevision !== (int) $subject['authorization_revision']) {
+            if ($context->authorizationRevision !== (int) $subject['authorization_revision']
+                || (isset($subject['tenant_authorization_revision'])
+                    && $context->tenantAuthorizationRevision !== (int) $subject['tenant_authorization_revision'])) {
                 throw BusinessException::forbidden('FILE_DELIVERY_REVOKED', '资源授权已改变');
             }
             $live = $this->authorization->authorize($context, $source, (string) $grant['operation'], $grant['document_id'] === null ? null : (int) $grant['document_id']);
@@ -1038,13 +1260,16 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
                 || $grant['reference_digest'] !== $live['reference_digest']) {
                 throw BusinessException::forbidden('FILE_DELIVERY_REVOKED', '资源授权已改变');
             }
+            if ($grant['operation'] === 'preview' && $grant['file_key'] === $grant['source_file_key']) {
+                $this->authorization->requireOriginalPreviewPermission($live['context']);
+            }
         }
         return [
             ...$this->materialize($object),
             'filename' => (string) $object['original_name'],
             'media_type' => (string) $object['media_type'],
             'disposition' => $grant['operation'] !== 'download_original'
-                && in_array(strtolower((string) $object['media_type']), ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'audio/mpeg', 'audio/ogg', 'audio/wav', 'video/mp4', 'video/webm', 'video/ogg'], true)
+                && in_array(strtolower((string) $object['media_type']), ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp', 'image/x-ms-bmp', 'image/vnd.microsoft.icon', 'image/x-icon', 'audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'video/mp4', 'video/webm', 'video/ogg'], true)
                 ? 'inline' : 'attachment',
         ];
     }
@@ -1056,6 +1281,57 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
         if ($source === null) {
             throw BusinessException::notFound('FILE_NOT_FOUND', '资源不存在');
         }
+        return $this->resolveAuthorizedObject($context, $source, $operation, $documentId, $variantKey, $viewerAdapterId);
+    }
+
+    /** File administration shares one live authorization across this tenant's ready page objects. */
+    public function resolvePreviewPage(TenantContext $context, array $fileKeys, ?string $viewerAdapterId, array $variantKeys = []): array
+    {
+        if ($fileKeys === []) {
+            return [];
+        }
+        $tenantId = $this->logicalTenantId($context->tenantId);
+        $rows = $this->objectQuery($tenantId)->whereIn('f.file_key', array_values(array_unique($fileKeys)))
+            ->where('f.status', 'ready')->select()->toArray();
+        $objects = $rows !== [] && $this->directory->tenantStatus($tenantId) === 'active'
+            ? array_column($rows, null, 'file_key')
+            : [];
+        $access = null;
+        $batch = null;
+        $previews = [];
+        foreach ($fileKeys as $index => $fileKey) {
+            $source = $objects[$fileKey] ?? throw BusinessException::notFound('FILE_NOT_FOUND', '资源不存在');
+            $this->authorization->assertReadableObject($context, $source);
+            $access ??= $this->authorization->authorizePreviewPage($context, $fileKeys);
+            if ($batch === null) {
+                $batch = ['variants' => [], 'targets' => []];
+                if (!$access['can_download_original'] || $variantKeys !== []) {
+                    $variants = Db::name('file_derivative')->where('tenant_id', $context->tenantId) // @phpstan-ignore peanut.rawDbQuery (Derivatives are listed only for the caller tenant and requested source keys.)
+                        ->whereIn('source_file_key', array_values(array_unique($fileKeys)))
+                        ->order('variant_key')->select()->toArray();
+                    $targetKeys = [];
+                    foreach ($variants as $variant) {
+                        $sourceKey = (string) $variant['source_file_key'];
+                        $key = (string) $variant['variant_key'];
+                        $batch['variants'][$sourceKey][$key] ??= $variant;
+                        $targetKeys[] = (string) $variant['derivative_file_key'];
+                    }
+                    if ($targetKeys !== []) {
+                        $targets = $this->objectQuery($tenantId)->whereIn('f.file_key', array_values(array_unique($targetKeys)))
+                            ->where('f.status', 'ready')->select()->toArray();
+                        if ($targets !== [] && $this->directory->tenantStatus($tenantId) === 'active') {
+                            $batch['targets'] = array_column($targets, null, 'file_key');
+                        }
+                    }
+                }
+            }
+            $previews[$index] = $this->describeAuthorizedObject($context, $source, 'preview', null, $variantKeys[$index] ?? null, $viewerAdapterId, $access['grant'], $access['can_download_original'], $batch);
+        }
+        return $previews;
+    }
+
+    private function resolveAuthorizedObject(TenantContext $context, array $source, string $operation, ?int $documentId, ?string $variantKey, ?string $viewerAdapterId): array
+    {
         $grant = $this->authorization->authorize($context, $source, $operation, $documentId);
         $canDownload = false;
         try {
@@ -1064,19 +1340,31 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
         } catch (BusinessException) {
             // Preview never inherits an independent original-download right.
         }
+        return $this->describeAuthorizedObject($context, $source, $operation, $documentId, $variantKey, $viewerAdapterId, $grant, $canDownload);
+    }
+
+    private function describeAuthorizedObject(TenantContext $context, array $source, string $operation, ?int $documentId, ?string $variantKey, ?string $viewerAdapterId, array $grant, bool $canDownload, ?array $batch = null): array
+    {
+        $fileKey = (string) $source['file_key'];
         if ($operation === 'manage') {
             return ['file_key' => $fileKey, 'revision' => (int) $source['revision'], 'can_manage' => true];
         }
         $target = $source;
         $selectedVariantKey = null;
         if ($operation === 'preview' && (!$canDownload || $variantKey !== null)) {
-            $query = Db::name('file_derivative')->where('source_file_key', $fileKey);
-            $query->where('tenant_id', $context->tenantId);
-            if ($variantKey !== null) {
-                $query->where('variant_key', $variantKey);
+            if ($batch !== null) {
+                $variants = $batch['variants'][$fileKey] ?? [];
+                $variant = $variantKey === null ? (reset($variants) ?: null) : ($variants[$variantKey] ?? null);
+                $target = is_array($variant) ? ($batch['targets'][(string) $variant['derivative_file_key']] ?? null) : null;
+            } else {
+                $query = Db::name('file_derivative')->where('source_file_key', $fileKey); // @phpstan-ignore peanut.rawDbQuery (The private branch binds the authorized tenant before looking up the source derivative.)
+                $query->where('tenant_id', $context->tenantId);
+                if ($variantKey !== null) {
+                    $query->where('variant_key', $variantKey);
+                }
+                $variant = $query->order('variant_key')->find();
+                $target = is_array($variant) ? $this->deliverableObjectForTenant($context->tenantId, (string) $variant['derivative_file_key']) : null;
             }
-            $variant = $query->order('variant_key')->find();
-            $target = is_array($variant) ? $this->deliverableObjectForTenant($context->tenantId, (string) $variant['derivative_file_key']) : null;
             if ($target === null || $target['file_key'] === $fileKey || $target['sha256'] === $source['sha256']
                 || !in_array($target['media_type'], ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'], true)) {
                 return ['file_key' => $fileKey, 'state' => 'preview_unavailable', 'can_download_original' => $canDownload, 'url' => null];
@@ -1177,6 +1465,21 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
     public function visibilityManifest(TenantContext $context, array $roots, string $batchKey, bool $lock = false, array $qualifications = []): array
     {
         $this->authorization->requireManagementPermission($context, 'peanut.file.visibility.change');
+        return $this->readVisibilityManifest($context, $roots, $batchKey, $lock, $qualifications);
+    }
+
+    public function previewVisibilityManifest(TenantContext $context, array $roots, string $batchKey): array
+    {
+        $this->authorization->requireManagementPermission($context, 'peanut.file.visibility.change');
+        $manifest = $this->readVisibilityManifest($context, $roots, $batchKey, false, []);
+        foreach ($this->readVisibilityOriginQualifications($manifest) as $key => $facts) {
+            $manifest['files'][$key]['source']['origin_qualification'] = $facts;
+        }
+        return $manifest;
+    }
+
+    private function readVisibilityManifest(TenantContext $context, array $roots, string $batchKey, bool $lock, array $qualifications): array
+    {
         if ($roots === [] || count($roots) > 100 || count(array_unique($roots)) !== count($roots)
             || preg_match('/^batch_[a-f0-9]{32}$/D', $batchKey) !== 1) {
             throw BusinessException::invalid('FILE_VISIBILITY_INPUT_INVALID', '请选择有效资源');
@@ -1204,28 +1507,38 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
                 throw BusinessException::invalid('FILE_VISIBILITY_CLOSURE_LIMIT', '关联资源过多，请缩小批次');
             }
         } while ($oldKeys !== $keys);
-        $files = [];
-        foreach ($keys as $key) {
-            if ($lock) {
-                $row = $this->ownedObjects($context->tenantId)->where('file_key', $key)->lock(true)->find();
-                if ($row === null) {
-                    throw BusinessException::notFound('FILE_VISIBILITY_OBJECT_NOT_FOUND', '资源不存在');
-                }
+        if ($lock) {
+            $locked = $this->ownedObjects($context->tenantId)->whereIn('file_key', $keys)
+                ->order('file_key')->field('file_key')->lock(true)->select()->toArray();
+            if (count($locked) !== count($keys)) {
+                throw BusinessException::notFound('FILE_VISIBILITY_OBJECT_NOT_FOUND', '资源不存在');
             }
-            $object = $this->objectForTenant($context->tenantId, $key, false);
+        }
+        // The enclosing visibility operation has just revalidated this active tenant.
+        $objects = array_column(
+            $this->objectQuery($context->tenantId)->whereIn('f.file_key', $keys)->select()->toArray(),
+            null,
+            'file_key',
+        );
+        $files = [];
+        $routes = [];
+        foreach ($keys as $key) {
+            $object = $objects[$key] ?? null;
             if ($object === null || $object['status'] !== 'ready' || $object['access_type'] !== 'public'
                 || ($object['visibility_batch_key'] ?? null) !== null || !is_string($object['sha256'])
                 || preg_match('/^[a-f0-9]{64}$/D', $object['sha256']) !== 1) {
                 throw BusinessException::conflict('FILE_VISIBILITY_OBJECT_NOT_STABLE', '资源不可切换或已被其他操作占用');
             }
-            $this->authorization->authorize($context, $object, 'manage');
-            $target = $this->route((string) $object['purpose'], 'private');
+            // Management permission and the module state were checked once for this manifest.
+            $this->authorization->assertReadableObject($context, $object);
+            $purpose = (string) $object['purpose'];
+            $target = $routes[$purpose] ??= $this->route($purpose, 'private');
             if ($target['driver'] !== 'local' || $target['bucket'] !== null || $target['access_domain'] !== null
-                || $target['local_path'] !== 'private/storage') {
+                || $target['local_path'] !== 'storage/private') {
                 throw BusinessException::conflict('FILE_VISIBILITY_ORIGIN_UNQUALIFIED', '目标不支持可核验的私有存储');
             }
             if ($object['driver'] === 'local') {
-                if ($object['bucket'] !== null || $object['access_domain'] !== null || $object['local_path'] !== 'public/storage') {
+                if ($object['bucket'] !== null || $object['access_domain'] !== null || $object['local_path'] !== 'storage/public') {
                     throw BusinessException::conflict('FILE_VISIBILITY_LOCATION_INVALID', '公开和私有存储空间不匹配');
                 }
             } elseif ($object['driver'] !== 'qiniu'
@@ -1249,7 +1562,7 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
             }
             $destination = ['storage_space_id' => (string) $target['space_id'], 'space_key' => $target['space_key'],
                 'object_key' => $this->ownerPrefix($context->tenantId) . 'visibility/' . $batchKey . '/' . $key,
-                'access_type' => 'private', 'driver' => 'local', 'local_path' => 'private/storage'];
+                'access_type' => 'private', 'driver' => 'local', 'local_path' => 'storage/private'];
             $driver = $this->drivers->make($target, $target);
             if ($driver->inspect($destination['object_key'])->exists) {
                 throw BusinessException::conflict('FILE_VISIBILITY_TARGET_EXISTS', '目标已存在，请重新预检查');
@@ -1268,7 +1581,15 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
     /** Provider metadata is read before the short admission transaction, never while its row locks are held. */
     public function visibilityOriginQualifications(TenantContext $context, array $manifest): array
     {
+        if (!in_array('qiniu', array_map(static fn (array $file): string => $file['source']['driver'], $manifest['files']), true)) {
+            return [];
+        }
         $this->authorization->requireManagementPermission($context, 'peanut.file.visibility.change');
+        return $this->readVisibilityOriginQualifications($manifest);
+    }
+
+    private function readVisibilityOriginQualifications(array $manifest): array
+    {
         $qualifications = [];
         $observedOrigins = [];
         foreach ($manifest['files'] as $key => $file) {
@@ -1299,14 +1620,13 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
     {
         $this->authorization->requireManagementPermission($context, 'peanut.file.visibility.change');
         $key = $source['file_key'] ?? '';
-        $object = $this->objectForTenant($context->tenantId, $key, false);
+        $object = $this->find($this->objectQuery($this->logicalTenantId($context->tenantId))->where('f.file_key', $key));
         if ($object === null || ($object['visibility_batch_key'] ?? null) !== $batchKey
             || !in_array($object['status'], ['restricting','verifying','restricted_attention'], true)
             || (int) ($source['tenant_id'] ?? 0) !== $context->tenantId) {
             throw BusinessException::conflict('FILE_VISIBILITY_OPERATION_CHANGED', '资源操作已改变');
         }
-        $old = $this->visibilityLocation($source);
-        $new = $this->visibilityLocation($target);
+        [$old, $new] = $this->visibilityLocations($source, $target);
         $sourceDriver = $this->drivers->make($old, $old);
         $targetDriver = $this->drivers->make($new, $new);
         $origin = null;
@@ -1388,7 +1708,7 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
             if ($sourceDriver->inspect($source['object_key'])->exists) {
                 throw BusinessException::conflict('FILE_VISIBILITY_SOURCE_STILL_PUBLIC', '原公开位置尚未关闭');
             }
-            return ['original_location_absent' => true, 'delete_outcome' => $receipt?->outcome ?? 'already-absent'];
+            return ['original_location_absent' => true, 'delete_outcome' => $receipt->outcome ?? 'already-absent'];
         }
         if ($step !== 'verify' || $sourceDriver->inspect($source['object_key'])->exists
             || (int) $object['storage_space_id'] !== (int) $target['storage_space_id']
@@ -1402,11 +1722,34 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
             + ($anonymousStatus === null ? [] : ['source_anonymous_status' => $anonymousStatus]);
     }
 
+    /** @return array{0: array<string, mixed>, 1: array<string, mixed>} */
+    private function visibilityLocations(array $source, array $target): array
+    {
+        $ids = array_values(array_unique([$source['storage_space_id'], $target['storage_space_id']]));
+        $rows = StorageSpace::alias('s')->join('storage_account a', 'a.id=s.account_id')
+            ->whereIn('s.id', $ids)->where('s.status', 'active')->where('a.status', 'active')
+            ->field('a.*,s.id AS space_id,s.space_key,s.access_type,s.bucket,s.region,s.endpoint,s.access_domain,s.local_path')
+            ->select()->toArray();
+        $bySpaceId = [];
+        foreach ($rows as $row) {
+            $bySpaceId[(int) $row['space_id']] = $row;
+        }
+        return [
+            $this->assertVisibilityLocation($source, $bySpaceId[(int) $source['storage_space_id']] ?? null),
+            $this->assertVisibilityLocation($target, $bySpaceId[(int) $target['storage_space_id']] ?? null),
+        ];
+    }
+
     private function visibilityLocation(array $location): array
     {
         $row = $this->find(StorageSpace::alias('s')->join('storage_account a', 'a.id=s.account_id')
             ->where('s.id', $location['storage_space_id'])->where('s.status', 'active')->where('a.status', 'active')
             ->field('a.*,s.id AS space_id,s.space_key,s.access_type,s.bucket,s.region,s.endpoint,s.access_domain,s.local_path'));
+        return $this->assertVisibilityLocation($location, $row);
+    }
+
+    private function assertVisibilityLocation(array $location, ?array $row): array
+    {
         if ($row === null || $row['driver'] !== $location['driver']
             || $row['space_key'] !== $location['space_key'] || $row['access_type'] !== $location['access_type']) {
             throw BusinessException::conflict('FILE_VISIBILITY_ROUTE_CHANGED', '存储配置已改变，保留现场等待处理');
@@ -1511,16 +1854,21 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
 
     private function assertPublicDerivative(array $object): void
     {
-        $query = Db::name('file_derivative')->where('derivative_file_key', $object['file_key']);
+        $query = Db::name('file_derivative')->where('derivative_file_key', $object['file_key']); // @phpstan-ignore peanut.rawDbQuery (Public derivative verification uses the tenant of the resolved public object before fetching its source.)
         $query->where('tenant_id', (int) $object['tenant_id']);
         $derivative = $query->find();
         if (is_array($derivative)) {
             $source = $this->deliverableObjectForTenant((int) $object['tenant_id'], (string) $derivative['source_file_key']);
-            if ($source === null || $source['access_type'] !== 'public') {
-                throw BusinessException::forbidden('FILE_PUBLIC_ACCESS_DENIED', '资源不能公开交付');
-            }
-            $this->authorization->authorizePublic($source);
+            $this->authorization->authorizePublic($this->requireDerivativeSource($source));
         }
+    }
+
+    private function requireDerivativeSource(?array $source): array
+    {
+        if ($source === null) {
+            throw BusinessException::forbidden('FILE_PUBLIC_ACCESS_DENIED', '资源不能公开交付');
+        }
+        return $source;
     }
 
     private function reserveObject(int $tenantId, array $data): void
@@ -1621,12 +1969,12 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
      * 文件模块自己的受控读取边界：私有读取固定租户，公开查询固定 public。
      * 签名交付没有员工会话，不从全局登录上下文推导范围，也不提供通用过滤开关。
      */
-    private function objectQuery(?int $tenantId): BaseQuery
+    private function objectQuery(?int $tenantId): \think\db\Query
     {
         if ($tenantId !== null && $tenantId < 1) {
             throw new \DomainException('STORAGE_TENANT_INVALID');
         }
-        $query = Db::name('file_object')->alias('f')
+        $query = Db::name('file_object')->alias('f') // @phpstan-ignore peanut.rawDbQuery (Private reads require both the trusted tenant and its storage prefix; the unscoped branch can see public files only.)
             ->join('storage_space s', 's.id=f.storage_space_id')
             ->join('storage_account a', 'a.id=s.account_id')
             ->field('f.*,a.id AS account_id,a.account_key,a.driver,a.name AS account_name,a.credential_ciphertext,a.credential_key_version,a.status AS account_status')
@@ -1684,10 +2032,11 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
                 'tenant_id' => $context->tenantId, 'account_id' => $context->accountId, 'member_id' => $context->memberId,
                 'session_key' => $context->sessionKey, 'client_key' => $context->clientKey,
                 'authorization_revision' => $context->authorizationRevision,
+                ...array_intersect_key($grant, ['tenant_authorization_revision' => true]),
             ], JSON_THROW_ON_ERROR) : null,
             'expires_at' => gmdate('Y-m-d H:i:s', time() + ($private || $grant !== null ? 300 : self::DELIVERY_URL_TTL)),
         ];
-        Db::name('file_delivery_grant')->insert($values);
+        Db::name('file_delivery_grant')->insert($values); // @phpstan-ignore peanut.rawDbQuery (The grant records the authorized object's tenant and the current file and source revisions.)
         $token = $this->deliveryTokens->issue(
             $tenantId,
             $fileKey,
@@ -1697,7 +2046,7 @@ final readonly class StorageService implements FileStorage, FileBusinessEvidence
             $private ? 300 : self::DELIVERY_URL_TTL,
             $tokenId,
         );
-        return rtrim($this->applicationOrigin, '/') . '/api/storage/delivery?' . http_build_query([
+        return rtrim($this->applicationOrigin, '/') . '/api/v1/file/storage/delivery?' . http_build_query([
             'tenant_id' => $tenantId,
             'file_key' => $fileKey,
             'token' => $token,

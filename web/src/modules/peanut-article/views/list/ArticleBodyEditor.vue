@@ -1,6 +1,10 @@
 <template>
   <section :aria-busy="busy">
-    <p role="status">{{ saveState === 'error' ? '正文编辑不可用，请检查当前授权和服务状态。' : message }}</p>
+    <p role="status">{{
+      saveState === 'error'
+        ? '正文编辑不可用，请检查当前授权和服务状态。'
+        : message
+    }}</p>
     <p v-if="saveState" role="status"
       >正文草稿：{{ saveState }}（{{ saveStateText[saveState] }}）</p
     >
@@ -33,6 +37,7 @@
         :metadata-resolver="resolveMetadata"
         :resolve-transport="resolveTransport"
         :business-actions="documentBusinessActions"
+        :restore-selection="restoreSelection"
         @load="onDocumentLoad"
         @save-state="saveState = $event"
         @operation-state="onDocumentOperation"
@@ -43,6 +48,8 @@
       :article-id="articleId"
       :document-id="editor.document_id"
       :context-key="context"
+      :can-restore="canRestoreHistory"
+      @request-restore="prepareHistoryRestore"
     />
     <el-button
       v-if="collaborationBaseline && !mountedEditor"
@@ -103,6 +110,7 @@
 </template>
 
 <script setup lang="ts">
+  import randomUuid from '@/utils/random-uuid';
   import {
     computed,
     defineAsyncComponent,
@@ -115,7 +123,6 @@
   } from 'vue';
   import { useUserStore } from '@/store';
   import { getSessionSnapshot } from '@/utils/auth';
-  import randomUuid from '@/utils/random-uuid';
   import DocumentEditor from '@/modules/peanut-document/components/DocumentEditor.vue';
   import parseCapabilities from '@/modules/peanut-content-tools/src/capabilities';
   import {
@@ -131,6 +138,7 @@
     DocumentSurfaceOptions,
     DocumentOperationFeedback,
   } from '@/modules/peanut-document/src/contracts';
+  import { canUseArticleAction } from '../../edit-access';
   import {
     ensureArticleBody,
     getArticleBodyEditor,
@@ -188,17 +196,26 @@
       user.tenantName,
       user.role,
       user.permissions,
+      user.authorization_source,
+      canUseArticleAction('body-open'),
+      canUseArticleAction('body-create'),
+      canUseArticleAction('body-connect'),
+      canUseArticleAction('body-save'),
     ])
   );
   const editor = shallowRef<ArticleBodyEditor>();
   const ownerBaseline = ref<string>();
   const reloadRequired = ref(false);
   const detail = shallowRef<DocumentDetail>();
+  const openedStateSeq = ref<number>();
   const saveState = ref<DocumentSaveState>('idle');
   const documentEditor = ref<InstanceType<typeof DocumentEditor>>();
   const documentBusinessActions: NonNullable<
     DocumentSurfaceOptions['businessActions']
   > = ['version.restore'];
+  const restoreSelection =
+    shallowRef<DocumentSurfaceOptions['restoreSelection']>();
+  let restoreSelectionSequence = 0;
   const documentOperation = shallowRef<DocumentOperationFeedback>();
   const documentOperationLocked = computed(
     () =>
@@ -236,16 +253,56 @@
   const phase = ref<
     'idle' | 'pending' | 'unknown' | 'completed' | 'conflicted'
   >('idle');
-  const canAppendDraft = computed(() =>
-    mountedEditor.value && editor.value?.can_edit === true && !reloadRequired.value &&
-    !busy.value && !enablingCollaboration.value && !documentOperationLocked.value &&
-    !targetAttempt.value && !attempt.value && ['saved', 'idle', 'persisting'].includes(saveState.value)
+  const hasUnsaved = computed(() => {
+    if (phase.value === 'completed') return false;
+    if (targetAttempt.value || collaborationUnknown.value) return true;
+    return (
+      mountedEditor.value &&
+      !!detail.value &&
+      (detail.value.state_seq !== openedStateSeq.value ||
+        ['idle', 'persisting', 'error'].includes(saveState.value))
+    );
+  });
+  const canAppendDraft = computed(
+    () =>
+      canUseArticleAction('body-save') &&
+      mountedEditor.value &&
+      editor.value?.can_edit === true &&
+      !reloadRequired.value &&
+      !busy.value &&
+      !enablingCollaboration.value &&
+      !documentOperationLocked.value &&
+      !targetAttempt.value &&
+      !attempt.value &&
+      ['saved', 'idle', 'persisting'].includes(saveState.value)
   );
+  const canRestoreHistory = computed(
+    () =>
+      canAppendDraft.value && saveState.value === 'saved' && !hasUnsaved.value
+  );
+  const prepareHistoryRestore = (revisionId: number) => {
+    if (
+      !canRestoreHistory.value ||
+      !Number.isSafeInteger(revisionId) ||
+      revisionId < 1
+    )
+      return;
+    restoreSelectionSequence += 1;
+    restoreSelection.value = {
+      revisionId,
+      selectionKey: `${context.value}:${restoreSelectionSequence}`,
+    };
+    message.value = `已选择历史版本 ID ${revisionId}；请在文档业务操作中确认恢复，当前尚未提交。`;
+  };
   function adoptDraft(text: string, acknowledge: (accepted: boolean) => void) {
-    acknowledge(canAppendDraft.value && documentEditor.value?.appendPlainText(text) === true);
+    acknowledge(
+      canAppendDraft.value &&
+        documentEditor.value?.appendPlainText(text) === true
+    );
   }
   const canEnableCollaboration = computed(
     () =>
+      canUseArticleAction('body-connect') &&
       mountedEditor.value &&
       !enablingCollaboration.value &&
       !documentOperationLocked.value &&
@@ -305,7 +362,7 @@
       value.owner.slot !== 'body' ||
       !/^[a-f0-9]{64}$/.test(value.owner_revision) ||
       !/^[a-f0-9]{64}$/.test(value.authorization_revision) ||
-      value.can_edit !== true ||
+      typeof value.can_edit !== 'boolean' ||
       value.can_download_original !== false ||
       typeof value.collaboration_enabled !== 'boolean' ||
       !Number.isSafeInteger(value.state_seq) ||
@@ -361,7 +418,8 @@
       detail: data,
       capabilities: {
         document_id: data.document_id,
-        can_edit: data.can_edit,
+        can_view: true,
+        can_edit: data.can_edit && (!data.collaboration_enabled || canUseArticleAction('body-connect')),
         can_download_original: data.can_download_original,
         collaboration_enabled: data.collaboration_enabled,
         capabilities: data.capabilities,
@@ -374,6 +432,8 @@
     signal: AbortSignal
   ): Promise<AuthorizedDocumentTransport> => {
     const key = context.value;
+    if (!canUseArticleAction('body-connect'))
+      throw new Error('ARTICLE_COLLABORATION_FORBIDDEN');
     const { data } = await getArticleBodyTransport(props.articleId, signal);
     if (disposed || signal.aborted || key !== context.value)
       throw new Error('ARTICLE_CONTEXT_CHANGED');
@@ -414,6 +474,7 @@
     };
   };
   const loadMetadata = async (discardMetadata: boolean) => {
+    if (!canUseArticleAction('body-open')) return false;
     if (documentOperationLocked.value) return false;
     if (
       attempt.value &&
@@ -437,10 +498,11 @@
     mountedEditor.value = false;
     editor.value = undefined;
     detail.value = undefined;
+    openedStateSeq.value = undefined;
     saveState.value = baseline ? 'readonly' : 'idle';
     try {
       // Once initialization was attempted, observation only reads the existing owner slot.
-      if (!baseline)
+      if (!baseline && canUseArticleAction('body-create'))
         await ensureArticleBody(props.articleId, ensureId, controller.signal);
       const { data } = await getArticleBodyEditor(
         props.articleId,
@@ -490,7 +552,13 @@
       phase.value = 'idle';
       initialMetadata = { data, controller, key, token };
       mountedEditor.value = true;
-      message.value = '正文自动保存为草稿；业务保存才会绑定不可变版本。';
+      if (data.collaboration_enabled && !canUseArticleAction('body-connect')) {
+        message.value = '本篇正文已开启多人协作。当前账号没有连接权限，可以只读查看。';
+      } else {
+        message.value = data.can_edit
+          ? '正文自动保存为草稿；业务保存才会绑定不可变版本。'
+          : '当前账号可以只读查看正文。';
+      }
       return true;
     } catch {
       if (current(controller, key, token)) {
@@ -671,6 +739,7 @@
     } else throw new Error('ARTICLE_SAVE_RESPONSE_INVALID');
   };
   const submitOriginal = async () => {
+    if (!canUseArticleAction('body-save')) return;
     const input = attempt.value;
     if (
       !input ||
@@ -706,6 +775,7 @@
     }
   };
   const recover = async () => {
+    if (!canUseArticleAction('body-save')) return;
     const input = attempt.value;
     if (!input || busy.value) return;
     const { controller, key, token } = start();
@@ -727,6 +797,7 @@
     }
   };
   const save = async (metadata: ArticleMetadataInput) => {
+    if (!canUseArticleAction('body-save')) return false;
     const baseline = ownerBaseline.value;
     if (
       busy.value ||
@@ -869,6 +940,8 @@
     await submitOriginal();
   };
   const onDocumentLoad = (value: DocumentDetail) => {
+    if (openedStateSeq.value === undefined)
+      openedStateSeq.value = value.state_seq;
     detail.value = value;
     // Surface reload occurs only after release or an explicit baseline restart.
     documentOperation.value = undefined;
@@ -904,6 +977,7 @@
       emit('metadataReady', false);
       detail.value = undefined;
       documentOperation.value = undefined;
+      restoreSelection.value = undefined;
       attempt.value = undefined;
       targetAttempt.value = undefined;
       saved.value = undefined;
@@ -920,7 +994,7 @@
     request?.abort();
     unsubscribe();
   });
-  defineExpose({ save });
+  defineExpose({ save, hasUnsaved });
 </script>
 
 <style scoped>

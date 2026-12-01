@@ -24,6 +24,7 @@ use PeanutAdmin\Modules\Identity\Persistence\Model\Role;
 use PeanutAdmin\Modules\Identity\Persistence\Model\Tenant;
 use PeanutAdmin\Modules\Identity\Persistence\Model\TenantMember;
 use PeanutAdmin\Modules\Identity\Platform\PlatformOperatorStatus;
+use PeanutAdmin\Modules\Identity\Platform\Authorization\PlatformRoleDirectGrantStore;
 use PeanutAdmin\Modules\Identity\Tenancy\TenantStatus;
 use think\db\PDOConnection;
 use think\db\Raw;
@@ -137,6 +138,43 @@ final readonly class BootstrapService
         }
     }
 
+    /** Fresh installation calls this after the native catalogs and official modules are installed. */
+    public function initializePlatformAuthorization(callable $registeredNodes): void
+    {
+        Db::transaction(function () use ($registeredNodes): void {
+            $operators = Db::name('platform_operator')->order('id')->lock(true)->select()->toArray();
+            $store = app(PlatformRoleDirectGrantStore::class);
+            $store->assertReady();
+            if ($store->source(true) === 'direct') {
+                return; // An install resume keeps the already activated source.
+            }
+            $roles = Db::name('platform_role')->order('id')->lock(true)->select()->toArray();
+            if (count($operators) !== 1 || $operators[0]['status'] !== 'active'
+                || count($roles) !== 1 || $roles[0]['key'] !== self::PLATFORM_OWNER_ROLE
+                || (int) $roles[0]['is_builtin'] !== 1 || $roles[0]['status'] !== 'active'
+                || !PlatformOperatorRole::where('platform_operator_id', $operators[0]['id'])
+                    ->where('platform_role_id', $roles[0]['id'])->lock(true)->find()
+                || Db::name('platform_role_permission')->lock(true)->find() !== null
+                || Db::name('platform_role_direct_state')->lock(true)->find() !== null) {
+                throw new DomainException('INSTALL_PLATFORM_BOOTSTRAP_OWNER_UNAVAILABLE');
+            }
+            if (!$store->menuBindingReady()) {
+                throw new DomainException('PLATFORM_MENU_API_SCHEMA_NOT_READY');
+            }
+            $nodes = $registeredNodes();
+            if ($nodes === []) {
+                throw new DomainException('INSTALL_PLATFORM_NODE_CATALOG_UNAVAILABLE');
+            }
+            $now = $this->now();
+            // The bootstrap operator keeps the existing fixed control-plane
+            // capability and has no ordinary role assignments to convert.
+            $store->save((int) $roles[0]['id'], (int) $roles[0]['revision'], [], [], [],
+                $store->catalogDigest($nodes, true), $now);
+            Db::name('platform_role_authorization_source')->where('id', 1)
+                ->update(['mode' => 'direct', 'changed_at' => $now]);
+        });
+    }
+
     public function provisionTenantOwnerCandidate(
         int $platformOperatorId,
         string $tenantCode,
@@ -164,7 +202,11 @@ final readonly class BootstrapService
             $now = $this->now();
             $tenant = new Tenant();
             // Discover metadata before INSERT to preserve PDO's last insert ID with explicit schema.
-            $tenant->getQuery()->getAutoInc();
+            $query = $tenant->db();
+            if (!$query instanceof \think\db\Query) {
+                throw new \LogicException('IDENTITY_TENANT_QUERY_DRIVER_UNSUPPORTED');
+            }
+            $query->getAutoInc();
             $tenant->save([
                 'code' => $tenantCode,
                 'name' => $tenantName,
@@ -397,7 +439,7 @@ final readonly class BootstrapService
 
     private function driverConnection(): PDOConnection
     {
-        $connection = Db::connect();
+        $connection = \think\Container::getInstance()->make(\think\DbManager::class)->connect();
         if (!$connection instanceof PDOConnection) {
             throw new DomainException('MySQL bootstrap locking requires ThinkPHP PDOConnection.');
         }

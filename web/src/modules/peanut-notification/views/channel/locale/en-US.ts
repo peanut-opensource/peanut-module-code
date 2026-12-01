@@ -1,4 +1,5 @@
 export default {
+  'noticeChannel.page.description': 'Configure notification channels and check which channels are enabled.',
   'menu.notice': 'Notifications',
   'menu.notice.channel': 'Channel Config',
   'menu.notice.template': 'Notification Scenes',

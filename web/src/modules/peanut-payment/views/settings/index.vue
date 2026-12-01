@@ -1,11 +1,10 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.appSetting', 'menu.appSetting.pay']" />
-    <el-card
-      v-loading="loading"
-      class="general-card"
-      :header="$t('menu.appSetting.pay')"
-    >
+  <PageContent class="pa-page-stack">
+    <PageHeader>
+      <h1>{{ $t('menu.appSetting.pay') }}</h1>
+      <p class="pa-page-header__description">{{ $t('pay.page.description') }}</p>
+    </PageHeader>
+    <el-card v-loading="loading" class="general-card">
       <el-tabs v-model="activeTab">
         <el-tab-pane name="wechat" label="微信支付">
           <el-form :model="pay" label-position="top" class="form-width">
@@ -124,7 +123,11 @@
             </el-form-item>
           </el-form>
 
-          <el-table :data="recharge.scenes" row-key="sceneKey">
+          <el-table
+            class="pa-page-table"
+            :data="recharge.scenes"
+            row-key="sceneKey"
+          >
             <el-table-column label="终端">
               <template #default="{ row }">
                 {{ terminalName(row.terminal) }}
@@ -157,6 +160,7 @@
                 </el-radio>
               </template>
             </el-table-column>
+            <template #empty><el-empty :image-size="64" /></template>
           </el-table>
 
           <el-button
@@ -171,10 +175,11 @@
         </el-tab-pane>
       </el-tabs>
     </el-card>
-  </div>
+  </PageContent>
 </template>
 
 <script setup lang="ts">
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { reactive, ref } from 'vue';
   import { ElMessage } from 'element-plus';
   import useLoading from '@/hooks/loading';
@@ -311,10 +316,6 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    padding: 0 20px 20px;
-  }
-
   .form-width {
     max-width: 620px;
     margin-top: 16px;

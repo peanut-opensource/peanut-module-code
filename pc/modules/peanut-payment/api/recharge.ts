@@ -61,14 +61,14 @@ export interface RechargePrepayResult {
 export function getRechargeConfig(
   client: RechargeRequestClient
 ): Promise<RechargeConfig> {
-  return client.get<RechargeConfig>('api/recharge/config', { terminal: 4 });
+  return client.get<RechargeConfig>('api/v1/payment/member-recharge/config', { terminal: 4 });
 }
 
 export function createRechargeOrder(
   client: RechargeRequestClient,
   amount: string
 ): Promise<RechargeOrder> {
-  return client.post<RechargeOrder>('api/recharge/create', {
+  return client.post<RechargeOrder>('api/v1/payment/member-recharge/create', {
     terminal: 4,
     amount,
   });
@@ -79,7 +79,7 @@ export function prepayRecharge(
   orderId: number,
   payWay: number
 ): Promise<RechargePrepayResult> {
-  return client.post<RechargePrepayResult>('api/recharge/prepay', {
+  return client.post<RechargePrepayResult>('api/v1/payment/member-recharge/prepay', {
     order_id: orderId,
     pay_way: payWay,
   });
@@ -89,7 +89,7 @@ export function getRechargeDetail(
   client: RechargeRequestClient,
   orderId: number
 ): Promise<RechargeOrder> {
-  return client.get<RechargeOrder>('api/recharge/detail', {
+  return client.get<RechargeOrder>('api/v1/payment/member-recharge/detail', {
     order_id: orderId,
   });
 }
@@ -99,7 +99,7 @@ export function getRechargeLists(
   pageNo = 1,
   pageSize = 10
 ): Promise<RechargeListResult> {
-  return client.get<RechargeListResult>('api/recharge/lists', {
+  return client.get<RechargeListResult>('api/v1/payment/member-recharge/lists', {
     page_no: pageNo,
     page_size: pageSize,
   });

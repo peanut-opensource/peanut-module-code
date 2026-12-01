@@ -17,6 +17,7 @@ require_once $application->getThinkPath() . 'helper.php';
 if (!$application->initialized()) {
     $application->loadEnv((string) $application->env->get('env_name', ''));
 }
+require_once __DIR__ . '/resource-registry.php';
 
 function requiredEnvironment(string $name, string|false $default = false): string
 {
@@ -196,7 +197,7 @@ function assertRequiredIndexes(PDO $pdo, array $requirements): void
 }
 
 /** @return array{baseline_table_count:int,installed_table_count:int,application_migration_count:int,management_member_count:int,menu_count:int,config_count:int,permission_count:int,tenant_count:int,owner_count:int,operator_count:int} */
-function assertCurrentDatabase(PDO $pdo): array
+function assertCurrentDatabase(PDO $pdo, bool $requireModuleCatalogs = true): array
 {
     $expected = canonicalBaselineTables();
     // The native command defaults to "migrations"; this application's database
@@ -218,7 +219,7 @@ function assertCurrentDatabase(PDO $pdo): array
         'pa_tenant' => ['id', 'code', 'status', 'authorization_revision'],
         'pa_tenant_member' => ['tenant_id', 'account_id', 'status', 'authorization_revision'],
         'pa_permission' => ['key', 'module_key', 'status'],
-        'pa_system_menu' => ['id', 'type', 'perms', 'component'],
+        'pa_system_menu' => ['id', 'key', 'scope', 'type', 'component_key', 'required_permission_id'],
         'pa_config' => ['type', 'name', 'value'],
         $migrationTable => ['version', 'migration_name', 'start_time', 'end_time', 'breakpoint'],
     ]);
@@ -275,9 +276,8 @@ SQL)->fetchColumn();
     if (!in_array($deploymentMode, ['standalone', 'multi-tenant'], true)) {
         throw new RuntimeException('DEPLOYMENT_MODE 必须是 standalone 或 multi-tenant');
     }
-    if ($menuCount < 1
+    if (($requireModuleCatalogs && ($menuCount < 1 || $permissionCount < 1))
         || $configCount < 1
-        || $permissionCount < 1
         || $tenantCount !== 1
         || $ownerCount < 1
         || ($deploymentMode === 'multi-tenant' && $operatorCount < 1)) {

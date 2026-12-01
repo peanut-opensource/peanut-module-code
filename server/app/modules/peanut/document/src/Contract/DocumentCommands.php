@@ -12,6 +12,8 @@ interface DocumentCommands
     public function assertOwnerDeletionAllowed(TenantContext $context, DocumentOwnerReference $owner): void;
     public function create(TenantContext $context, DocumentOwnerReference $owner, string $contentKind, string $requestId, ?string $fileKey = null): array;
     public function saveSolo(TenantContext $context, int $documentId, int $expectedStateSeq, array $structuredContent, string $requestId): array;
+    /** Accept one immutable candidate against its unchanged fixed base and current draft. */
+    public function acceptRevisionSuggestion(TenantContext $context, int $documentId, int $revisionId, array $input): array;
     public function bindResource(TenantContext $context, int $documentId, string $fileKey, int $expectedStateSeq, string $requestId): array;
     public function freeze(TenantContext $context, int $documentId, int $expectedStateSeq, string $reason, string $requestId): array;
     /** Owner business preparation, in its existing transaction; an explicit target is not canceled after this claim. */
@@ -23,5 +25,5 @@ interface DocumentCommands
     /** Coordinates all owner slots: short prepare TX, remote drain, atomic owner callback + Documents, release after commit. */
     public function runOwnerLifecycle(TenantContext $context, DocumentOwnerReference $owner, string $action, callable $commitOwner): mixed;
     /** Short owner version-Save transaction with native current authorization locks. No RPC in callback. */
-    public function runOwnerVersionSave(TenantContext $context, DocumentOwnerReference $owner, callable $commitOwner): mixed;
+    public function runOwnerVersionSave(TenantContext $context, DocumentOwnerReference $owner, callable $commitOwner, string $action = 'version.create'): mixed;
 }

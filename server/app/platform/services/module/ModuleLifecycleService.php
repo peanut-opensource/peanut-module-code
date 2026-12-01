@@ -27,15 +27,21 @@ use think\console\Output;
 use think\facade\Db;
 
 /** Deployment-scoped Plugin lifecycle; tenant license plans own commercial availability. */
-final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
+final class ModuleLifecycleService implements ModuleLifecycleCommands
 {
+    private ?CompiledModuleRegistry $compiledRegistryCache = null;
+
+    private ?string $compiledRegistryLockDigest = null;
+
+    private bool $preparedBatchActive = false;
+
     public function __construct(
-        private ModuleLockResolver $resolver,
-        private ModuleDefinitionRegistryFactory $registries,
-        private array $moduleConfig,
-        private ModuleCatalogApplier $catalogs,
-        private TenantModuleStateQueries $tenantStates,
-        private ?CompiledModuleRegistry $applicationRegistry = null,
+        private readonly ModuleLockResolver $resolver,
+        private readonly ModuleDefinitionRegistryFactory $registries,
+        private readonly array $moduleConfig,
+        private readonly ModuleCatalogApplier $catalogs,
+        private readonly TenantModuleStateQueries $tenantStates,
+        private readonly ?CompiledModuleRegistry $applicationRegistry = null,
     ) {}
 
     /**
@@ -46,6 +52,33 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
     public function install(string $pluginKey): array
     {
         return $this->withPackageLock($pluginKey, fn(): array => $this->installLocked($pluginKey));
+    }
+
+    /** Native initial installation: the product has already prepared the selected dependency graph. */
+    public function installPrepared(array $pluginKeys, ?callable $onPackageStarting = null): array
+    {
+        $dependencies = (new Dependencies(rtrim(app()->getRootPath(), '/')))->verifyPreparedSelection(
+            $this->resolver, $pluginKeys, $this->installedModules(),
+        );
+        // Compile once for the prepared batch; per-package locks still verify modules.lock is unchanged.
+        $this->compiledRegistry();
+        $results = [];
+        $this->preparedBatchActive = true;
+        try {
+            foreach ($pluginKeys as $pluginKey) {
+                if ($onPackageStarting !== null) {
+                    $onPackageStarting($pluginKey);
+                }
+                // Keep the existing per-package admission, lifecycle lock, seed and recovery contract.
+                $results[$pluginKey] = $this->withPackageLock(
+                    $pluginKey,
+                    fn(): array => $this->installLocked($pluginKey, $dependencies),
+                );
+            }
+        } finally {
+            $this->preparedBatchActive = false;
+        }
+        return ['dependencies' => $dependencies, 'packages' => $results];
     }
 
     private function installLocked(string $pluginKey, ?array $preparedDependencies = null): array
@@ -72,6 +105,7 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
                 && $this->sameIdentity($plugin, $current))) {
             throw new ModuleLifecycleException('PLUGIN_ALREADY_INSTALLED', 'Use module upgrade for an installed package.');
         }
+        $this->assertCatalogOwnerReady($plugin);
         $dependencies = $preparedDependencies ?? $this->prepareDependencies($plugin);
         $manifests = $this->pluginManifests($plugin);
         $this->assertPreflightOwnership($plugin, $manifests, false);
@@ -106,6 +140,7 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
     {
         $moduleKeys = [];
         $clients = [];
+        $firstChange = null;
         foreach ($pluginKeys as $key) {
             $plugin = $this->resolver->require($key);
             $this->assertTrustEligible($plugin);
@@ -116,6 +151,9 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
             if (version_compare($plugin->version, (string) $current['installed_version'], '<')) {
                 throw new ModuleLifecycleException('PLUGIN_DOWNGRADE_REJECTED', 'Upgrade cannot install an older Plugin version.');
             }
+            if ($firstChange === null && ($current['status'] !== 'active' || !$this->sameIdentity($plugin, $current))) {
+                $firstChange = $plugin;
+            }
             foreach ($plugin->moduleRoots as $moduleKey => $root) {
                 $moduleKeys[$moduleKey] = true;
                 $manifest = (new ManifestLoader())->load($root)->data;
@@ -123,6 +161,9 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
                     $clients[explode('/', $contribution['root'])[0]] = true;
                 }
             }
+        }
+        if ($firstChange !== null) {
+            $this->assertCatalogOwnerReady($firstChange);
         }
         $serverRoot = rtrim(app()->getRootPath(), '/');
         return (new Dependencies($serverRoot))->prepareRelease($this->resolver, array_keys($clients),
@@ -153,9 +194,10 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
     }
 
     /** Uses the native lock/manifest/ownership rules, without entering lifecycle mutation or recovery. */
-    public function reconcilePlan(string $pluginKey, bool $preserveDisabled = false, ?callable $consumePlan = null, bool $preparedRelease = false): array
+    public function reconcilePlan(string $pluginKey, bool $preserveDisabled = false, ?callable $consumePlan = null,
+        bool $preparedRelease = false, bool $catalogOwnerScheduled = false): array
     {
-        return $this->nativeReadPlan($pluginKey, false, $preserveDisabled, $consumePlan, $preparedRelease);
+        return $this->nativeReadPlan($pluginKey, false, $preserveDisabled, $consumePlan, $preparedRelease, $catalogOwnerScheduled);
     }
 
     /** Read only the actual install/resume policy; release plans retain their independent active-state gate. */
@@ -177,16 +219,17 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
             'same_identity' => $sameIdentity, 'higher_version' => $forwardRepair];
     }
 
-    private function nativeReadPlan(string $pluginKey, bool $install, bool $preserveDisabled, ?callable $consumePlan, bool $preparedRelease = false): array
+    private function nativeReadPlan(string $pluginKey, bool $install, bool $preserveDisabled, ?callable $consumePlan,
+        bool $preparedRelease = false, bool $catalogOwnerScheduled = false): array
     {
-        return $this->withPackageLock($pluginKey, function () use ($pluginKey, $install, $preserveDisabled, $consumePlan, $preparedRelease): array {
+        return $this->withPackageLock($pluginKey, function () use ($pluginKey, $install, $preserveDisabled, $consumePlan, $preparedRelease, $catalogOwnerScheduled): array {
             $plugin = $this->resolver->require($pluginKey);
             $this->assertTrustEligible($plugin);
             $manifests = $this->pluginManifests($plugin);
             $current = $this->pluginInstallation($pluginKey, false);
             if (!$install && $preparedRelease && is_array($current)
                 && $current['status'] === 'failed' && $current['activated_at'] !== null) {
-                return $this->upgradeLocked($pluginKey, true, $consumePlan);
+                return $this->upgradeLocked($pluginKey, true, $consumePlan, catalogOwnerScheduled: $catalogOwnerScheduled);
             }
             $recovery = null; $installAction = 'planned_install';
             if ($install && is_array($current)) {
@@ -217,6 +260,9 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
                 : ($this->sameIdentity($plugin, $current) ? 'planned_unchanged' : 'planned_upgrade')));
             $willMigrate = in_array($action, ['planned_install', 'planned_upgrade', 'planned_reactivate'], true);
             $migrationPlan = $this->migrationPlan($manifests);
+            if ($willMigrate && !$catalogOwnerScheduled && ($blocker = $this->catalogOwnerBlocker($plugin)) !== null) {
+                $migrationPlan['blockers'][] = $blocker;
+            }
             $applicationMigrations = $migrationPlan['migrations'];
             $pending = array_filter($applicationMigrations, static fn(array $row): bool => $row['disposition'] === 'pending');
             $modules = [];
@@ -238,7 +284,6 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
                 'application_migrations' => $applicationMigrations,
                 'migration_scope' => $migrationPlan,
                 'missing_schema_tables' => $missingSchemaTables,
-                'reference_code_catalog' => $this->catalogs->referenceCodePlan($manifests),
                 'observation' => 'read-only interval; execution revalidates all native guards']);
             if ($recovery !== null) { $plan['install_recovery'] = $recovery; }
             return $consumePlan === null ? $plan : $consumePlan($plan);
@@ -253,7 +298,8 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
             return $this->installLocked($pluginKey, $preparedDependencies);
         }
 
-        if ($preparedDependencies !== null && $current['status'] === 'failed' && $current['activated_at'] !== null) {
+        if ($preparedDependencies !== null && $current['activated_at'] !== null
+            && in_array($current['status'], ['failed', 'upgrading'], true)) {
             return $this->upgradeLocked($pluginKey, false, null, $preparedDependencies);
         }
 
@@ -286,7 +332,8 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
         return $this->withPackageLock($pluginKey, fn(): array => $this->upgradeLocked($pluginKey, $dryRun, $consumePlan));
     }
 
-    private function upgradeLocked(string $pluginKey, bool $dryRun, ?callable $consumePlan = null, ?array $preparedDependencies = null): array
+    private function upgradeLocked(string $pluginKey, bool $dryRun, ?callable $consumePlan = null,
+        ?array $preparedDependencies = null, bool $catalogOwnerScheduled = false): array
     {
         $plugin = $this->resolver->require($pluginKey);
         $this->assertTrustEligible($plugin);
@@ -303,6 +350,9 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
         if (!is_array($current)) {
             throw new ModuleLifecycleException('PLUGIN_NOT_INSTALLED', 'Plugin must be installed before upgrade.');
         }
+        if (!$dryRun && ($current['status'] !== 'active' || !$this->sameIdentity($plugin, $current))) {
+            $this->assertCatalogOwnerReady($plugin);
+        }
         // Activation writes the catalog and active state in one transaction. After interruption,
         // finish only that transaction for a previously active, fully migrated, identical target.
         if ($current['status'] === 'upgrading' && $current['activated_at'] !== null && $current['last_error_code'] === null
@@ -310,13 +360,13 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
             $dependencies = (new Dependencies(rtrim(app()->getRootPath(), '/')))->verifyInstalled(
                 $plugin, $this->resolver, $this->installedModules(),
             );
-            return $this->withMigrationLock($plugin, function (ModuleDescriptor $plugin) use ($dependencies, $dryRun, $consumePlan, $current): array {
+            return $this->withMigrationLock($plugin, function (ModuleDescriptor $plugin) use ($dependencies, $dryRun, $consumePlan, $current, $catalogOwnerScheduled): array {
                 $manifests = $this->pluginManifests($plugin);
                 $this->assertPreflightOwnership($plugin, $manifests, true);
                 $this->assertMigrationsComplete($manifests);
                 $this->assertModuleSchema($manifests);
                 if ($dryRun) {
-                    $plan = $this->plan($plugin, $manifests, $current)
+                    $plan = $this->plan($plugin, $manifests, $current, $catalogOwnerScheduled)
                         + ['dry_run' => true, 'operation' => 'upgrade'];
                     return $consumePlan === null ? $plan : $consumePlan($plan);
                 }
@@ -343,7 +393,7 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
             $prepared = $dependencies !== null;
             $manifests = $this->pluginManifests($plugin);
             $this->assertPreflightOwnership($plugin, $manifests, true);
-            $plan = $this->plan($plugin, $manifests, $current);
+            $plan = $this->plan($plugin, $manifests, $current, $catalogOwnerScheduled);
             if ($dryRun) {
                 $plan += ['dry_run' => true, 'operation' => 'upgrade'];
                 return $consumePlan === null ? $plan : $consumePlan($plan);
@@ -359,7 +409,7 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
                 if (!$plan['may_apply'] || $plan['pending_migrations'] !== []) {
                     throw new ModuleLifecycleException('MODULE_MIGRATION_REQUIRED', 'An unchanged active package has pending Module migrations; review its locked identity before resuming.');
                 }
-                return $plan + ['dry_run' => false, 'operation' => 'unchanged', 'dependencies' => $dependencies];
+                return $plan + $plugin->publicIdentity() + ['dry_run' => false, 'operation' => 'unchanged', 'dependencies' => $dependencies];
             }
             if (!$plan['may_apply']) {
                 throw new ModuleLifecycleException('MODULE_MIGRATION_REQUIRED', 'The selected Module migration plan cannot be applied.');
@@ -454,8 +504,8 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
             throw new ModuleLifecycleException('MODULE_DEPENDENT_INSTALLED', 'Installed dependent Modules must be removed before uninstall.');
         }
         $ownedModuleKeys = Db::name('module_installation')->where('module_key', $pluginKey)->column('module_key');
-        if ($ownedModuleKeys !== [] && $this->tenantStates->hasEnabledModules($ownedModuleKeys)) {
-            throw new ModuleLifecycleException('PLUGIN_TENANT_MODULE_ACTIVE', 'Remove the modules from tenant license plans before uninstall.');
+        if ($ownedModuleKeys !== [] && $this->tenantStates->hasPlanReferences($ownedModuleKeys)) {
+            throw new ModuleLifecycleException('PLUGIN_TENANT_MODULE_ACTIVE', 'Remove plan references to these modules before uninstall.');
         }
         $modules = $this->pluginModuleRows($pluginKey);
         $now = $this->now();
@@ -463,8 +513,8 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
             $moduleKeys = array_column($modules, 'module_key');
             ModuleLifecyclePolicy::assertNoOutstandingWorkflow($moduleKeys);
             $this->tenantStates->lockLifecycleRows($moduleKeys, [$pluginKey]);
-            if ($this->tenantStates->enabledReferencesForUpdate($moduleKeys) !== []) {
-                throw new ModuleLifecycleException('PLUGIN_TENANT_MODULE_ACTIVE', 'Remove the modules from tenant license plans before uninstall.');
+            if ($this->tenantStates->referencedModuleKeys($moduleKeys, lock: true) !== []) {
+                throw new ModuleLifecycleException('PLUGIN_TENANT_MODULE_ACTIVE', 'Remove plan references to these modules before uninstall.');
             }
             $this->catalogs->retire($moduleKeys, false);
             $this->catalogs->finalizePackageRemoval($moduleKeys, false, $now);
@@ -568,7 +618,11 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
         try {
             return (new AdvisoryLockExecution())->run('pa:native-migration:' . substr(hash('sha256', $database), 0, 32), 0,
                 function () use ($plugin, $operation): mixed {
-                    $this->resolver->reload();
+                    if ($this->preparedBatchActive) {
+                        $this->resolver->assertLockFileUnchanged();
+                    } else {
+                        $this->resolver->reload();
+                    }
                     $selected = $this->resolver->require($plugin->key);
                     if ($selected->publicIdentity() !== $plugin->publicIdentity()) {
                         throw new ModuleLifecycleException('MODULE_MIGRATION_SOURCE_CHANGED', 'Locked package changed before migration.');
@@ -611,7 +665,12 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
                 $this->catalogs->markPackageDeploymentFailed(array_keys($manifests), $errorCode, $now);
 
             });
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            \think\facade\Log::error('MODULE_LIFECYCLE_MARK_FAILED_ERROR', [
+                'module_key' => $plugin->key,
+                'error_code' => $errorCode,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 
@@ -647,12 +706,15 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
     }
 
     /** @param array<string,ManifestDocument> $manifests @param array<string,mixed> $current */
-    private function plan(ModuleDescriptor $plugin, array $manifests, array $current): array
+    private function plan(ModuleDescriptor $plugin, array $manifests, array $current, bool $catalogOwnerScheduled = false): array
     {
         $migrationPlan = $this->migrationPlan($manifests);
         $pending = array_values(array_filter($migrationPlan['migrations'],
             static fn(array $row): bool => $row['disposition'] === 'pending'));
         $willMigrate = !$this->sameIdentity($plugin, $current) || $current['status'] !== 'active';
+        if ($willMigrate && !$catalogOwnerScheduled && ($blocker = $this->catalogOwnerBlocker($plugin)) !== null) {
+            $migrationPlan['blockers'][] = $blocker;
+        }
         $missingSchemaTables = $this->missingSchemaTables($manifests);
         $mayApply = $migrationPlan['blockers'] === [] && ($willMigrate || $pending === []);
         $modules = array_map(static fn(string $key): array => ['module_key' => $key], array_keys($manifests));
@@ -665,11 +727,40 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
             'migration_scope' => $migrationPlan,
             'missing_schema_tables' => $missingSchemaTables,
             'modules' => $modules, 'may_apply' => $mayApply, 'planning_complete' => true,
-            'reference_code_catalog' => $this->catalogs->referenceCodePlan($manifests),
             'status' => $mayApply ? 'ready' : 'blocked', 'execution_admitted' => false,
             'rollback' => ['automatic' => false, 'requires_verified_backup' => $pending !== []],
             'trust' => $plugin->trustResult(),
         ];
+    }
+
+    /** @return array{code:string,message:string}|null */
+    private function catalogOwnerBlocker(ModuleDescriptor $plugin): ?array
+    {
+        $ownerKey = ModuleCatalogApplier::AUTHORIZATION_CATALOG_OWNER;
+        if (isset($plugin->moduleRoots[$ownerKey])) {
+            return null;
+        }
+        foreach ($this->resolver->all() as $descriptor) {
+            if (isset($descriptor->moduleRoots[$ownerKey])) {
+                $owner = (new ManifestLoader())->load($descriptor->moduleRoots[$ownerKey]);
+                if ($this->catalogs->authorizationCatalogSchemaReady($owner)) {
+                    return null;
+                }
+                break;
+            }
+        }
+        return [
+            'code' => 'MODULE_CATALOG_OWNER_MIGRATION_REQUIRED',
+            'message' => 'Reconcile the locked Identity Module before applying another package to the shared authorization catalog.',
+        ];
+    }
+
+    private function assertCatalogOwnerReady(ModuleDescriptor $plugin): void
+    {
+        $blocker = $this->catalogOwnerBlocker($plugin);
+        if ($blocker !== null) {
+            throw new ModuleLifecycleException($blocker['code'], $blocker['message']);
+        }
     }
 
     /** @param array<string,ManifestDocument> $manifests */
@@ -748,8 +839,19 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
 
     private function compiledRegistry(): CompiledModuleRegistry
     {
-        // HTTP retains the caller's already verified immutable snapshot; CLI uses the existing pure compiler.
-        return $this->applicationRegistry ?? $this->registries->fromModuleLock($this->resolver, $this->moduleConfig);
+        // HTTP retains the caller's already verified immutable snapshot; CLI caches per lock digest.
+        if ($this->applicationRegistry !== null) {
+            return $this->applicationRegistry;
+        }
+        $plugins = $this->resolver->all();
+        $first = reset($plugins);
+        $lockDigest = $first instanceof ModuleDescriptor ? $first->lockDigest : '';
+        if ($this->compiledRegistryCache !== null && $this->compiledRegistryLockDigest === $lockDigest) {
+            return $this->compiledRegistryCache;
+        }
+        $compiled = $this->registries->fromModuleLock($this->resolver, $this->moduleConfig);
+        $this->compiledRegistryLockDigest = $lockDigest;
+        return $this->compiledRegistryCache = $compiled;
     }
 
     /** @param array<string,ManifestDocument> $manifests @return list<string> */
@@ -891,7 +993,11 @@ final readonly class ModuleLifecycleService implements ModuleLifecycleCommands
     {
         try {
             return (new AdvisoryLockExecution())->run($this->lockName($pluginKey), 0, function () use ($operation): array {
-                $this->resolver->reload();
+                if ($this->preparedBatchActive) {
+                    $this->resolver->assertLockFileUnchanged();
+                } else {
+                    $this->resolver->reload();
+                }
                 return $operation();
             });
         } catch (AdvisoryLockUnavailable) {

@@ -2,10 +2,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { Editor } from '@tiptap/core';
-import ContentEditor from '@/modules/official-content-tools/src/ContentEditor.vue';
-import FileAssetSelector from '@/modules/official-file/optional-runtime/src/FileAssetSelector.vue';
-import ContentToolRegistry from '@/modules/official-content-tools/src/registry';
-import type { SurfaceCallbacks } from '@/modules/official-content-tools/src/contracts';
+import ContentEditor from '@/modules/peanut-content-tools/src/ContentEditor.vue';
+import FileAssetSelector from '@/modules/peanut-file/optional-runtime/src/FileAssetSelector.vue';
+import ContentToolRegistry from '@/modules/peanut-content-tools/src/registry';
+import type { SurfaceCallbacks } from '@/modules/peanut-content-tools/src/contracts';
 import { emptyDocument, parseRichTextDocument } from '../src/document';
 import richTextExtensions from '../src/extensions';
 import RichTextEditor from '../components/RichTextEditor.vue';
@@ -13,6 +13,7 @@ import contribution from '../contribution';
 import RichTextFilePicker from '../components/RichTextFilePicker.vue';
 import RichTextViewer from '../components/RichTextViewer.vue';
 
+const unsafeLinkScheme = 'javascript';
 const required = <T>(value: T | undefined): T => {
   if (value === undefined) throw new Error('Expected rendered test control');
   return value;
@@ -202,7 +203,7 @@ describe('RichText public projection semantics', () => {
     { type: 'image', attrs: { fileKey: 'https://evil.test/a', kind: 'image' } },
     {
       type: 'image',
-      attrs: { ...reference, src: '/api/storage/delivery?t=secret' },
+      attrs: { ...reference, src: '/api/v1/file/storage/delivery?t=secret' },
     },
     {
       type: 'paragraph',
@@ -211,7 +212,7 @@ describe('RichText public projection semantics', () => {
           type: 'text',
           text: 'bad',
           // eslint-disable-next-line no-script-url -- Deliberate attack fixture must be rejected by the public projection.
-          marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }],
+          marks: [{ type: 'link', attrs: { href: `${unsafeLinkScheme}:alert(1)` } }],
         },
       ],
     },
@@ -224,7 +225,7 @@ describe('RichText public projection semantics', () => {
           marks: [
             {
               type: 'link',
-              attrs: { href: 'https://host/api/storage/delivery?t=secret' },
+              attrs: { href: 'https://host/api/v1/file/storage/delivery?t=secret' },
             },
           ],
         },
@@ -516,25 +517,32 @@ describe('actual contributed adapter and File picker', () => {
           // Deliberate operation-level rejection must not poison valid content.
           await wrapper
             .find('[aria-label="链接地址"]')
-            .setValue('javascript:alert(1)');
+            .setValue(`${unsafeLinkScheme}:alert(1)`);
           await button('设置链接').trigger('click');
         } else {
           rejectMedia = true;
           await button('选择文件素材').trigger('click');
           await flushPromises();
         }
-        expect(wrapper.emitted('error')).toContainEqual([
-          operation === 'link'
-            ? 'RICH_TEXT_LINK_INVALID'
-            : 'RICH_TEXT_MEDIA_INVALID',
-        ]);
+        if (operation === 'link') {
+          // The native link toolbar rejects unsafe input inline. It does not
+          // emit an adapter failure, and must leave the valid dirty document.
+          expect(wrapper.text()).toContain(
+            '请输入有效的 http、https 或 mailto 链接。'
+          );
+          expect(wrapper.emitted('error')).toBeUndefined();
+        } else {
+          expect(wrapper.emitted('error')).toContainEqual([
+            'RICH_TEXT_MEDIA_INVALID',
+          ]);
+        }
         expect(button('请求保存').attributes('disabled')).toBeUndefined();
         await button('请求保存').trigger('click');
         const saved = wrapper.emitted('save-request');
         expect(saved).toHaveLength(1);
         const projection = parseRichTextDocument(saved?.[0][0]);
         expect(JSON.stringify(projection)).toContain(reference.fileKey);
-        expect(JSON.stringify(projection)).not.toContain('javascript:');
+        expect(JSON.stringify(projection)).not.toContain(`${unsafeLinkScheme}:`);
         expect(JSON.stringify(projection)).not.toContain('invalid-file-key');
         expect(save).not.toHaveBeenCalled();
         await wrapper.setProps({

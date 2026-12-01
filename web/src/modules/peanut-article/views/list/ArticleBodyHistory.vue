@@ -23,16 +23,23 @@
         v-if="nextRevisionNo !== null"
         :disabled="loading"
         @click="load(true)"
-        >加载更早版本</el-button
+        >{{
+          error && items.length ? '重试加载更早版本' : '加载更早版本'
+        }}</el-button
       >
       <p role="status"
-        >列表仅含版本摘要；查看正文会重新核验权限，恢复和业务保存仍使用原入口。</p
+        >列表仅含版本摘要；查看正文会重新核验权限。恢复只会预填原文档业务操作，仍需确认提交。</p
       >
       <p v-if="selectedRevision" role="status">
         {{ viewerLoaded ? '已核验' : '正在加载并核验' }}版本
         {{ selectedRevision.revision_no }}（ID
         {{ selectedRevision.revision_id }}）的只读正文。
       </p>
+      <el-button
+        v-if="selectedRevision && viewerLoaded && canRestore"
+        @click="requestRestore"
+        >选此版本准备恢复（仍需确认）</el-button
+      >
       <DocumentViewer
         v-if="selectedRevisionId"
         :key="selectedRevisionId"
@@ -62,6 +69,10 @@
     articleId: number;
     documentId: number;
     contextKey: string;
+    canRestore?: boolean;
+  }>();
+  const emit = defineEmits<{
+    (event: 'requestRestore', revisionId: number): void;
   }>();
   const owner = computed(() => ({
     module_key: 'peanut.article',
@@ -92,6 +103,19 @@
   let epoch = 0;
   let disposed = false;
   let { generation } = getSessionSnapshot();
+  const requestRestore = () => {
+    const selectedItem = selectedRevision.value;
+    if (
+      disposed ||
+      !props.canRestore ||
+      !viewerLoaded.value ||
+      !selectedItem ||
+      selectedItem.revision_id !== selectedRevisionId.value ||
+      getSessionSnapshot().generation !== generation
+    )
+      return;
+    emit('requestRestore', selectedItem.revision_id);
+  };
   const clear = () => {
     epoch += 1;
     request?.abort();
@@ -110,6 +134,14 @@
   const deny = () => {
     clear();
     error.value = '历史内容不可用，请重新核验当前查看权限和文档归属。';
+  };
+  const temporaryServiceFailure = (cause: unknown): boolean => {
+    if (!cause || typeof cause !== 'object') return false;
+    const { response } = cause as { response?: { status?: unknown } };
+    // A denied/mismatched document or malformed 200 response must clear
+    // previously visible history. Only gateway/module unavailability permits
+    // retaining already authorized entries for the same live identity.
+    return [502, 503, 504].some((status) => response?.status === status);
   };
   const validatePage = (
     value: DocumentVersionsPage,
@@ -207,10 +239,19 @@
         throw new Error('DOCUMENT_HISTORY_RESPONSE_INVALID');
       items.value = more ? [...items.value, ...data.items] : data.items;
       nextRevisionNo.value = data.next_before_revision_no;
-    } catch {
+    } catch (cause) {
       if (live()) {
-        clear();
-        error.value = '历史查询失败；请检查当前权限和服务状态后显式重试。';
+        if (more && items.value.length > 0 && temporaryServiceFailure(cause)) {
+          // A failed continuation must not erase an already confirmed page
+          // or its exact pagination cursor. Retrying uses the same cursor.
+          error.value =
+            '更早版本暂时无法读取；已载入历史仍可查看，可重试当前分页。';
+        } else {
+          // Authorization denial, owner drift, malformed response and first
+          // page failures are never displayed as previously valid content.
+          clear();
+          error.value = '历史查询失败；请检查当前权限和服务状态后显式重试。';
+        }
       }
     } finally {
       if (request === controller) {

@@ -15,7 +15,6 @@ final readonly class FileService implements FileReferences
 {
     public function __construct(
         private StorageService $storage,
-        private string $applicationOrigin,
     ) {}
 
     public function getFileUrl(string $reference = ''): string
@@ -27,10 +26,24 @@ final readonly class FileService implements FileReferences
         return $this->storage->publicUrl($reference);
     }
 
+    /** @inheritDoc */
+    public function getFileUrls(array $references): array
+    {
+        return $this->storage->publicUrls($references);
+    }
+
     public function setTenantFileUrl(
         AuthenticatedMemberContext|TenantContext|TenantSystemContext $context,
         string $value = '',
     ): string {
         return $this->storage->normalizePublicReference($context->tenantId, $value);
+    }
+
+    /** @inheritDoc */
+    public function setTenantFileUrls(
+        AuthenticatedMemberContext|TenantContext|TenantSystemContext $context,
+        array $values,
+    ): array {
+        return $this->storage->normalizePublicReferences($context->tenantId, $values);
     }
 }

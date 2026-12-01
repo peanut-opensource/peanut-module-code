@@ -69,7 +69,7 @@ final readonly class WorkflowCommands
             $r,
             $key,
             fn() => $this->authorize($c, $graph, $r['subject_key'], $graph->data['subject_start_operation'], ['peanut.workflow.instance.start', ...$graph->data['start_permission_keys']]),
-            function (string $now) use ($c, $r, $key, $graph, $authorized, $definitionQuery, $prepared): array {
+            function (string $now) use ($c, $r, $authorized, $definitionQuery, $prepared): array {
                 $this->lifecycle->assertNewOperations($c->tenantContext->tenantId, true);
                 // Documented lock order: idempotency -> business object -> definition -> instance -> node -> items.
                 $snapshot = $this->snapshot($authorized, $r['subject_type'], $r['subject_key'], $r['subject_revision_key'], $prepared);
@@ -245,7 +245,7 @@ final readonly class WorkflowCommands
                 throw WorkflowException::subjectNotFound();
             }
             $execution->checkpoint();
-            if ($instance !== null && $node !== null && $node['task_job_key'] === $execution->jobKey && $node['effect_receipt_json'] === null && in_array($instance['status'], ['running', 'blocked'], true)) {
+            if ($node['effect_receipt_json'] === null && in_array($instance['status'], ['running', 'blocked'], true)) {
                 $now = gmdate('Y-m-d H:i:s') . '.000';
                 $node->save(['status' => 'blocked', 'blocked_reason' => substr($message, 0, 500), 'revision' => (int) $node['revision'] + 1]);
                 $instance->save(['status' => 'blocked', 'blocked_reason' => substr($message, 0, 500), 'revision' => (int) $instance['revision'] + 1, 'updated_at' => $now]);
@@ -296,7 +296,7 @@ final readonly class WorkflowCommands
             $r,
             $key,
             $authorize,
-            function (string $now) use ($c, $r, $action, $itemKey, $basis, $graph, $nodeConfig, $edge, $authorize, $prepared): array {
+            function (string $now) use ($c, $r, $action, $itemKey, $basis, $graph, $nodeConfig, $authorize, $prepared): array {
                 $authorized = $authorize();
                 $snapshot = $this->snapshot($authorized, $basis['subject_type'], $basis['subject_key'], $action === 'resubmit' ? $r['subject_revision_key'] : $basis['subject_revision_key'], $prepared);
                 if ($action !== 'resubmit' && $snapshot['sha256'] !== $basis['subject_revision_sha256']) {
@@ -435,9 +435,10 @@ final readonly class WorkflowCommands
         foreach ($nodes as $node) {
             $job = $this->taskJobs->detail($taskContext, $node['task_job_key']);
             $actions = [];
-            if ($taskManage !== null && $taskManage->tenantContext === $c->tenantContext && $taskManage->resourceKey === 'peanut.task-job' && $taskManage->operation === 'manage' && in_array($job->status, ['dead', 'cancelled'], true) && $node['effect_receipt_json'] === null) {
+            if (in_array($job->status, ['dead', 'cancelled'], true) && $node['effect_receipt_json'] === null) {
                 $actions[] = 'reconcile';
-                if ($job->status === 'dead' && $instance['status'] === 'blocked' && $node['status'] === 'blocked') {
+                if ($taskManage !== null && $taskManage->tenantContext === $c->tenantContext && $taskManage->resourceKey === 'peanut.task-job' && $taskManage->operation === 'manage'
+                    && $job->status === 'dead' && $instance['status'] === 'blocked' && $node['status'] === 'blocked') {
                     try {
                         $this->authorize($c, $graph, $instance['subject_key'], 'retry', ['peanut.workflow.diagnostics.retry']);
                         $scenario = $this->scenario($c, $instance['module_key'], $instance['workflow_key'], $graph);
@@ -472,7 +473,7 @@ final readonly class WorkflowCommands
         WorkflowGraph::keys($r, $recover ? ['expected_revision', 'node_execution_key', 'expected_node_revision', 'expected_job_revision', 'strategy', 'comment'] : ['expected_revision', 'node_execution_key', 'expected_node_revision', 'expected_job_revision', 'comment']);
         $this->comment($r['comment'], true);
         if ($this->taskJobs === null || $this->tasks === null || $taskContext->tenantContext !== $c->tenantContext
-            || $taskContext->resourceKey !== 'peanut.task-job' || $taskContext->operation !== 'manage'
+            || $taskContext->resourceKey !== 'peanut.task-job' || ($recover ? $taskContext->operation !== 'manage' : !in_array($taskContext->operation, ['read', 'manage'], true))
             || ($recover && !in_array($r['strategy'], ['retry_original', 'reauthorize'], true))) {
             throw WorkflowException::assignmentDenied();
         }
@@ -686,13 +687,25 @@ final readonly class WorkflowCommands
                     $this->validateAssignments($c, $instance, $node, $definition, 'enter', $people);
                     $node->save(['people_json' => $people]);
                     $seats = $config['allocation_mode'] === 'claim' ? [null] : $people;
+                    $linkRows = [];
                     foreach ($seats as $seat => $person) {
                         $item = new Item();
                         $item->save(['tenant_id' => $instance['tenant_id'], 'instance_id' => $instance['id'], 'node_execution_id' => $node['id'], 'work_item_key' => 'work_' . bin2hex(random_bytes(16)), 'node_key' => $nodeKey, 'round_no' => $instance['cycle_no'], 'seat_no' => $seat + 1, 'assignment_source_kind' => $person['sources'][0]['source_kind'] ?? 'claim', 'assignment_source_key' => $person['sources'][0]['source_key'] ?? $nodeKey, 'sources_json' => $person['sources'] ?? [], 'assignee_member_id' => $person['member_id'] ?? null, 'owner_member_id' => $person['member_id'] ?? null, 'owner_source' => 'automatic', 'assignment_state' => $person === null ? 'unassigned' : 'assigned', 'status' => 'pending', 'revision' => 1, 'created_at' => $now, 'updated_at' => $now]);
                         foreach (['candidate' => $config['allocation_mode'] === 'claim' ? $people : [], 'participant' => $participants, 'watcher' => $watchers] as $relation => $members) {
                             foreach ($members as $member) {
-                                (new Link())->save(['tenant_id' => $instance['tenant_id'], 'work_item_id' => $item['id'], 'member_id' => $member['member_id'], 'relation_type' => $relation, 'sources_json' => $member['sources']]);
+                                $linkRows[] = [
+                                    'tenant_id' => $instance['tenant_id'],
+                                    'work_item_id' => $item['id'],
+                                    'member_id' => $member['member_id'],
+                                    'relation_type' => $relation,
+                                    'sources_json' => json_encode($member['sources'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                                ];
                             }
+                        }
+                    }
+                    if ($linkRows !== []) {
+                        foreach (array_chunk($linkRows, 200) as $chunk) {
+                            Db::name('workflow_task_identity_link')->insertAll($chunk); // @phpstan-ignore peanut.rawDbQuery (Validated assignee links inherit the transaction's tenant-scoped instance and work item.)
                         }
                     }
                     return;
@@ -780,6 +793,11 @@ final readonly class WorkflowCommands
         ]);
     }
 
+    private static function isAssignmentMember(mixed $id): bool
+    {
+        return is_int($id) && $id > 0;
+    }
+
     private function resolve(AuthorizedOperationContext $c, array $rules, array $basis, bool $excludeInitiator): array
     {
         $members = [];
@@ -793,7 +811,7 @@ final readonly class WorkflowCommands
                 }
                 $this->text($person['source_key'], 160);
                 $this->text($person['binding_revision'], 160);
-                if (!is_int($person['member_id']) || $person['member_id'] < 1 || ($excludeInitiator && $person['member_id'] === $basis['initiator_member_id'])) {
+                if (!self::isAssignmentMember($person['member_id']) || ($excludeInitiator && $person['member_id'] === $basis['initiator_member_id'])) {
                     continue;
                 }
                 $source = ['source_kind' => $person['source_kind'], 'source_key' => $person['source_key'], 'binding_revision' => $person['binding_revision']];
@@ -862,15 +880,21 @@ final readonly class WorkflowCommands
     private function snapshot(AuthorizedOperationContext $c, string $type, string $subject, string $revision, object $prepared): array
     {
         $snapshot = $this->scenarios->snapshot($c, $type, $subject, $revision, true, $prepared);
+        self::assertSnapshotIdentity($snapshot, $revision);
+        return $snapshot;
+    }
+
+    /** @param array<string,mixed> $snapshot */
+    private static function assertSnapshotIdentity(array $snapshot, string $revision): void
+    {
         if (($snapshot['revision_key'] ?? null) !== $revision || !is_string($snapshot['sha256'] ?? null) || preg_match('/^[0-9a-f]{64}$/D', $snapshot['sha256']) !== 1 || !is_array($snapshot['fields'] ?? null) || !is_array($snapshot['reference'] ?? null)) {
             throw WorkflowException::subjectRevisionConflict();
         }
-        return $snapshot;
     }
     private function scenario(AuthorizedOperationContext $c, string $module, string $workflow, WorkflowGraph $graph): array
     {
         $scenario = $this->scenarios->scenario($c, $module, $workflow);
-        if (($scenario['contract_version'] ?? null) !== $graph->data['scenario_contract_version']) {
+        if ($scenario['contract_version'] !== $graph->data['scenario_contract_version']) {
             throw WorkflowException::unsupported('scenario_contract_version');
         }
         foreach ($graph->data['required_capabilities'] as $capability) {

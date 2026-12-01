@@ -13,5 +13,6 @@ final readonly class TenantTokenPair
         public \PeanutAdmin\Kernel\Auth\RawToken $refresh,
         public DateTimeImmutable $accessExpiresAt,
         public DateTimeImmutable $refreshExpiresAt,
+        public int $accessLifetimeSeconds = 900,
     ) {}
 }

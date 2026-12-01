@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "key": "peanut.import-export",
-  "name": "Import and Export",
+  "name": "数据导入导出",
   "description": "Tenant-private import and export operations, jobs and result files.",
-  "version": "1.0.35",
+  "version": "1.0.37-rc.12",
   "kernel_constraint": "^1.0",
   "license": "Apache-2.0",
   "php_package": "peanut-business/peanut-import-export",
@@ -11,7 +11,7 @@
   "dependencies": [
     {
       "module_key": "peanut.file",
-      "version": "^1.0.38"
+      "version": "^1.0.50-rc.2"
     },
     {
       "module_key": "peanut.task",
@@ -30,6 +30,7 @@
       "version": "^4.0.0-rc.32"
     }
   ],
+  "optional_dependencies": [],
   "backend": {
     "provider": "PeanutAdmin\\Modules\\ImportExport\\ModuleProvider",
     "menus": "resources/menus.json",
@@ -56,6 +57,7 @@
       "PeanutAdmin\\Modules\\ImportExport\\Contract\\Dto\\AsyncExportOperation",
       "PeanutAdmin\\Modules\\ImportExport\\Contract\\Dto\\CsvExportOperation",
       "PeanutAdmin\\Modules\\ImportExport\\Engine\\Contract\\DataProvider",
+      "PeanutAdmin\\Modules\\ImportExport\\Engine\\Contract\\DataProviderRegistry",
       "PeanutAdmin\\Modules\\ImportExport\\Engine\\Contract\\ColumnDefinition",
       "PeanutAdmin\\Modules\\ImportExport\\Engine\\Contract\\SchemaDefinition",
       "PeanutAdmin\\Modules\\ImportExport\\Engine\\Contract\\ExportBatch",

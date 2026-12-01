@@ -31,11 +31,11 @@ export interface DemoLoginConfig {
 }
 
 export function getWebsiteConfig() {
-  return axios.get<WebsiteConfig>('/adminapi/config/website');
+  return axios.get<WebsiteConfig>('/adminapi/v1/config/config/get-website');
 }
 
 export function saveWebsiteConfig(data: WebsiteConfig) {
-  return axios.post<WebsiteConfig>('/adminapi/config/website/save', data);
+  return axios.post<WebsiteConfig>('/adminapi/v1/config/config/save-website', data);
 }
 
 export function getPublicBrandConfig() {
@@ -43,5 +43,6 @@ export function getPublicBrandConfig() {
     website: WebsiteConfig;
     tenantName: string;
     demo: DemoLoginConfig;
-  }>('/adminapi/config/brand');
+    login_enabled: boolean;
+  }>('/adminapi/v1/config/config/brand');
 }

@@ -7,6 +7,7 @@ namespace PeanutAdmin\Modules\Identity\Audit;
 use PeanutAdmin\Modules\Identity\Audit\Model\PlatformAuditEventRecord;
 use PeanutAdmin\Modules\Identity\Audit\Model\TenantAuditEventRecord;
 use PeanutAdmin\Kernel\Auth\TenantContext;
+use PeanutAdmin\Kernel\Context\PlatformContext;
 use think\db\Raw;
 
 final readonly class AuditService implements \PeanutAdmin\Kernel\Audit\AuditWriter, \PeanutAdmin\Modules\Identity\Contract\RevocationFacts
@@ -18,24 +19,34 @@ final readonly class AuditService implements \PeanutAdmin\Kernel\Audit\AuditWrit
     ) {}
 
     /** Called only by the Identity negative producers inside their original write transaction. */
-    public function recordRevocation(TenantContext $actor, int $tenantId, int $memberId, string $kind, string $subjectId, string $reason, array $before, array $after, ?string $sessionFingerprint = null): void
+    public function recordRevocation(TenantContext|PlatformContext $actor, int $tenantId, int $memberId, string $kind, string $subjectId, string $reason, array $before, array $after, ?string $sessionFingerprint = null): void
     {
         $ambient = $this->execution?->current();
         $pdo = \think\facade\Db::connect()->getPdo();
-        if (!$ambient instanceof \app\common\execution\AdminExecutionContext || $ambient->tenant != $actor
+        $tenantProducer = $actor instanceof TenantContext && $ambient instanceof \app\common\execution\AdminExecutionContext
+            && $ambient->tenant == $actor;
+        $platformProducer = $actor instanceof PlatformContext && $ambient instanceof \app\common\execution\PlatformExecutionContext
+            && $ambient->platform->core == $actor
+            && (($kind === 'member' && $reason === 'member_suspended')
+                || ($kind === 'role' && in_array($reason, ['role_nodes_removed', 'role_apis_removed'], true)));
+        if ((!$tenantProducer && !$platformProducer)
             || !$pdo instanceof \PDO || !$pdo->inTransaction() || $tenantId < 1 || $memberId < 1
             || !in_array($kind, ['member', 'role', 'session', 'tenant_scope_account'], true)
-            || !in_array($reason, ['member_suspended', 'member_left', 'member_roles_removed', 'role_permissions_removed', 'role_archived', 'session_revoked', 'credential_changed'], true)
+            || !in_array($reason, ['member_suspended', 'member_left', 'member_roles_removed', 'role_permissions_removed', 'role_nodes_removed', 'role_apis_removed', 'role_archived', 'session_revoked', 'credential_changed'], true)
             || $subjectId === '' || strlen($subjectId) > 128 || $before === [] || $after === []
             || $sessionFingerprint !== null && preg_match('/^[0-9a-f]{64}$/D', $sessionFingerprint) !== 1) {
             throw new \DomainException('IDENTITY_REVOCATION_PRODUCER_INVALID');
         }
         foreach ([$before, $after] as $snapshotIndex => $snapshot) {
             foreach ($snapshot as $key => $value) {
+                if ($key === 'api_ids' && $kind === 'role' && $reason === 'role_apis_removed' && is_array($value)
+                    && array_is_list($value) && array_filter($value, static fn($id) => !is_string($id) || preg_match('/^[a-f0-9]{64}$/D', $id) !== 1) === []) {
+                    continue;
+                }
                 $pendingLeave = $snapshotIndex === 0 && $key === 'status' && $value === 'pending'
                     && $kind === 'member' && $subjectId === (string) $memberId && $reason === 'member_left'
                     && ($after['status'] ?? null) === 'left';
-                if (!in_array($key, ['security_revision', 'authorization_revision', 'account_security_revision', 'status', 'role_ids', 'permission_ids'], true)
+                if (!in_array($key, ['security_revision', 'authorization_revision', 'account_security_revision', 'status', 'role_ids', 'permission_ids', 'node_ids'], true)
                     || !(is_int($value) && $value >= 0 || is_string($value) && in_array($value, ['active', 'suspended', 'left', 'archived', 'revoked'], true)
                         || $pendingLeave || is_array($value) && array_is_list($value) && array_filter($value, static fn($id) => !is_int($id) || $id < 1) === [])) {
                     throw new \DomainException('IDENTITY_REVOCATION_SNAPSHOT_INVALID');
@@ -48,15 +59,20 @@ final readonly class AuditService implements \PeanutAdmin\Kernel\Audit\AuditWrit
             'tenant_id' => $tenantId, 'member_id' => $memberId, 'subject_kind' => $kind, 'subject_id' => $subjectId,
             'negative_action' => 'invalidate_old_grant', 'reason' => $reason, 'before' => $before, 'after' => $after,
             'session_fingerprint' => $sessionFingerprint, 'producer_operation_id' => $actor->requestId,
-            'actor' => ['tenant_id' => $actor->tenantId, 'account_id' => $actor->accountId, 'member_id' => $actor->memberId],
+            'actor' => self::revocationActor($actor),
             'occurred_at' => (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s.v')];
         $hash = hash('sha256', self::revocationJson($fact));
         $row = new TenantAuditEventRecord();
-        if ($row->db()->getConnection()->getPdo() !== $pdo) {
+        $connection = $row->db()->getConnection();
+        if (!$connection instanceof \think\db\PDOConnection || $connection->getPdo() !== $pdo) {
             throw new \DomainException('IDENTITY_REVOCATION_PDO_MISMATCH');
         }
         $row->save(['tenant_id' => $tenantId, 'event_type' => 'identity.revocation.fact', 'action' => $reason, 'outcome' => 'success',
-            'actor_tenant_id' => $tenantId, 'actor_type' => 'tenant_system', 'target_resource_type' => 'member',
+            'actor_tenant_id' => $platformProducer ? null : $tenantId,
+            'actor_type' => $platformProducer ? 'platform_operator' : 'tenant_system',
+            'actor_account_id' => $platformProducer ? $actor->accountId : null,
+            'actor_platform_operator_id' => $platformProducer ? $actor->operatorId : null,
+            'target_resource_type' => 'member',
             'target_resource_id' => (string) $memberId, 'target_count' => 1, 'request_id' => $actor->requestId,
             'operation_id' => $fact['fact_id'], 'metadata_json' => $fact, 'occurred_at' => $fact['occurred_at'],
             'revocation_fact_key' => $fact['fact_id'], 'revocation_fact_sha256' => $hash]);
@@ -73,24 +89,25 @@ final readonly class AuditService implements \PeanutAdmin\Kernel\Audit\AuditWrit
     }
 
     /** Persistent post-change evidence narrows this internal writer to the actual Identity producers. */
-    private function assertRevocationSource(TenantContext $actor, int $tenantId, int $memberId, string $kind, string $subjectId, string $reason, array $before, array $after, ?string $sessionFingerprint): void
+    private function assertRevocationSource(TenantContext|PlatformContext $actor, int $tenantId, int $memberId, string $kind, string $subjectId, string $reason, array $before, array $after, ?string $sessionFingerprint): void
     {
         $member = \PeanutAdmin\Modules\Identity\Persistence\Model\TenantMember::where('tenant_id', $tenantId)->where('id', $memberId)
             ->field('id,account_id,status,security_revision,authorization_revision')->find();
-        if ($member === null || $tenantId !== $actor->tenantId && $reason !== 'credential_changed') {
+        if ($member === null || $actor instanceof TenantContext && $tenantId !== $actor->tenantId && $reason !== 'credential_changed') {
             throw new \DomainException('IDENTITY_REVOCATION_SOURCE_INVALID');
         }
         $expectedKind = match ($reason) {
             'member_suspended', 'member_left', 'member_roles_removed' => 'member',
-            'role_permissions_removed', 'role_archived' => 'role',
+            'role_permissions_removed', 'role_nodes_removed', 'role_apis_removed', 'role_archived' => 'role',
             'session_revoked' => 'session', 'credential_changed' => 'tenant_scope_account',
+            default => throw new \DomainException('IDENTITY_REVOCATION_SOURCE_INVALID'),
         };
         if ($kind !== $expectedKind || ($reason === 'session_revoked') !== ($sessionFingerprint !== null)) {
             throw new \DomainException('IDENTITY_REVOCATION_SOURCE_INVALID');
         }
         if ($kind === 'member') {
             if ($subjectId !== (string) $memberId || (int) $member->authorization_revision !== ($after['authorization_revision'] ?? null)
-                || ($after['authorization_revision'] ?? null) !== ($before['authorization_revision'] ?? -1) + 1) {
+                || $after['authorization_revision'] !== ($before['authorization_revision'] ?? -1) + 1) {
                 throw new \DomainException('IDENTITY_REVOCATION_SOURCE_INVALID');
             }
             if ($reason === 'member_roles_removed') {
@@ -112,7 +129,7 @@ final readonly class AuditService implements \PeanutAdmin\Kernel\Audit\AuditWrit
             }
             $role = \PeanutAdmin\Modules\Identity\Persistence\Model\Role::where('tenant_id', $tenantId)->where('id', $subjectId)->field('status,authorization_revision')->find();
             if ($role === null || (int) $role->authorization_revision !== ($after['authorization_revision'] ?? null)
-                || ($after['authorization_revision'] ?? null) !== ($before['authorization_revision'] ?? -1) + 1
+                || $after['authorization_revision'] !== ($before['authorization_revision'] ?? -1) + 1
                 || \PeanutAdmin\Modules\Identity\Persistence\Model\MemberRole::where('tenant_id', $tenantId)->where('tenant_member_id', $memberId)->where('role_id', $subjectId)->find() === null) {
                 throw new \DomainException('IDENTITY_REVOCATION_SOURCE_INVALID');
             }
@@ -122,6 +139,24 @@ final readonly class AuditService implements \PeanutAdmin\Kernel\Audit\AuditWrit
                 $newPermissions = $after['permission_ids'] ?? [];
                 sort($newPermissions);
                 if ($permissions !== $newPermissions || array_diff($before['permission_ids'] ?? [], $newPermissions) === []) {
+                    throw new \DomainException('IDENTITY_REVOCATION_SOURCE_INVALID');
+                }
+            } elseif ($reason === 'role_nodes_removed') {
+                $store = new \PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeGrantStore();
+                $keys = $store->nodeKeys($tenantId, (int) $subjectId);
+                $nodeIds = $store->nodeIds($tenantId, (int) $subjectId, $keys);
+                $next = $after['node_ids'] ?? [];
+                sort($nodeIds);
+                sort($next);
+                if ($store->source($tenantId, true) !== 'direct' || $nodeIds !== $next
+                    || array_diff($before['node_ids'] ?? [], $next) === []) {
+                    throw new \DomainException('IDENTITY_REVOCATION_SOURCE_INVALID');
+                }
+            } elseif ($reason === 'role_apis_removed') {
+                $store = new \PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeGrantStore();
+                $next = $after['api_ids'] ?? [];
+                if ($store->source($tenantId, true) !== 'direct' || $store->apiIds($tenantId, (int) $subjectId) !== $next
+                    || array_diff($before['api_ids'] ?? [], $next) === []) {
                     throw new \DomainException('IDENTITY_REVOCATION_SOURCE_INVALID');
                 }
             } elseif ($role->status !== 'archived' || ($after['status'] ?? null) !== 'archived') {
@@ -138,7 +173,7 @@ final readonly class AuditService implements \PeanutAdmin\Kernel\Audit\AuditWrit
             $revision = \PeanutAdmin\Modules\Identity\Persistence\Model\Account::where('id', $actor->accountId)->value('security_revision');
             if ((int) $member->account_id !== $actor->accountId || $subjectId !== (string) $actor->accountId
                 || (int) $revision !== ($after['account_security_revision'] ?? null)
-                || ($after['account_security_revision'] ?? null) !== ($before['account_security_revision'] ?? -1) + 1) {
+                || $after['account_security_revision'] !== ($before['account_security_revision'] ?? -1) + 1) {
                 throw new \DomainException('IDENTITY_REVOCATION_SOURCE_INVALID');
             }
         }
@@ -151,7 +186,8 @@ final readonly class AuditService implements \PeanutAdmin\Kernel\Audit\AuditWrit
         }
         $context = $this->execution?->current();
         $pdo = \think\facade\Db::connect()->getPdo();
-        $producer = $context instanceof \app\common\execution\AdminExecutionContext && $pdo instanceof \PDO && $pdo->inTransaction();
+        $producer = ($context instanceof \app\common\execution\AdminExecutionContext
+            || $context instanceof \app\common\execution\PlatformExecutionContext) && $pdo instanceof \PDO && $pdo->inTransaction();
         $worker = $context instanceof \app\common\execution\SystemExecutionContext && $context->tenantId() === $tenantId
             && $context->operation() === 'identity.revocation.propagate' && $context->metadata->jobKey !== null;
         $discovery = $context instanceof \app\common\execution\InstanceExecutionContext && PHP_SAPI === 'cli'
@@ -179,12 +215,13 @@ final readonly class AuditService implements \PeanutAdmin\Kernel\Audit\AuditWrit
             if (!is_array($actor)) {
                 throw new \DomainException('IDENTITY_REVOCATION_FACT_MISMATCH');
             }
-            $expectedActor = ['tenant_id' => $context->tenant->tenantId, 'account_id' => $context->tenant->accountId, 'member_id' => $context->tenant->memberId];
+            $producerActor = $context instanceof \app\common\execution\AdminExecutionContext ? $context->tenant : $context->platform->core;
+            $expectedActor = self::revocationActor($producerActor);
             // MySQL JSON object ordering is not the producer's insertion order.
             // Keep exact keys and PHP value types after normalizing only order.
             ksort($actor, SORT_STRING);
             ksort($expectedActor, SORT_STRING);
-            if ($actor !== $expectedActor || $fact['producer_operation_id'] !== $context->tenant->requestId) {
+            if ($actor !== $expectedActor || $fact['producer_operation_id'] !== $producerActor->requestId) {
                 throw new \DomainException('IDENTITY_REVOCATION_FACT_MISMATCH');
             }
         }
@@ -227,6 +264,13 @@ final readonly class AuditService implements \PeanutAdmin\Kernel\Audit\AuditWrit
             'target_resource_type' => 'revocation_fact', 'target_resource_id' => $fact['fact_id'],
             'request_id' => $context->requestId(), 'metadata_json' => ['fact_id' => $fact['fact_id'], 'fact_sha256' => $fact['fact_sha256'], 'timing_basis' => 'precommit_occurred_at'],
             'occurred_at' => new Raw('UTC_TIMESTAMP(3)'), 'revocation_fact_key' => $key]);
+    }
+
+    private static function revocationActor(TenantContext|PlatformContext $actor): array
+    {
+        return $actor instanceof TenantContext
+            ? ['tenant_id' => $actor->tenantId, 'account_id' => $actor->accountId, 'member_id' => $actor->memberId]
+            : ['account_id' => $actor->accountId, 'operator_id' => $actor->operatorId];
     }
 
     private static function revocationJson(array $value): string

@@ -51,8 +51,9 @@
   import {
     getPasswordPolicy,
     passwordWithinPolicy,
+    passwordRequirementsHint,
     type PasswordPolicy,
-  } from '@/api/password-policy';
+  } from '@/modules/peanut-member/api/password-policy';
   import { register } from '@/modules/peanut-member/api/account';
 
   const loading = ref(false);
@@ -60,7 +61,8 @@
   const passwordPolicyError = ref('');
   const passwordHint = computed(() =>
     passwordPolicy.value
-      ? `密码须为 ${passwordPolicy.value.minimum_length}～${passwordPolicy.value.maximum_length} 个 UTF-8 字节`
+      ? `密码须为 ${passwordPolicy.value.minimum_length}～${passwordPolicy.value.maximum_length} 个 UTF-8 字节` +
+        passwordRequirementsHint(passwordPolicy.value)
       : passwordPolicyError.value || '正在读取密码要求'
   );
   async function loadPasswordPolicy() {

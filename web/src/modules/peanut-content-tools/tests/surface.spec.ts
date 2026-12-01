@@ -128,9 +128,18 @@ describe('content tool registry', () => {
 describe('content surfaces', () => {
   it.each([
     ['image/png', 'builtin.image', 'img'],
+    ['image/webp', 'builtin.image', 'img'],
+    ['image/avif', 'builtin.image', 'img'],
+    ['image/bmp', 'builtin.image', 'img'],
+    ['image/x-ms-bmp', 'builtin.image', 'img'],
+    ['image/vnd.microsoft.icon', 'builtin.image', 'img'],
+    ['image/x-icon', 'builtin.image', 'img'],
+    ['audio/x-wav', 'builtin.audio', 'audio'],
     ['application/pdf', 'builtin.pdf', 'object'],
     ['audio/mpeg', 'builtin.audio', 'audio'],
+    ['audio/ogg', 'builtin.audio', 'audio'],
     ['video/mp4', 'builtin.video', 'video'],
+    ['video/webm', 'builtin.video', 'video'],
   ])('uses an actual controlled %s viewer', async (mime, id, element) => {
     if (mime === 'application/pdf') {
       vi.stubGlobal(

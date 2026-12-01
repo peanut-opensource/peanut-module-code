@@ -4,31 +4,31 @@ import type { Client, ClientOptions } from 'openapi-fetch';
 import type { paths } from '@/generated/openapi';
 
 export interface ModuleApiOperations {
-  getNotificationChannelConfiguration: paths['/adminapi/peanut.notification.channel.detail']['get'];
-  saveNotificationChannelConfiguration: paths['/adminapi/peanut.notification.channel.save']['post'];
-  listNotificationScenes: paths['/adminapi/peanut.notification.scene.list']['get'];
-  getNotificationScene: paths['/adminapi/peanut.notification.scene.detail']['get'];
-  saveNotificationScene: paths['/adminapi/peanut.notification.scene.save']['post'];
-  listNotificationLogs: paths['/adminapi/peanut.notification.log.list']['get'];
-  getNotificationLog: paths['/adminapi/peanut.notification.log.detail']['get'];
-  listInboxNotifications: paths['/adminapi/api/v1/notifications']['get'];
-  markInboxNotificationRead: paths['/adminapi/api/v1/notifications/{messageKey}/read']['post'];
-  bulkUpdateInboxNotifications: paths['/adminapi/api/v1/notifications/bulk']['post'];
+  getNotificationChannelConfiguration: paths['/adminapi/v1/notification/notice-channel/detail']['get'];
+  saveNotificationChannelConfiguration: paths['/adminapi/v1/notification/notice-channel/save']['post'];
+  listNotificationScenes: paths['/adminapi/v1/notification/notice-scene/lists']['get'];
+  getNotificationScene: paths['/adminapi/v1/notification/notice-scene/detail']['get'];
+  saveNotificationScene: paths['/adminapi/v1/notification/notice-scene/save']['post'];
+  listNotificationLogs: paths['/adminapi/v1/notification/notice-log/lists']['get'];
+  getNotificationLog: paths['/adminapi/v1/notification/notice-log/detail']['get'];
+  listInboxNotifications: paths['/adminapi/v1/notification/notification-inbox/index']['get'];
+  markInboxNotificationRead: paths['/adminapi/v1/notification/notification-inbox/mark-read/{messageKey}']['post'];
+  bulkUpdateInboxNotifications: paths['/adminapi/v1/notification/notification-inbox/bulk']['post'];
 }
 
 export function createModuleApi(client: Client<paths>) {
   const pathClient = wrapAsPathBasedClient(client);
   return {
-    getNotificationChannelConfiguration: pathClient['/adminapi/peanut.notification.channel.detail'].GET,
-    saveNotificationChannelConfiguration: pathClient['/adminapi/peanut.notification.channel.save'].POST,
-    listNotificationScenes: pathClient['/adminapi/peanut.notification.scene.list'].GET,
-    getNotificationScene: pathClient['/adminapi/peanut.notification.scene.detail'].GET,
-    saveNotificationScene: pathClient['/adminapi/peanut.notification.scene.save'].POST,
-    listNotificationLogs: pathClient['/adminapi/peanut.notification.log.list'].GET,
-    getNotificationLog: pathClient['/adminapi/peanut.notification.log.detail'].GET,
-    listInboxNotifications: pathClient['/adminapi/api/v1/notifications'].GET,
-    markInboxNotificationRead: pathClient['/adminapi/api/v1/notifications/{messageKey}/read'].POST,
-    bulkUpdateInboxNotifications: pathClient['/adminapi/api/v1/notifications/bulk'].POST,
+    getNotificationChannelConfiguration: pathClient['/adminapi/v1/notification/notice-channel/detail'].GET,
+    saveNotificationChannelConfiguration: pathClient['/adminapi/v1/notification/notice-channel/save'].POST,
+    listNotificationScenes: pathClient['/adminapi/v1/notification/notice-scene/lists'].GET,
+    getNotificationScene: pathClient['/adminapi/v1/notification/notice-scene/detail'].GET,
+    saveNotificationScene: pathClient['/adminapi/v1/notification/notice-scene/save'].POST,
+    listNotificationLogs: pathClient['/adminapi/v1/notification/notice-log/lists'].GET,
+    getNotificationLog: pathClient['/adminapi/v1/notification/notice-log/detail'].GET,
+    listInboxNotifications: pathClient['/adminapi/v1/notification/notification-inbox/index'].GET,
+    markInboxNotificationRead: pathClient['/adminapi/v1/notification/notification-inbox/mark-read/{messageKey}'].POST,
+    bulkUpdateInboxNotifications: pathClient['/adminapi/v1/notification/notification-inbox/bulk'].POST,
   };
 }
 

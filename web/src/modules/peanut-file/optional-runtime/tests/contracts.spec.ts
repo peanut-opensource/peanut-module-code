@@ -8,7 +8,7 @@ const asset = {
   media_type: 'image/png',
   width: 640,
   height: 480,
-  preview_uri: '/api/storage/delivery?token=signed',
+  preview_uri: '/api/v1/file/storage/delivery?token=signed',
   variants: [
     {
       variant_key: 'thumb',

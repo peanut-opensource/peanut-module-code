@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "key": "peanut.file",
-  "name": "File and Media",
+  "name": "文件与媒体",
   "description": "Tenant-owned media library, uploads and private file metadata.",
-  "version": "1.0.48",
+  "version": "1.0.50-rc.26",
   "kernel_constraint": "^1.0",
   "license": "Apache-2.0",
   "php_package": "peanut-business/peanut-file",
@@ -15,7 +15,7 @@
     },
     {
       "module_key": "peanut.content-tools",
-      "version": "1.0.1 || 1.0.2"
+      "version": "^1.0.1"
     }
   ],
   "lifecycle": {
@@ -84,6 +84,9 @@
   "tenant": {
     "enableable": true,
     "disable_behavior": "reject_new_operations",
-    "requires": ["peanut.identity", "peanut.content-tools"]
+    "requires": [
+      "peanut.identity",
+      "peanut.content-tools"
+    ]
   }
 }

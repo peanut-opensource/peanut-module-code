@@ -29,7 +29,11 @@ export type DocumentBusinessOperation =
   components['schemas']['DocumentBusinessOperationResponse']['data'];
 export type DocumentBusinessResult =
   components['schemas']['DocumentBusinessResult'];
-export type DocumentBusinessAction = DocumentBusinessOperation['action'];
+/** Suggestion decisions belong to their dedicated review UI, not the general toolbar. */
+export type DocumentBusinessAction = Exclude<
+  DocumentBusinessOperation['action'],
+  'suggestion.accept'
+>;
 export type DocumentSoloBusinessReceipt =
   | components['schemas']['DocumentVersionResponse']['data']
   | components['schemas']['DocumentMetadataResponse']['data'];
@@ -62,6 +66,8 @@ export interface DocumentSurfaceOptions {
   allowDownloads?: boolean;
   /** Owner-selected UI affordances only; every command is authorized by the server. */
   businessActions?: DocumentBusinessAction[];
+  /** A verified history selection only pre-fills the existing restore form; it never submits. */
+  restoreSelection?: { revisionId: number; selectionKey: string };
   /** Explicit owner edit-purpose endpoint; no independent detail/view request. */
   metadataResolver?: (signal: AbortSignal) => Promise<{
     detail: DocumentDetail;
@@ -78,4 +84,8 @@ export interface DocumentSurfaceOptions {
 export interface DocumentViewerOptions extends DocumentSurfaceOptions {
   revisionId?: number;
   comments?: boolean;
+  /** Opt-in isolated RichText candidates and persisted change provenance. */
+  suggestions?: boolean;
+  /** Pause new suggestions/decisions without unmounting an unresolved original request. */
+  suggestionsReadOnly?: boolean;
 }

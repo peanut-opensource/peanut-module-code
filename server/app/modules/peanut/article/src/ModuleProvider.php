@@ -9,6 +9,7 @@ use PeanutAdmin\Modules\Article\Service\ArticleCategoryAdministrationService;
 use PeanutAdmin\Modules\Article\Service\ArticleQueryService;
 use PeanutAdmin\Modules\Article\Service\PublicArticleService;
 use PeanutAdmin\Modules\Article\Contract\ArticleAdministration;
+use PeanutAdmin\Modules\Article\Contract\ArticleDraftImport;
 use PeanutAdmin\Modules\Article\Contract\ArticleCategoryAdministration;
 use PeanutAdmin\Modules\Article\Contract\ArticleQueries;
 use PeanutAdmin\Modules\Article\Contract\PublicArticleQueries;
@@ -28,11 +29,17 @@ final class ModuleProvider implements ModuleProviderContract, \PeanutAdmin\Modul
 
     public function bindings(): array
     {
+        if (class_exists(\PeanutAdmin\Modules\ImportExport\Engine\Contract\DataProviderRegistry::class)) {
+            \PeanutAdmin\Modules\ImportExport\Engine\Contract\DataProviderRegistry::contribute(
+                \PeanutAdmin\Modules\Article\Service\ArticleDraftCsvProvider::class,
+            );
+        }
         return [
             ArticleQueries::class => ArticleQueryService::class,
             PublicArticleQueries::class => PublicArticleService::class,
             \PeanutAdmin\Modules\Member\Contract\MemberCollectionCounts::class => PublicArticleService::class,
             ArticleAdministration::class => ArticleAdministrationService::class,
+            ArticleDraftImport::class => ArticleAdministrationService::class,
             ArticleCategoryAdministration::class => ArticleCategoryAdministrationService::class,
         ];
     }

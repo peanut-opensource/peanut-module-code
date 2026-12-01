@@ -67,17 +67,54 @@ final readonly class ModuleDefinitionRegistryFactory
         if (file_exists($journal) || is_link($journal)) {
             throw new ModuleException('MODULE_PACKAGE_RECOVERY_REQUIRED', 'Complete source adoption before serving application source.');
         }
+        $statFingerprint = $this->statFingerprint($deploymentConfig);
+        if (PHP_SAPI !== 'cli' && $statFingerprint !== null) {
+            $cached = self::processRecordCache($statFingerprint);
+            if ($cached !== null) {
+                return $cached;
+            }
+        }
         $record = $this->runtimeStore()->get($this->runtimeKey($deploymentConfig));
         if (!is_array($record) || !($record['registry'] ?? null) instanceof CompiledModuleRegistry
             || !is_array($record['modules'] ?? null)) {
             throw new ModuleException('MODULE_REGISTRY_NOT_COMPILED', 'Run peanut module compile before serving application source.');
         }
+        if (PHP_SAPI !== 'cli' && $statFingerprint !== null) {
+            self::processRecordCache($statFingerprint, $record);
+        }
         return $record;
+    }
+
+    private function statFingerprint(array $deploymentConfig): ?string
+    {
+        $lock = (string) ($deploymentConfig['module_lock'] ?? '');
+        $lockPath = str_starts_with($lock, '/') ? $lock : $this->serverRoot . '/' . $lock;
+        $stat = @stat($lockPath);
+        if ($stat === false) {
+            return null;
+        }
+        return implode('|', [
+            $this->serverRoot,
+            json_encode($deploymentConfig, JSON_THROW_ON_ERROR),
+            implode(':', [(string) $stat['ino'], (string) $stat['mtime'], (string) $stat['size']]),
+        ]);
+    }
+
+    private static function processRecordCache(string $key, ?array $store = null): ?array
+    {
+        static $cachedKey = null;
+        static $cachedRecord = null;
+        if ($store !== null) {
+            $cachedKey = $key;
+            $cachedRecord = $store;
+            return $store;
+        }
+        return $cachedKey === $key && is_array($cachedRecord) ? $cachedRecord : null;
     }
 
     private function runtimeStore(): File
     {
-        return new File(\think\Container::getInstance(), ['path' => $this->serverRoot . '/runtime/module-registry',
+        return new File(\think\Container::getInstance()->make(\think\App::class), ['path' => $this->serverRoot . '/runtime/module-registry',
             'prefix' => '', 'cache_subdir' => false, 'expire' => 0]);
     }
 
@@ -86,16 +123,11 @@ final readonly class ModuleDefinitionRegistryFactory
     {
         $lock = (string) ($deploymentConfig['module_lock'] ?? '');
         $lockPath = str_starts_with($lock, '/') ? $lock : $this->serverRoot . '/' . $lock;
-        $inputs = [];
-        foreach ([$lockPath, $this->serverRoot . '/composer.lock',
-            $this->serverRoot . '/vendor/composer/installed.json', __FILE__] as $path) {
-            $digest = is_file($path) ? hash_file('sha256', $path) : false;
-            if (!is_string($digest)) {
-                throw new ModuleException('MODULE_REGISTRY_NOT_COMPILED', 'Module compilation inputs are unavailable.');
-            }
-            $inputs[] = $digest;
+        $digest = is_file($lockPath) ? hash_file('sha256', $lockPath) : false;
+        if (!is_string($digest)) {
+            throw new ModuleException('MODULE_REGISTRY_NOT_COMPILED', 'Module compilation inputs are unavailable.');
         }
-        return hash('sha256', json_encode([$this->serverRoot, $deploymentConfig, $inputs], JSON_THROW_ON_ERROR));
+        return hash('sha256', json_encode([$this->serverRoot, $deploymentConfig, $digest], JSON_THROW_ON_ERROR));
     }
 
     /** @param array<string,mixed> $deploymentConfig */
@@ -104,7 +136,7 @@ final readonly class ModuleDefinitionRegistryFactory
         $roots = is_array($deploymentConfig['roots'] ?? null)
             ? array_values($deploymentConfig['roots'])
             : [];
-        return $this->compile($this->resolveRoots($roots, true), $deploymentConfig);
+        return $this->compile($this->resolveRoots($roots, true), $deploymentConfig, false, true);
     }
 
     /** @param array<string,mixed> $deploymentConfig */
@@ -112,6 +144,7 @@ final readonly class ModuleDefinitionRegistryFactory
         ModuleLockResolver $resolver,
         array $deploymentConfig,
         bool $includeDeploymentRoots = true,
+        bool $checkBoundaries = false,
     ): CompiledModuleRegistry {
         $configuredRoots = $includeDeploymentRoots && is_array($deploymentConfig['roots'] ?? null)
             ? array_values($deploymentConfig['roots'])
@@ -120,11 +153,11 @@ final readonly class ModuleDefinitionRegistryFactory
             ...$this->resolveRoots($configuredRoots, false),
             ...$resolver->moduleRoots(),
         ];
-        return $this->compile(array_values(array_unique($roots)), $deploymentConfig);
+        return $this->compile(array_values(array_unique($roots)), $deploymentConfig, $checkBoundaries, false);
     }
 
     /**
-     * @param list<mixed> $roots
+     * @param array<array-key,mixed> $roots
      * @return list<string>
      */
     private function resolveRoots(array $roots, bool $required): array
@@ -150,19 +183,23 @@ final readonly class ModuleDefinitionRegistryFactory
     }
 
     /** @param list<string> $roots @param array<string,mixed> $deploymentConfig */
-    private function compile(array $roots, array $deploymentConfig): CompiledModuleRegistry
-    {
+    private function compile(
+        array $roots,
+        array $deploymentConfig,
+        bool $checkBoundaries = false,
+        bool $requireRoots = true,
+    ): CompiledModuleRegistry {
         if (PHP_SAPI !== 'cli') {
             throw new ModuleException('MODULE_REGISTRY_COMPILE_CLI_REQUIRED', 'HTTP cannot compile Module declarations.');
         }
-        if ($roots === []) {
+        if ($requireRoots && $roots === []) {
             throw new ModuleException('MODULE_REGISTRY_UNAVAILABLE', 'No locked Module roots are available.');
         }
         $kernelVersion = trim((string) ($deploymentConfig['kernel_version'] ?? ''));
         $clients = is_array($deploymentConfig['registered_client_keys'] ?? null)
             ? array_values($deploymentConfig['registered_client_keys'])
             : [];
-        if ($kernelVersion === '' || $clients === [] || !array_is_list($clients)) {
+        if ($kernelVersion === '' || $clients === []) {
             throw new ModuleException('MODULE_REGISTRY_UNAVAILABLE', 'Module deployment metadata is invalid.');
         }
 
@@ -188,11 +225,21 @@ final readonly class ModuleDefinitionRegistryFactory
         try {
             $layout = ModuleHostLayoutFactory::registerRuntimeAutoload($moduleRoots, $this->serverRoot);
         } catch (\InvalidArgumentException $exception) {
-            throw new ModuleException('MODULE_REGISTRY_CONFLICT', $exception->getMessage(), 0, $exception);
+            throw new ModuleException('MODULE_REGISTRY_CONFLICT', $exception->getMessage());
         }
 
         $kernelRoot = dirname((new \ReflectionClass(ModuleProvider::class))->getFileName(), 3);
-        $reservedTableOwners = $this->historicalBusinessTableOwners();
+        $reservedTableOwners = $documents === [] ? [] : $this->historicalBusinessTableOwners();
+        $corePermissions = [];
+        if ($documents !== []) {
+            if (!class_exists(\PeanutAdmin\Modules\Identity\Authorization\CorePermissionCatalog::class)) {
+                throw new ModuleException('MODULE_REGISTRY_UNAVAILABLE', 'The authoritative Core permission catalog is unavailable.');
+            }
+            $corePermissions = [
+                ...\PeanutAdmin\Modules\Identity\Authorization\CorePermissionCatalog::TENANT,
+                ...\PeanutAdmin\Modules\Identity\Authorization\CorePermissionCatalog::PLATFORM,
+            ];
+        }
         $compiler = new ModuleRegistryCompiler(
             new OpisManifestSchemaValidator($kernelRoot . '/resources/schemas/module-manifest.schema.json'),
             $kernelVersion,
@@ -204,14 +251,13 @@ final readonly class ModuleDefinitionRegistryFactory
                 ...array_keys($reservedTableOwners),
             ],
             $clients,
-            [
-                ...\PeanutAdmin\Modules\Identity\Authorization\CorePermissionCatalog::TENANT,
-                ...\PeanutAdmin\Modules\Identity\Authorization\CorePermissionCatalog::PLATFORM,
-            ],
+            $corePermissions,
             $reservedTableOwners,
         );
         $registry = $compiler->compile($documents);
-        (new ModuleBoundaryChecker($registry, $layout, ['pa_']))->check();
+        if ($checkBoundaries) {
+            (new ModuleBoundaryChecker($registry, $layout, ['pa_']))->check();
+        }
         return $registry;
     }
 
@@ -227,7 +273,7 @@ final readonly class ModuleDefinitionRegistryFactory
     {
         $technical = [...array_diff(ModuleSchema::tableNames(), ['pa_module_migration']), ...IdempotencySchema::tableNames()];
         $transferredTechnicalOwners = [
-            'peanut.identity' => ['pa_menu_definition', 'pa_module_installation'],
+            'peanut.identity' => ['pa_system_menu', 'pa_module_installation'],
         ];
         $owners = [];
         $layout = ModuleHostLayoutFactory::pathLayout();

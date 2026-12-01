@@ -40,7 +40,7 @@ const htmlDigest = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 export const previewArticleHtml = async (id: number, signal: AbortSignal) => {
   const response = await axios.get<unknown>(
-    '/adminapi/peanut.article.document.html-preview',
+    '/adminapi/v1/article/document/html-preview',
     { params: { id }, signal }
   );
   const value = htmlResponse(response.data);
@@ -70,7 +70,7 @@ export const migrateArticleHtml = async (
   const transforms = Array.isArray(defaults) ? [...defaults] : [];
   if (typeof defaults === 'function') transforms.push(defaults);
   const response = await axios
-    .post<unknown>('/adminapi/peanut.article.document.html-migrate', input, {
+    .post<unknown>('/adminapi/v1/article/document/html-migrate', input, {
       signal,
       // Preserve only exact pre-write conflicts before the shared interceptor reduces them to messages.
       transformResponse: [
@@ -147,18 +147,18 @@ export const ensureArticleBody = (
   signal: AbortSignal
 ) =>
   axios.post<components['schemas']['DocumentMetadataResponse']['data']>(
-    '/adminapi/peanut.article.document',
+    '/adminapi/v1/article/document/ensure',
     { id, request_id: requestId },
     { signal }
   );
 export const getArticleBodyEditor = (id: number, signal: AbortSignal) =>
-  axios.get<ArticleBodyEditor>('/adminapi/peanut.article.document.editor', {
+  axios.get<ArticleBodyEditor>('/adminapi/v1/article/document/editor', {
     params: { id },
     signal,
   });
 export class ArticleCollaborationDisabled extends Error {
   constructor() {
-    super('当前租户未开通多人协作，请联系平台管理员确认协作权益。');
+    super('多人协作当前不可用，请联系管理员核实租户与模块状态。');
   }
 }
 
@@ -172,7 +172,7 @@ export const getArticleBodyTransport = async (
   if (typeof defaults === 'function') transforms.push(defaults);
   try {
     return await axios.post<ArticleBodyTransport>(
-      '/adminapi/peanut.article.document.transport',
+      '/adminapi/v1/article/document/transport',
       { id },
       {
         signal,
@@ -206,7 +206,7 @@ export const saveArticleBody = (
   signal: AbortSignal
 ) =>
   axios.post<ArticleBodySaved>(
-    '/adminapi/peanut.article.document.save',
+    '/adminapi/v1/article/document/save',
     input,
     { signal }
   );
@@ -216,7 +216,7 @@ export const getArticleBodyOperation = (
   signal: AbortSignal
 ) =>
   axios.get<ArticleBodyOperation>(
-    '/adminapi/peanut.article.document.operation',
+    '/adminapi/v1/article/document/save-operation',
     { params: { id, request_id: requestId }, signal }
   );
 
@@ -263,7 +263,7 @@ export function getArticleCateList(
   signal?: AbortSignal
 ) {
   return axios.get<ArticleCateListRes>(
-    '/adminapi/peanut.article.category.list',
+    '/adminapi/v1/article/article-cate/lists',
     { params, signal }
   );
 }
@@ -274,9 +274,9 @@ export function getArticleCateExportInfo(
   recycled = false
 ) {
   const path = recycled
-    ? 'peanut.article.category.recycle.list'
-    : 'peanut.article.category.list';
-  return axios.get<ArticleExportInfo>(`/adminapi/${path}`, {
+    ? '/adminapi/v1/article/article-cate/recycle-lists'
+    : '/adminapi/v1/article/article-cate/lists';
+  return axios.get<ArticleExportInfo>(path, {
     params: { ...params, export: 1 },
   });
 }
@@ -286,23 +286,52 @@ export function exportArticleCategories(
   recycled = false
 ) {
   const path = recycled
-    ? 'peanut.article.category.recycle.list'
-    : 'peanut.article.category.list';
-  return axios.get<ArticleExportResult>(`/adminapi/${path}`, {
+    ? '/adminapi/v1/article/article-cate/recycle-lists'
+    : '/adminapi/v1/article/article-cate/lists';
+  return axios.get<ArticleExportResult>(path, {
     params: { ...params, export: 2 },
   });
 }
 
+export function getRecycledArticleCategories(
+  page: number,
+  pageSize: number,
+  signal?: AbortSignal
+) {
+  return axios.get<ArticleCateListRes>(
+    '/adminapi/v1/article/article-cate/recycle-lists',
+    { params: { page_no: page, page_size: pageSize }, signal }
+  );
+}
+export function restoreArticleCategory(id: number, signal?: AbortSignal) {
+  return axios.post<{
+    restored: number[];
+    already_active: number[];
+    failed: { id: number; code: string; message: string }[];
+  }>('/adminapi/v1/article/article-cate/restore', { ids: [id] }, { signal });
+}
+
+export function purgeArticleCategory(id: number, signal?: AbortSignal) {
+  return axios.post<{
+    deleted: number[];
+    failed: { id: number; code: string; message: string }[];
+  }>(
+    '/adminapi/v1/article/article-cate/force-delete',
+    { ids: [id] },
+    { signal }
+  );
+}
+
 export function getArticleCateAll(signal?: AbortSignal) {
   return axios.get<ArticleCateOption[]>(
-    '/adminapi/peanut.article.category.all',
+    '/adminapi/v1/article/article-cate/all',
     { signal }
   );
 }
 
 export function getArticleCateDetail(id: number, signal?: AbortSignal) {
   return axios.get<ArticleCateRecord>(
-    '/adminapi/peanut.article.category.detail',
+    '/adminapi/v1/article/article-cate/detail',
     { params: { id }, signal }
   );
 }
@@ -311,7 +340,7 @@ export function addArticleCate(
   data: Partial<ArticleCateRecord>,
   signal?: AbortSignal
 ) {
-  return axios.post('/adminapi/peanut.article.category.add', data, {
+  return axios.post('/adminapi/v1/article/article-cate/add', data, {
     signal,
   });
 }
@@ -320,14 +349,14 @@ export function editArticleCate(
   data: Partial<ArticleCateRecord>,
   signal?: AbortSignal
 ) {
-  return axios.post('/adminapi/peanut.article.category.edit', data, {
+  return axios.post('/adminapi/v1/article/article-cate/edit', data, {
     signal,
   });
 }
 
 export function deleteArticleCate(id: number, signal?: AbortSignal) {
   return axios.post(
-    '/adminapi/peanut.article.category.delete',
+    '/adminapi/v1/article/article-cate/delete',
     { id },
     { signal }
   );
@@ -339,7 +368,7 @@ export function updateArticleCateStatus(
   signal?: AbortSignal
 ) {
   return axios.post(
-    '/adminapi/peanut.article.category.update-status',
+    '/adminapi/v1/article/article-cate/update-status',
     {
       id,
       is_show: isShow,
@@ -401,20 +430,26 @@ export type ArticleListRes = PageData<ArticleRecord>;
 
 export function getArticleList(
   params?: ArticleListParams,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  recycled = false
 ) {
-  return axios.get<ArticleListRes>('/adminapi/peanut.article.list', {
-    params: params ?? {},
-    signal,
-  });
+  return axios.get<ArticleListRes>(
+    recycled
+      ? '/adminapi/v1/article/article/recycle-lists'
+      : '/adminapi/v1/article/article/lists',
+    {
+      params: params ?? {},
+      signal,
+    }
+  );
 }
 
 export function getArticleExportInfo(
   params: ArticleListParams = {},
   recycled = false
 ) {
-  const path = recycled ? 'peanut.article.recycle.list' : 'peanut.article.list';
-  return axios.get<ArticleExportInfo>(`/adminapi/${path}`, {
+  const path = recycled ? '/adminapi/v1/article/article/recycle-lists' : '/adminapi/v1/article/article/lists';
+  return axios.get<ArticleExportInfo>(path, {
     params: { ...params, export: 1 },
   });
 }
@@ -423,15 +458,15 @@ export function exportArticles(
   params: ArticleListParams & ArticleExportRange = {},
   recycled = false
 ) {
-  const path = recycled ? 'peanut.article.recycle.list' : 'peanut.article.list';
-  return axios.get<ArticleExportResult>(`/adminapi/${path}`, {
+  const path = recycled ? '/adminapi/v1/article/article/recycle-lists' : '/adminapi/v1/article/article/lists';
+  return axios.get<ArticleExportResult>(path, {
     params: { ...params, export: 2 },
   });
 }
 
 export function getArticleDetail(id: number, signal?: AbortSignal) {
   return axios.get<components['schemas']['ArticleDetailResponse']['data']>(
-    '/adminapi/peanut.article.detail',
+    '/adminapi/v1/article/article/detail',
     {
       params: { id },
       signal,
@@ -440,15 +475,15 @@ export function getArticleDetail(id: number, signal?: AbortSignal) {
 }
 
 export function addArticle(data: ArticleCreateRequest, signal?: AbortSignal) {
-  return axios.post('/adminapi/peanut.article.add', data, { signal });
+  return axios.post('/adminapi/v1/article/article/add', data, { signal });
 }
 
 export function editArticle(data: ArticleUpdateRequest, signal?: AbortSignal) {
-  return axios.post('/adminapi/peanut.article.edit', data, { signal });
+  return axios.post('/adminapi/v1/article/article/edit', data, { signal });
 }
 
 export function deleteArticle(id: number, signal?: AbortSignal) {
-  return axios.post('/adminapi/peanut.article.delete', { id }, { signal });
+  return axios.post('/adminapi/v1/article/article/delete', { id }, { signal });
 }
 
 export function updateArticleStatus(
@@ -457,11 +492,27 @@ export function updateArticleStatus(
   signal?: AbortSignal
 ) {
   return axios.post(
-    '/adminapi/peanut.article.update-status',
+    '/adminapi/v1/article/article/update-status',
     {
       id,
       is_show: isShow,
     },
+    { signal }
+  );
+}
+
+export type ArticleBatchResult =
+  components['schemas']['ArticleBatchMutationResult'];
+export function recycleArticles(
+  action: 'restore' | 'force-delete',
+  ids: number[],
+  signal?: AbortSignal
+) {
+  return axios.post<ArticleBatchResult>(
+    action === 'restore'
+      ? '/adminapi/v1/article/article/restore'
+      : '/adminapi/v1/article/article/force-delete',
+    { ids },
     { signal }
   );
 }

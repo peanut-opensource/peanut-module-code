@@ -483,9 +483,9 @@ export const createOpsConsoleFetchTransport = (options: {
   });
   return {
     overview: (signal) =>
-      request('/api/platform/v1/ops/status', { method: 'GET', signal }),
+      request('/platformapi/v1/platform-ops/status', { method: 'GET', signal }),
     submitBackup: (providerKey, idempotencyKey, signal) =>
-      request('/api/platform/v1/ops/tasks/backup', {
+      request('/platformapi/v1/platform-ops/backup', {
         method: 'POST',
         headers: writeHeaders(idempotencyKey),
         body: JSON.stringify({ provider_key: providerKey }),
@@ -498,7 +498,7 @@ export const createOpsConsoleFetchTransport = (options: {
       idempotencyKey,
       signal
     ) =>
-      request('/api/platform/v1/ops/tasks/restore', {
+      request('/platformapi/v1/platform-ops/restore', {
         method: 'POST',
         headers: writeHeaders(idempotencyKey),
         body: JSON.stringify({
@@ -509,14 +509,14 @@ export const createOpsConsoleFetchTransport = (options: {
         signal,
       }),
     task: (taskKey, signal) =>
-      request(`/api/platform/v1/ops/tasks/${encodeURIComponent(taskKey)}`, {
+      request(`/platformapi/v1/platform-ops/task/${encodeURIComponent(taskKey)}`, {
         method: 'GET',
         signal,
       }),
     maintenance: (signal) =>
-      request('/api/platform/v1/ops/maintenance', { method: 'GET', signal }),
+      request('/platformapi/v1/platform-ops/maintenance', { method: 'GET', signal }),
     scheduleMaintenance: (input, expectedRevision, idempotencyKey, signal) =>
-      request('/api/platform/v1/ops/maintenance', {
+      request('/platformapi/v1/platform-ops/schedule-maintenance', {
         method: 'PUT',
         headers: writeHeaders(idempotencyKey, expectedRevision),
         body: JSON.stringify({
@@ -533,9 +533,9 @@ export const createOpsConsoleFetchTransport = (options: {
       signal
     ) =>
       request(
-        `/api/platform/v1/ops/maintenance/${encodeURIComponent(
+        `/platformapi/v1/platform-ops/close-maintenance/${encodeURIComponent(
           maintenanceKey
-        )}/close`,
+        )}`,
         {
           method: 'POST',
           headers: writeHeaders(idempotencyKey, expectedRevision),
@@ -550,7 +550,7 @@ export const createOpsConsoleFetchTransport = (options: {
         page_size: String(pageSize),
       });
       if (cursor !== null) query.set('cursor', cursor);
-      return request(`/api/platform/v1/ops/logs?${query}`, {
+      return request(`/platformapi/v1/platform-ops/logs?${query}`, {
         method: 'GET',
         signal,
       });

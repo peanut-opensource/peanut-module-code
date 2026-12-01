@@ -1,4 +1,7 @@
 export default {
+  'articleCate.tableActions': '表格操作',
+  'articleCate.recycle.title': '回收站',
+  'articleCate.page.description': '维护文章分类、排序及显示状态。',
   'menu.article': '内容管理',
   'menu.article.cate': '文章栏目',
   'articleCate.alert': '温馨提示：用于管理网站的分类，只可添加到一级',

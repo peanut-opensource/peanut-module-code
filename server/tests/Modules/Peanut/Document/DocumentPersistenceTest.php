@@ -20,6 +20,7 @@ use think\facade\Db;
 require_once dirname(__DIR__, 4) . '/vendor/autoload.php';
 require_once dirname(__DIR__, 3) . '/Support/IdentityMysqlFixture.php';
 require_once dirname(__DIR__, 3) . '/Support/RegisteredMysqlTestResource.php';
+require_once dirname(__DIR__, 3) . '/Support/IsolatedBackendEnvironment.php';
 require_once dirname(__DIR__, 3) . '/Support/ThinkPhpTestConnection.php';
 
 $assertions = 0;
@@ -54,11 +55,25 @@ function documentProjection(string $text, ?string $fileKey = null): array
     }
     return ['schemaVersion' => RichTextProjection::SCHEMA,'editorModel' => 'tiptap-prosemirror','content' => ['type' => 'doc','content' => $nodes],'annotations' => []];
 }
+$host = IsolatedBackendEnvironment::required('DB_HOST');
+$port = (int) IsolatedBackendEnvironment::required('DB_PORT');
+$user = IsolatedBackendEnvironment::required('DB_USER');
+$password = IsolatedBackendEnvironment::required('DB_PASS');
 $database = RegisteredMysqlTestResource::configuredDatabaseName();
 [$pdo, $created] = RegisteredMysqlTestResource::openEmptyDatabase($database);
 $paths = [];
 try {
     $serverRoot = dirname(__DIR__, 4);
+    IsolatedBackendEnvironment::activateDatabase($host, $port, $database, $user, $password, 'multi-tenant');
+    $app = \think\Container::getInstance();
+    if (!$app instanceof \think\App) {
+        throw new RuntimeException('EXPLICIT_TEST_APPLICATION_REQUIRED');
+    }
+    $app->setRuntimePath(sys_get_temp_dir() . '/peanut-document-' . bin2hex(random_bytes(8)) . '/');
+    $app->env->set(['JWT_SECRET' => str_repeat('d', 48), 'ASYNC_SIGNING_KEY' => str_repeat('e', 32)]);
+    $app->initialize();
+    $app->cache->clear();
+    ThinkPhpTestConnection::fromPdo($pdo);
     IdentityMysqlFixture::install($pdo, array_map(
         static fn(string $module): string => $serverRoot . '/app/modules/peanut/' . $module . '/database/migrations',
         ['settings', 'reference_codes', 'file', 'member', 'article', 'document', 'task', 'collaboration'],
@@ -73,13 +88,6 @@ try {
     $owner = $bootstrap->provisionTenantOwnerCandidate($platform->operatorId, 'default', 'B1 Synthetic', 'b1-owner@example.invalid', null, 'B1 Owner', 'b1-owner');
     $bootstrap->activateTenantOwner($platform->operatorId, $owner->tenantId, $owner->memberId, 'b1-owner-active');
     $bootstrap->activateTenant($platform->operatorId, $owner->tenantId, 'b1-tenant-active');
-    $app = \think\Container::getInstance();
-    if (!$app instanceof \think\App) {
-        throw new RuntimeException('EXPLICIT_TEST_APPLICATION_REQUIRED');
-    }
-    $app->env->set(['DEPLOYMENT_MODE' => 'multi-tenant', 'APP_ENV' => 'development', 'APP_DEBUG' => 'true', 'JWT_SECRET' => str_repeat('d', 48), 'ASYNC_SIGNING_KEY' => str_repeat('e', 32)]);
-    $app->initialize();
-    ThinkPhpTestConnection::fromPdo($pdo);
     $registry = $app->make(CompiledModuleRegistry::class);
     $seeds = new \app\common\module\ModuleSeedRun($registry->requireManifest('peanut.file'));
     $seeds->setApp($app);
@@ -206,7 +214,7 @@ try {
     $fileSnapshot = $run(fn() => $queries->versionSnapshot($context, $resourceId, $fileVersion['revision_id']))->toArray();
     $immutableKey = $fileSnapshot['file_key'];
     $immutable = $pdo->query("SELECT * FROM pa_file_object WHERE file_key='{$immutableKey}'")->fetch(PDO::FETCH_ASSOC);
-    $immutablePath = $serverRoot . '/private/storage/' . $immutable['object_key'];
+    $immutablePath = $serverRoot . '/storage/private/' . $immutable['object_key'];
     documentExpect($immutableKey !== $source['file_key'] && is_file($immutablePath) && hash_file('sha256', $immutablePath) === $description['sha256'] && $immutable['access_type'] === 'private' && $fileSnapshot['verified_mime_type'] === 'image/png' && $pdo->query("SELECT status FROM pa_file_immutable_snapshot WHERE file_key='{$immutableKey}'")->fetchColumn() === 'claimed', 'file version owns real private immutable bytes/MIME/SHA and claimed ledger');
     $pathB = tempnam(sys_get_temp_dir(), 'b1-b-');
     $paths[] = $pathB;
@@ -222,13 +230,13 @@ try {
     documentExpect(hash_file('sha256', $opened['path']) === $description['sha256'], 'actual authorized historic download bytes');
     $capture = $run(fn() => $snapshots->captureForDocument($context, $source['file_key'], $description['sha256'], $description['revision'], 'b1-abandon'));
     $captureObject = $pdo->query("SELECT object_key FROM pa_file_object WHERE file_key='{$capture['file_key']}'")->fetch(PDO::FETCH_ASSOC);
-    $capturePath = $serverRoot . '/private/storage/' . $captureObject['object_key'];
+    $capturePath = $serverRoot . '/storage/private/' . $captureObject['object_key'];
     documentExpect(is_file($capturePath), 'unclaimed capture exists physically');
     $run(fn() => $snapshots->abandonDocumentSnapshot($context, $capture));
     documentExpect(!is_file($capturePath) && $pdo->query("SELECT status FROM pa_file_immutable_snapshot WHERE file_key='{$capture['file_key']}'")->fetchColumn() === 'abandoned', 'same-request compensation deletes actual bytes using complete original config');
     $recovery = $run(fn() => $snapshots->captureForDocument($context, $source['file_key'], $description['sha256'], $description['revision'], 'b1-recovery'));
     $recoveryObject = $pdo->query("SELECT object_key,storage_space_id FROM pa_file_object WHERE file_key='{$recovery['file_key']}'")->fetch(PDO::FETCH_ASSOC);
-    $recoveryPath = $serverRoot . '/private/storage/' . $recoveryObject['object_key'];
+    $recoveryPath = $serverRoot . '/storage/private/' . $recoveryObject['object_key'];
     $pdo->exec("UPDATE pa_file_object SET created_at=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 2 HOUR) WHERE file_key='{$recovery['file_key']}'");
     documentExpect(in_array($recovery['file_key'], array_column($run(fn() => $snapshots->pendingDocumentSnapshots($context)), 'file_key'), true), 'durable unclaimed capture discoverable after interruption');
     // Native Local IO failure: a nonempty directory at the exact registered synthetic object path cannot be unlinked.

@@ -13,7 +13,7 @@ use PeanutAdmin\Modules\Document\Contract\DocumentOwnerReference;
 use PeanutAdmin\Modules\Document\Contract\DocumentOwnerState;
 
 /** Article owns publication and lifecycle; internal Document permissions remain independent. */
-final readonly class ArticleDocumentOwnerPolicy implements DocumentOwnerPolicy, \PeanutAdmin\Modules\Document\Contract\DocumentPublicationOwnerPolicy
+final readonly class ArticleDocumentOwnerPolicy implements DocumentOwnerPolicy, \PeanutAdmin\Modules\Document\Contract\DocumentCollaborationOwnerPolicy, \PeanutAdmin\Modules\Document\Contract\DocumentPublicationOwnerPolicy
 {
     public function __construct(private AdminAuthorizationQuery $authorization, private \app\common\execution\CurrentExecutionContext $execution) {}
 
@@ -53,7 +53,7 @@ final readonly class ArticleDocumentOwnerPolicy implements DocumentOwnerPolicy, 
             || preg_match('/^[1-9][0-9]*$/D', $owner->objectId) !== 1 || strlen($owner->objectId) > 18) {
             throw BusinessException::notFound('ARTICLE_DOCUMENT_OWNER_INVALID', '不支持的资讯文档归属或槽位');
         }
-        $query = Article::withTrashed()->where('id', (int) $owner->objectId);
+        $query = (new Article())->db()->scope('withTrashed')->where('id', (int) $owner->objectId);
         if ($forUpdate) {
             $query->lock(true);
         }
@@ -72,18 +72,47 @@ final readonly class ArticleDocumentOwnerPolicy implements DocumentOwnerPolicy, 
     {
         $permission = match ($action) {
             'view' => 'peanut.article.detail', 'archive.read' => 'peanut.article.recycle.detail',
-            'create','edit','version.create' => 'peanut.article.edit', 'archive' => 'peanut.article.delete',
+            'create','edit','version.create','editor.open','html.preview','html.migrate','save.result' => 'peanut.article.edit', 'archive' => 'peanut.article.delete',
             'restore','restore.prepare' => 'peanut.article.restore', 'archive.prepare' => 'peanut.article.delete','purge' => 'peanut.article.force-delete', default => throw BusinessException::forbidden('ARTICLE_DOCUMENT_ACTION_DENIED', '不支持的资讯文档操作'),
         };
         return [$permission];
     }
+    public function authorizeConnection(TenantContext $context): void
+    {
+        if (!$this->authorization->allowsEndpoint($context, $this->authorization->principal($context),
+            'POST', '/adminapi/v1/article/document/transport', 'peanut.article.edit')) {
+            throw BusinessException::forbidden('ARTICLE_DOCUMENT_DENIED', '无权连接资讯正文协作');
+        }
+    }
+
     public function authorize(TenantContext $context, string $action, DocumentOwnerState $owner): void
     {
         $permission = $this->authorizationPermissionKeys($action)[0];
-        if (!$this->authorization->decide($context, $this->authorization->principal($context), $permission)->allowed) {
+        $endpoint = match ($action) {
+            'editor.open' => ['GET', 'editor'],
+            'create' => ['POST', 'ensure'],
+            'edit', 'version.create' => ['POST', 'save'],
+            'html.preview' => ['GET', 'html-preview'],
+            'html.migrate' => ['POST', 'html-migrate'],
+            'save.result' => ['GET', 'save-operation'],
+            default => null,
+        };
+        // The admitted migration creates and initializes one new owner slot inside its transaction.
+        if (in_array($action, ['create', 'edit'], true) && app(\app\common\services\authorization\EndpointPermissionGrant::class)
+            ->isEndpoint($context, 'POST', '/adminapi/v1/article/document/html-migrate')) {
+            $endpoint = ['POST', 'html-migrate'];
+        } elseif ($action === 'edit' && app(\app\common\services\authorization\EndpointPermissionGrant::class)
+            ->isEndpoint($context, 'POST', '/adminapi/v1/article/document/ensure')) {
+            // Reopening the existing slot verifies its state and records the create receipt.
+            $endpoint = ['POST', 'ensure'];
+        }
+        $principal = $this->authorization->principal($context);
+        $allowed = $endpoint === null ? $this->authorization->decide($context, $principal, $permission)->allowed
+            : $this->authorization->allowsEndpoint($context, $principal, $endpoint[0], '/adminapi/v1/article/document/' . $endpoint[1], $permission);
+        if (!$allowed) {
             throw BusinessException::forbidden('ARTICLE_DOCUMENT_DENIED', '无权操作资讯文档');
         }
-        if (in_array($action, ['view','create','edit','version.create'], true) && $owner->archived
+        if (in_array($action, ['view','create','edit','version.create','editor.open','html.preview','html.migrate','save.result'], true) && $owner->archived
             || in_array($action, ['archive','archive.read','purge'], true) && !$owner->archived
             || in_array($action, ['restore','archive.prepare'], true) && $owner->archived
             || $action === 'restore.prepare' && !$owner->archived) {

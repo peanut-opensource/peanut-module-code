@@ -8,6 +8,9 @@ use DateTimeImmutable;
 use DateTimeZone;
 use DomainException;
 use PeanutAdmin\Modules\Identity\Audit\AuditService;
+use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeGrantStore;
+use PeanutAdmin\Modules\Identity\Authorization\TenantSystemRoles;
+use PeanutAdmin\Modules\Identity\Platform\Authorization\PlatformRoleDirectGrantStore;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
 use PeanutAdmin\Kernel\Context\PlatformContext;
 use PeanutAdmin\Modules\Identity\Persistence\Model\PlatformOperator;
@@ -44,17 +47,25 @@ final readonly class PlatformTenantAdminService
 
         return $this->transaction(function () use ($actor, $code, $name, $displayName, $locale, $timezone): array {
             $this->requireOperator($actor);
+            $direct = app(PlatformRoleDirectGrantStore::class)->source(true) === 'direct';
+            if ($direct && !in_array('role_authorization_source', Db::name('tenant')->getTableFields(), true)) {
+                throw AdminAccessException::conflict('TENANT_DIRECT_SCHEMA_NOT_READY', 'Install direct tenant authorization before creating a tenant.');
+            }
             $now = $this->now();
             $tenantId = (int) Tenant::insertGetId([
                 'code' => $code, 'name' => $name, 'display_name' => $displayName,
                 'status' => TenantStatus::Provisioning->value, 'locale' => $locale, 'timezone' => $timezone,
                 'created_at' => $now, 'updated_at' => $now,
-            ]);
-            Role::insert([
+            ] + ($direct ? ['role_authorization_source' => 'direct'] : []));
+            $ownerRoleId = (int) Role::insertGetId([
                 'tenant_id' => $tenantId, 'key' => 'core.tenant-owner', 'name' => 'Tenant Owner',
                 'description' => 'Built-in owner role for tenant governance.', 'is_builtin' => 1,
                 'status' => 'active', 'created_at' => $now, 'updated_at' => $now,
             ]);
+            if ($direct) {
+                app(TenantRoleNodeGrantStore::class)->initialize($tenantId, $ownerRoleId);
+                TenantSystemRoles::createForNewTenant($tenantId, $now);
+            }
             $tenant = $this->tenant($tenantId);
             $this->audit->platform(
                 $actor->operatorId,
