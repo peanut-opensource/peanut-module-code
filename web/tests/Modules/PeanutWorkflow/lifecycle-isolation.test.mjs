@@ -4,12 +4,17 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import test from 'node:test';
+import { test as nodeTest } from 'node:test';
 
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../../..'
 );
+const workflowInstalled = JSON.parse(fs.readFileSync(path.join(root, 'modules.lock'), 'utf8')).modules
+  .some((module) => module.key === 'peanut.workflow' && module.frontend?.some((client) => client.client_key === 'admin-web'));
+const test = (name, body) => nodeTest(name, {
+  skip: workflowInstalled ? false : 'peanut.workflow Admin Web contribution is not installed',
+}, body);
 // An isolated source worktree may reuse separately installed *identical locked*
 // dependencies without copying packages or changing the production runtime.
 const dependencyRoot = process.env.PEANUT_TEST_DEPENDENCIES_ROOT
@@ -137,7 +142,7 @@ function fixture() {
           if (name === '@/utils/auth')
             return load(path.join(root, 'web/src/utils/auth.ts'));
           if (name === '@/hooks/permission')
-            return { hasPermission: () => true };
+            return { hasPermission: () => true, hasMenuAction: () => true };
           if (name === '@/api/tenant-session-fetch')
             return { tenantSessionFetch: () => {
               throw new Error('Workflow source fixture must not call live HTTP');
