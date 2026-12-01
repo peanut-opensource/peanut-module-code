@@ -6,6 +6,8 @@ use app\common\contract\authorization\AdminAuthorizationQuery;
 use app\common\dto\authorization\AdminPrincipal;
 use app\common\dto\authorization\PermissionDecision;
 use app\common\exception\BusinessException;
+use app\common\services\authorization\AllowActiveTenantConsumerPolicy;
+use app\common\services\authorization\AllowAuthenticatedMemberPolicy;
 use app\common\execution\{AdminExecutionContext,CurrentExecutionContext,ExecutionContextStore,SystemExecutionContext};
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Kernel\Context\{AuthorizationDecision,AuthorizedOperationContext};
@@ -36,6 +38,8 @@ final class DocumentTaskSourceTest extends TestCase
     private TaskJobStore $jobs;
     private DocumentService $documents;
     private StorageService $storage;
+    private FileAuthorizationService $fileAuthorization;
+    private bool $imageAssetsOnly = false;
     private Custom\Modules\AiAssistant\Service\AiSources $sources;
     private string $directory;
     private int $requests = 0;
@@ -45,6 +49,7 @@ final class DocumentTaskSourceTest extends TestCase
     private bool $fileAllowed = true;
     private AdminAuthorizationQuery $permissionQuery;
     private ModuleRuntimeRepository $moduleRepository;
+    private ?string $allowedTaskAction = null;
     private bool $manageAllowed = true;
     private Custom\Modules\AiAssistant\Service\AiTasks $aiTasks;
     private Custom\Modules\AiAssistant\Service\AiRequestStatus $aiRequestStatus;
@@ -129,6 +134,15 @@ final class DocumentTaskSourceTest extends TestCase
                 : ($permission === 'peanut.task.jobs.manage' ? $this->manageAllowed : true));
             return $allowed ? PermissionDecision::allow($permission) : PermissionDecision::deny($permission, 'PERMISSION_NOT_GRANTED');
         };
+        $authorization->method('allowsEndpoint')->willReturnCallback(function ($actor, $principal, $method, $path, $legacy) use ($decision): bool {
+            if ($this->imageAssetsOnly && $legacy === 'peanut.file.list') {
+                return $method === 'GET' && $path === '/adminapi/v1/file/file/assets';
+            }
+            if ($legacy === 'peanut.task.jobs.manage' && $this->allowedTaskAction !== null) {
+                return $method === 'POST' && $path === '/adminapi/v1/task/task-job/' . $this->allowedTaskAction . '/{jobKey}';
+            }
+            return $decision($legacy)->allowed;
+        });
         $authorization->method('decide')->willReturnCallback(static fn($actor, $principal, string $permission) => $decision($permission));
         $authorization->method('decisions')->willReturnCallback(static function (TenantContext $actor, array $permissions) use ($decision): array {
             $decisions = [];
@@ -139,18 +153,13 @@ final class DocumentTaskSourceTest extends TestCase
         });
         $modules = $this->createStub(ModuleRuntimeRepository::class);
         $this->moduleRepository = $modules;
-        $modules->method('installation')->willReturnCallback(static fn(string $key) => new ModuleInstallationRecord($key, '1.0.0', 'active', 1, str_repeat('a', 64)));
-        $modules->method('tenantModule')->willReturnCallback(fn(int $tenant, string $key) => new TenantModuleRecord(
-            $tenant,
-            $key,
-            isset($this->disabled[$key]) ? 'disabled' : 'enabled',
-            null,
-            null,
-            1,
+        $modules->method('installation')->willReturnCallback(fn(string $key) => new ModuleInstallationRecord(
+            $key, '1.0.0', isset($this->disabled[$key]) ? 'maintenance' : 'active', 1, str_repeat('a', 64),
         ));
+        $modules->method('tenantModule')->willReturnCallback(static fn(int $tenant, string $key) => new TenantModuleRecord($tenant, $key, 'enabled', null, null, 1));
         $directory = new SourceGrantFixture\Directory();
         $fileRegistry = new FileDocumentReferenceRegistry($this->app, null);
-        $fileAuth = new FileAuthorizationService($authorization, $this->sessions, $modules, $this->contexts, $fileRegistry);
+        $this->fileAuthorization = new FileAuthorizationService($authorization, $this->sessions, $modules, $this->contexts, $fileRegistry);
         $unused = static fn(string $class): object => (new ReflectionClass($class))->newInstanceWithoutConstructor();
         $drivers = new PeanutAdmin\Modules\File\Composition\Storage\StorageDriverFactory(
             new PeanutAdmin\Modules\File\Infrastructure\Storage\FailClosedStorageCredentialResolver(),
@@ -167,7 +176,7 @@ final class DocumentTaskSourceTest extends TestCase
             str_repeat('s', 32),
             'https://source007.invalid',
             $directory,
-            $fileAuth,
+            $this->fileAuthorization,
             $this->current,
             $audit,
             $tools,
@@ -199,7 +208,10 @@ final class DocumentTaskSourceTest extends TestCase
             $this->contexts,
             $this->current,
             $directory,
-            new app\common\infrastructure\module\ModuleExecutionBoundary($this->current, $modules, $directory),
+            new app\common\infrastructure\module\ModuleExecutionBoundary(
+                $this->current, $modules, $directory,
+                new AllowActiveTenantConsumerPolicy(), new AllowAuthenticatedMemberPolicy(),
+            ),
             new ModuleGuard($modules),
             $unused(app\common\services\CrontabCommandService::class),
             static fn() => null,
@@ -693,7 +705,10 @@ final class DocumentTaskSourceTest extends TestCase
             $this->contexts,
             $this->current,
             $directory,
-            new app\common\infrastructure\module\ModuleExecutionBoundary($this->current, $this->moduleRepository, $directory),
+            new app\common\infrastructure\module\ModuleExecutionBoundary(
+                $this->current, $this->moduleRepository, $directory,
+                new AllowActiveTenantConsumerPolicy(), new AllowAuthenticatedMemberPolicy(),
+            ),
             new ModuleGuard($this->moduleRepository),
             $unused(app\common\services\CrontabCommandService::class),
             static fn() => null,
@@ -981,6 +996,28 @@ final class DocumentTaskSourceTest extends TestCase
         self::assertSame($before, $this->aiCancellationFacts($task['id']));
         self::assertSame(1, (int) Db::name('ai_assistant_quota')->value('reserved_requests'));
         self::assertSame(0, $this->providerCalls);
+    }
+
+    public function testImageSelectorAllowsOnlyListedImagesOfTheCurrentTenant(): void
+    {
+        $this->imageAssetsOnly = true;
+        Db::connect()->getPdo()->exec("INSERT INTO pa_file (id,tenant_id,file_key,type,delete_time) VALUES (1,1,'image',10,NULL),(2,1,'pdf',30,NULL),(3,2,'other',10,NULL)");
+        $authorize = fn($keys) => $this->admin(1, fn($c) => $this->fileAuthorization->authorizePreviewPage($c, $keys));
+        self::assertArrayHasKey('grant', $authorize(['image']));
+        $this->denied(fn() => $authorize(['image','pdf']), 'FILE_ACCESS_DENIED');
+        $this->denied(fn() => $authorize(['other']), 'FILE_ACCESS_DENIED');
+    }
+
+    public function testAiCommandsCannotSubstituteCancelForRetryOrRetryForCancel(): void
+    {
+        [$task, $job] = $this->deadUnsentAiTask('separate-task-grants');
+        $before = $this->aiCancellationFacts($task['id']);
+        foreach (['retry' => 'cancel', 'cancel' => 'retry'] as $granted => $requested) {
+            $this->allowedTaskAction = $granted;
+            $payload = ['id' => $task['id'], 'action' => $requested, 'job_revision' => $job->revision, 'request_id' => 'denied-' . $requested];
+            $this->denied(fn() => $this->aiCommand($payload), 'AI_NATIVE_TASK_PERMISSION_DENIED');
+            self::assertSame($before, $this->aiCancellationFacts($task['id']));
+        }
     }
 
     public function testRealAiDeadCancellationPropagatesManagementAndNativePermissionDenial(): void

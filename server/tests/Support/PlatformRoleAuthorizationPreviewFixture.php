@@ -44,13 +44,13 @@ final class PlatformRoleAuthorizationPreviewFixture
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             SQL);
         $rows = [
-            ['a', 'GET', '/platformapi/fixture/read', 'platform', 'platform_permission', 'active', 'platform', ['platform.fixture.read', 'platform.fixture.shared'], []],
-            ['b', 'POST', '/platformapi/fixture/write', 'platform', 'platform_permission', 'active', 'platform', ['platform.fixture.read'], ['platform.fixture.prerequisite']],
-            ['c', 'GET', '/platformapi/fixture/optional', 'platform', 'platform_permission', 'active', 'fixture.optional', ['platform.fixture.read'], []],
-            ['d', 'GET', '/platformapi/fixture/explicit-empty', 'platform', 'platform_permission', 'active', 'platform', ['platform.fixture.empty'], []],
-            ['e', 'GET', '/adminapi/fixture/foreign', 'tenant', 'tenant_permission', 'active', 'peanut.admin', ['tenant.fixture.foreign'], []],
-            ['f', 'GET', '/platformapi/fixture/retired', 'platform', 'platform_permission', 'retired', 'platform', [], []],
-            ['1', 'GET', '/platformapi/fixture/owner', 'platform', 'platform_permission', 'active', 'platform', ['platform.role.read'], []],
+            ['a', 'GET', '/platformapi/v1/fixture/read', 'platform', 'platform_permission', 'active', 'platform', ['platform.fixture.read', 'platform.fixture.shared'], []],
+            ['b', 'POST', '/platformapi/v1/fixture/write', 'platform', 'platform_permission', 'active', 'platform', ['platform.fixture.read'], ['platform.fixture.prerequisite']],
+            ['c', 'GET', '/platformapi/v1/fixture/optional', 'platform', 'platform_permission', 'active', 'fixture.optional', ['platform.fixture.read'], []],
+            ['d', 'GET', '/platformapi/v1/fixture/explicit-empty', 'platform', 'platform_permission', 'active', 'platform', ['platform.fixture.empty'], []],
+            ['e', 'GET', '/adminapi/v1/fixture/foreign', 'tenant', 'tenant_permission', 'active', 'peanut.admin', ['tenant.fixture.foreign'], []],
+            ['f', 'GET', '/platformapi/v1/fixture/retired', 'platform', 'platform_permission', 'retired', 'platform', [], []],
+            ['1', 'GET', '/platformapi/v1/fixture/owner', 'platform', 'platform_permission', 'active', 'platform', ['platform.role.read'], []],
         ];
         foreach ($rows as [$id, $method, $path, $audience, $mode, $status, $owner, $defaults, $prerequisites]) {
             $api->execute([str_repeat($id, 64), $method, $path, $audience, $mode, $status, $owner,

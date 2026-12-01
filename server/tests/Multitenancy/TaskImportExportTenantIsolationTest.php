@@ -89,7 +89,6 @@ function taskImportExportInstalledAssertions(
     int $alphaRoleId,
     array $expectedDatabaseIdentity,
     callable $guard,
-    callable $moduleSelection,
     TenantContext $alphaManager,
     callable $refreshAlpha,
     string $childEvidenceDirectory,
@@ -131,38 +130,9 @@ function taskImportExportInstalledAssertions(
     $role = $pdo->prepare("SELECT COUNT(*) FROM pa_member_role mr JOIN pa_role r ON r.id=mr.role_id AND r.tenant_id=mr.tenant_id WHERE mr.tenant_id=? AND mr.tenant_member_id=? AND mr.role_id=? AND r.status='active'");
     $role->execute([$tenantId, $memberId, $alphaRoleId]);
     expectAsyncTenant((int) $role->fetchColumn() === 1, 'export grant Role is not assigned to the installed principal');
-    $moduleStates = $app->make(\PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::class);
-    foreach ([$tenantId, $otherTenantId] as $selectedTenantId) {
-        foreach (['peanut.task', 'peanut.import-export'] as $moduleKey) {
-            expectAsyncTenant($moduleStates->acceptsNewOperations($selectedTenantId, $moduleKey), 'current license must admit installed Task and Import/Export Modules');
-        }
-    }
-    $assertModuleSelection = static function (string $moduleKey, bool $enabled) use ($app, $moduleStates, $tenantId, $otherTenantId, $grant, $alphaRoleId, $exportPermission, $originalGrant): void {
-        expectAsyncTenant(
-            $moduleStates->acceptsNewOperations($tenantId, $moduleKey) === $enabled,
-            'alpha license module availability differs from the intended selection',
-        );
-        expectAsyncTenant(
-            $moduleStates->acceptsNewOperations($otherTenantId, $moduleKey),
-            'alpha license change affected beta availability',
-        );
-        $grant->execute([$tenantId, $alphaRoleId, $exportPermission]);
-        expectAsyncTenant(
-            $grant->fetch(PDO::FETCH_ASSOC) === $originalGrant,
-            'license qualification changed the native RBAC grant',
-        );
-        $moduleGuard = new \PeanutAdmin\Kernel\Module\ModuleGuard($app->make(\PeanutAdmin\Kernel\Module\ModuleRuntimeRepository::class));
-        if ($enabled) {
-            $moduleGuard->assertTenant($tenantId, $moduleKey, new DateTimeImmutable());
-            return;
-        }
-        try {
-            $moduleGuard->assertTenant($tenantId, $moduleKey, new DateTimeImmutable());
-            throw new RuntimeException('native module stop did not reject alpha');
-        } catch (\PeanutAdmin\Kernel\Module\ModuleException $error) {
-            expectAsyncTenant($error->errorCode === 'MODULE_TENANT_DISABLED', 'module stop failed for a different reason');
-        }
-    };
+    $modules = $app->make(\PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::class);
+    expectAsyncTenant($modules->activeInstallationCount(['peanut.task', 'peanut.import-export']) === 2,
+        'Task and Import/Export must both be installed and active');
     $pending = $pdo->prepare("SELECT COUNT(*) FROM pa_task_job WHERE tenant_id IN (?,?) AND status IN ('queued','running')");
     $pending->execute([$tenantId, $otherTenantId]);
     expectAsyncTenant((int) $pending->fetchColumn() === 0, 'existing Tenant work must not be claimed by qualification workers');
@@ -253,28 +223,6 @@ function taskImportExportInstalledAssertions(
     $runtime = $app->make(TaskImportExportRuntime::class);
     $executionContexts = $app->make(ExecutionContextStore::class);
     expectAsyncTenant($executionContexts->isEmpty(), 'worker execution context was not initially empty');
-    $taskDisabled = submitOperationLogExport($runtime, $guard, $alpha, 'task-disabled-' . $runId);
-    $guard();
-    $moduleSelection('peanut.task', false);
-    $assertModuleSelection('peanut.task', false);
-    expectAsyncTenant(runAsyncTenant($runtime, $guard, $executionContexts, $tenantId, 'installed-task-disabled-' . $runId) === 1, 'disabled Task Module job was not examined');
-    expectAsyncTenant($pdo->query("SELECT CONCAT(status,':',last_error_code) FROM pa_task_job WHERE job_key = " . $pdo->quote((string) $taskDisabled->taskJobKey))->fetchColumn() === 'dead:TASK_PERMISSION_DENIED', 'Task module revocation did not fail at the native signed authorization fence');
-    $guard();
-    [$alphaTenant, $auditFailureTenant] = $moduleSelection('peanut.task', true);
-    $assertModuleSelection('peanut.task', true);
-    $alpha = $authorization->authorizedAsyncExport($alphaTenant, $authorization->principal($alphaTenant));
-
-    $importExportDisabled = submitOperationLogExport($runtime, $guard, $alpha, 'import-export-disabled-' . $runId);
-    $guard();
-    $moduleSelection('peanut.import-export', false);
-    $assertModuleSelection('peanut.import-export', false);
-    expectAsyncTenant(runAsyncTenant($runtime, $guard, $executionContexts, $tenantId, 'installed-import-export-disabled-' . $runId) === 1, 'disabled Import/Export Module job was not examined');
-    expectAsyncTenant($pdo->query("SELECT CONCAT(status,':',last_error_code) FROM pa_task_job WHERE job_key = " . $pdo->quote((string) $importExportDisabled->taskJobKey))->fetchColumn() === 'dead:TASK_PERMISSION_DENIED', 'Import/Export module revocation did not fail at the native signed authorization fence');
-    $guard();
-    [$alphaTenant, $auditFailureTenant] = $moduleSelection('peanut.import-export', true);
-    $assertModuleSelection('peanut.import-export', true);
-    $alpha = $authorization->authorizedAsyncExport($alphaTenant, $authorization->principal($alphaTenant));
-
     $operationCountBeforeIdempotency = (int) $pdo->query('SELECT COUNT(*) FROM pa_import_export_operation')->fetchColumn();
     $jobCountBeforeIdempotency = (int) $pdo->query('SELECT COUNT(*) FROM pa_task_job')->fetchColumn();
     $operation = submitOperationLogExport($runtime, $guard, $alpha, 'alpha-idempotency-' . $runId);
@@ -373,7 +321,7 @@ function taskImportExportInstalledAssertions(
     };
     $guard();
     $download = $downloadResult($alpha, $completed->resultFileKey);
-    expectAsyncTenant(isset($download['url']) && is_string($download['url']) && str_contains($download['url'], '/api/storage/delivery?'), 'Tenant-gated CSV URL is missing');
+    expectAsyncTenant(isset($download['url']) && is_string($download['url']) && str_contains($download['url'], '/api/v1/file/storage/delivery?'), 'Tenant-gated CSV URL is missing');
     expectAsyncTenant(!str_contains((string) $download['url'], '/public/'), 'CSV was exposed below public/');
     parse_str((string) parse_url((string) $download['url'], PHP_URL_QUERY), $deliveryQuery);
     $storage = $app->make(StorageService::class);

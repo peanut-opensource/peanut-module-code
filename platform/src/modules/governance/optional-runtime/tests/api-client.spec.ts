@@ -31,7 +31,7 @@ const protectedFetchOptions = (
   setAccessToken: vi.fn(),
   refresh: vi.fn(async () => 'fresh-token'),
   refreshScope: 'test-web:tenant',
-  isAllowedPath: (pathname: string) => pathname.startsWith('/api/v1/'),
+  isAllowedPath: (pathname: string) => pathname.startsWith('/adminapi/v1/'),
   ...overrides,
 });
 
@@ -86,7 +86,7 @@ describe('protected fetch origin boundary', () => {
     const transport = createProtectedFetch(options);
 
     const response = await transport(
-      new Request('https://example.test/api/v1/items')
+      new Request('https://example.test/adminapi/v1/items')
     );
 
     expect(response).toBe(redirectResponse);
@@ -95,9 +95,9 @@ describe('protected fetch origin boundary', () => {
   });
 
   it.each([
-    'http://example.test/api/v1/items',
-    'https://other.test/api/v1/items',
-    'https://example.test:444/api/v1/items',
+    'http://example.test/adminapi/v1/items',
+    'https://other.test/adminapi/v1/items',
+    'https://example.test:444/adminapi/v1/items',
   ])(
     'rejects a different scheme, host, or port before security callbacks: %s',
     async (requestUrl) => {
@@ -120,8 +120,8 @@ describe('protected fetch origin boundary', () => {
   );
 
   it.each([
-    ['https://example.test:443', 'https://example.test/api/v1/items'],
-    ['http://example.test:80', 'http://example.test/api/v1/items'],
+    ['https://example.test:443', 'https://example.test/adminapi/v1/items'],
+    ['http://example.test:80', 'http://example.test/adminapi/v1/items'],
   ])(
     'normalizes a default port in the configured origin',
     async (allowedOrigin, requestUrl) => {
@@ -144,7 +144,7 @@ describe('protected fetch origin boundary', () => {
     const transport = createProtectedFetch(options);
 
     await expect(
-      transport(new Request('https://example.test/api/platform/v1/tenants'))
+      transport(new Request('https://example.test/platformapi/v1/platform-tenant/lists'))
     ).rejects.toThrow('API_AUDIENCE_MISMATCH');
 
     expect(options.getAccessToken).not.toHaveBeenCalled();
@@ -195,7 +195,7 @@ describe('protected fetch origin boundary', () => {
     );
 
     const response = await transport(
-      new Request('https://example.test/api/v1/items')
+      new Request('https://example.test/adminapi/v1/items')
     );
 
     expect(response.ok).toBe(true);
@@ -203,8 +203,8 @@ describe('protected fetch origin boundary', () => {
     expect(refresh).toHaveBeenCalledOnce();
     expect(token).toBe('fresh');
     expect(requests.map((request) => request.url)).toEqual([
-      'https://example.test/api/v1/items',
-      'https://example.test/api/v1/items',
+      'https://example.test/adminapi/v1/items',
+      'https://example.test/adminapi/v1/items',
     ]);
     expect(requests[1]?.headers.get('Authorization')).toBe('Bearer fresh');
     expect(requests[1]?.credentials).toBe('include');
@@ -230,7 +230,7 @@ describe('protected fetch origin boundary', () => {
     );
 
     await expect(
-      transport(new Request('https://example.test/api/v1/items'))
+      transport(new Request('https://example.test/adminapi/v1/items'))
     ).rejects.toThrow('API_AUDIENCE_MISMATCH');
 
     expect(isAllowedPath).toHaveBeenCalledTimes(2);
@@ -248,7 +248,7 @@ describe('protected fetch origin boundary', () => {
     );
 
     const response = await transport(
-      new Request('https://example.test/api/v1/items', {
+      new Request('https://example.test/adminapi/v1/items', {
         method: 'POST',
         body: JSON.stringify({ name: 'test' }),
         headers: { 'Content-Type': 'application/json' },
@@ -294,8 +294,8 @@ describe('audience API clients', () => {
     });
 
     const [first, second] = await Promise.all([
-      client.GET('/api/v1/tenant'),
-      client.GET('/api/v1/tenant'),
+      client.GET('/adminapi/v1/auth/login/info'),
+      client.GET('/adminapi/v1/auth/login/info'),
     ]);
 
     expect(first.data).toEqual({ data: { id: '10' } });
@@ -313,7 +313,7 @@ describe('audience API clients', () => {
       refreshScope: 'platform-web:platform',
     });
 
-    await expect(client.GET('/api/v1/tenant')).rejects.toThrow(
+    await expect(client.GET('/adminapi/v1/auth/login/info')).rejects.toThrow(
       'API_AUDIENCE_MISMATCH'
     );
   });
@@ -335,15 +335,9 @@ describe('audience API clients', () => {
       refreshScope: 'admin-web:tenant',
     });
 
-    await client.GET('/api/v1/example/work-items', {
-      params: {
-        query: {
-          target_resource_key: 'example.project',
-          target_role: 'primary',
-          target_id: ['1', '2'],
-        },
-      },
-    });
+    // The transport test sends an additional multi-value filter to its mock upstream.
+    const query = { page_no: 1, target_id: ['1', '2'] };
+    await client.GET('/adminapi/v1/auth/admin/lists', { params: { query } });
 
     expect(requestedUrl).toContain('target_id=1,2');
     expect(requestedUrl).not.toContain('target_id=1&target_id=2');
@@ -383,8 +377,8 @@ describe('audience API clients', () => {
     });
 
     const [firstResult, secondResult] = await Promise.all([
-      first.GET('/api/v1/tenant'),
-      second.GET('/api/v1/tenant'),
+      first.GET('/adminapi/v1/auth/login/info'),
+      second.GET('/adminapi/v1/auth/login/info'),
     ]);
 
     expect(firstResult.response.ok).toBe(true);
@@ -409,8 +403,8 @@ describe('audience API clients', () => {
       });
 
     await Promise.all([
-      makeClient('single-store-web:tenant').GET('/api/v1/tenant'),
-      makeClient('multi-store-web:tenant').GET('/api/v1/tenant'),
+      makeClient('single-store-web:tenant').GET('/adminapi/v1/auth/login/info'),
+      makeClient('multi-store-web:tenant').GET('/adminapi/v1/auth/login/info'),
     ]);
 
     expect(refresh).toHaveBeenCalledTimes(2);

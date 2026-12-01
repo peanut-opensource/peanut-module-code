@@ -58,7 +58,7 @@ final class PlatformRoleAuthorizationCatalogAuditFixture
         $pdo->exec(<<<'SQL'
             CREATE TABLE pa_tenant (id INTEGER PRIMARY KEY, status TEXT);
             CREATE TABLE pa_tenant_license (id INTEGER PRIMARY KEY, tenant_id INTEGER, plan_id INTEGER);
-            CREATE TABLE pa_plan (id INTEGER PRIMARY KEY, code TEXT, name TEXT, revision INTEGER);
+            CREATE TABLE pa_plan (id INTEGER PRIMARY KEY, code TEXT, name TEXT, revision INTEGER, menu_selection_configured INTEGER DEFAULT 0);
             CREATE TABLE pa_role (
                 id INTEGER PRIMARY KEY, tenant_id INTEGER NOT NULL, "key" TEXT, name TEXT, description TEXT,
                 is_builtin INTEGER DEFAULT 0, status TEXT, authorization_revision INTEGER, created_at TEXT

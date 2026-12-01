@@ -3,9 +3,9 @@
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
   "name": "Peanut Module Code 1.0.0 dependency SBOM",
-  "documentNamespace": "https://spdx.org/spdxdocs/3e0879c4018f889151d71ec5cac33d4fb651c4c2882f50124273abc6da36268e",
+  "documentNamespace": "https://spdx.org/spdxdocs/0d6542816a29787ac4f42c453095854cad33269e3d32c597481a7901802942fa",
   "creationInfo": {
-    "created": "2026-12-01T11:35:49Z",
+    "created": "2026-12-01T11:43:53Z",
     "creators": [
       "Organization: 花生科技",
       "Tool: scripts/generate-release-legal.mjs"

@@ -106,7 +106,7 @@ final class HostModuleFacadeTest extends TestCase
 
     public function testBrowserCallbacksKeepRoutesAndDoNotForwardUnapprovedFields(): void
     {
-        self::assertSame('https://product.test/api/oauth/wechat/redirect/pc', OAuthBrowserCallbackService::callbackUrl('https://product.test/', 'open_pc'));
+        self::assertSame('https://product.test/api/v1/oauth/member-o-auth/redirect-pc', OAuthBrowserCallbackService::callbackUrl('https://product.test/', 'open_pc'));
         self::assertSame('/pc/oauth/callback?code=code%20value&state=state', OAuthBrowserCallbackService::clientRedirectUrl('pc', ['code' => ' code value ', 'state' => 'state', 'ticket' => 'private', 'redirect' => 'https://other.test', 'error' => ['invalid']]));
         self::assertSame('/mobile/#/pages/oauth/callback?scene=oa&code=oa', OAuthBrowserCallbackService::clientRedirectUrl('official-account', ['code' => 'oa']));
         $this->expectException(InvalidArgumentException::class);

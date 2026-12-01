@@ -306,11 +306,9 @@ final class WorkflowBusinessReceiptPersistenceTest extends TestCase
     {
         (new ModuleAuthorizationCatalogSynchronizer(new ThinkPhpAuthorizationCatalogRepository()))->synchronize($registry);
         $installation = $this->pdo->prepare("INSERT INTO pa_module_installation (module_key, installed_version, manifest_schema_version, manifest_digest, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))");
-        $planModule = $this->pdo->prepare('INSERT INTO pa_plan_module (plan_id, module_key) VALUES (1, ?)');
         $this->pdo->exec("INSERT INTO pa_plan (id, code, name, created_at, updated_at) VALUES (1, 'receipt-fixture', 'Synthetic receipt fixture', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))");
         foreach ($registry->modules as $manifest) {
             $installation->execute([$manifest->data['key'], $manifest->data['version'], $manifest->data['schema_version'], $manifest->digest]);
-            $planModule->execute([$manifest->data['key']]);
         }
         $tenant = $this->pdo->prepare("INSERT INTO pa_tenant (id, code, name, display_name, status, created_at, updated_at) VALUES (?, ?, 'Synthetic receipt tenant', 'Synthetic receipt tenant', 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))");
         $license = $this->pdo->prepare("INSERT INTO pa_tenant_license (tenant_id, plan_id, status, effective_at, created_at, updated_at) VALUES (?, 1, 'active', DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 1 DAY), UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))");

@@ -192,15 +192,7 @@ final class Fixture
         $pdo->exec("ATTACH DATABASE ':memory:' AS information_schema");
         $pdo->exec('CREATE TABLE information_schema.COLUMNS (TABLE_SCHEMA TEXT,TABLE_NAME TEXT,COLUMN_NAME TEXT)');
         self::schema();
-        // Private synthetic entitlement rows; the unchanged native entitlement service reads them.
-        Db::execute('CREATE TABLE pa_plan (id INTEGER PRIMARY KEY,code TEXT,name TEXT,revision INTEGER)');
-        Db::execute('CREATE TABLE pa_tenant_license (id INTEGER PRIMARY KEY,tenant_id INTEGER,plan_id INTEGER,status TEXT,effective_at TEXT,expires_at TEXT,revision INTEGER,created_at TEXT,updated_at TEXT)');
-        Db::execute('CREATE TABLE pa_plan_module (plan_id INTEGER,module_key TEXT)');
-        Db::execute('CREATE TABLE pa_module_installation (module_key TEXT PRIMARY KEY,status TEXT)');
-        Db::name('plan')->insert(['id' => 1,'code' => 'synthetic','name' => 'Synthetic task test','revision' => 1]);
-        Db::name('tenant_license')->insert(['id' => 1,'tenant_id' => 1,'plan_id' => 1,'status' => 'active',
-            'effective_at' => '2020-01-01 00:00:00.000','expires_at' => null,'revision' => 1]);
-        Db::name('plan_module')->insert(['plan_id' => 1,'module_key' => Provider::MODULE]);
+        Db::execute('CREATE TABLE pa_module_installation (module_key TEXT PRIMARY KEY,installed_version TEXT,manifest_schema_version INTEGER,manifest_digest TEXT,status TEXT,revision INTEGER)');
         Db::name('module_installation')->insert(['module_key' => Provider::MODULE,'status' => 'active']);
         $registry = new CompiledModuleRegistry([
             ManifestDocument::fromObject('/synthetic/task-resource-key', (object) [

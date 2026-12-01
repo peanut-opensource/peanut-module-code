@@ -15,7 +15,6 @@ use PeanutAdmin\Kernel\Idempotency\IdempotencyService;
 use PeanutAdmin\Kernel\Module\CompiledModuleRegistry;
 use PeanutAdmin\Kernel\Module\ModuleAvailability;
 use PeanutAdmin\Modules\Identity\Audit\AuditService;
-use PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries;
 use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
 use PeanutAdmin\Modules\Workflow\Adapter\WorkflowAssignmentResolver;
 use PeanutAdmin\Modules\Workflow\Adapter\WorkflowAttachmentResolver;
@@ -83,7 +82,6 @@ trait WorkflowMysqlFixture
             $this->pdo->exec("INSERT INTO pa_tenant_member (id,tenant_id,account_id,status,created_at,updated_at) VALUES ($member,1,$account,'active',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))");
         }
         $this->pdo->exec("INSERT INTO pa_plan (id,code,name,created_at,updated_at) VALUES (1,'workflow','Workflow',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))");
-        $this->pdo->exec("INSERT INTO pa_plan_module VALUES (1,'peanut.workflow')");
         $this->pdo->exec("INSERT INTO pa_tenant_license (tenant_id,plan_id,effective_at,created_at,updated_at) VALUES (1,1,'2020-01-01',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)),(2,1,'2020-01-01',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))");
         $server = dirname(__DIR__, 6);
         \think\facade\Config::set(['mode' => 'multi-tenant'], 'deployment');
@@ -96,7 +94,7 @@ trait WorkflowMysqlFixture
             ->execute(['peanut.workflow', $manifest->data['version'], $manifest->data['schema_version'], $manifest->digest]);
         Container::getInstance()->instance(TenantEntitlementService::class, new TenantEntitlementService($this->registry));
         $this->availability = $this->createStub(ModuleAvailability::class);
-        $this->lifecycle = new WorkflowLifecycleQueries(new TenantModuleStateQueries(), $this->availability);
+        $this->lifecycle = new WorkflowLifecycleQueries($this->availability);
         $this->scenarios = $this->createStub(WorkflowScenarioProvider::class);
         $this->scenarioMetadata = WorkflowCapabilityCompositionTest::metadata();
         $this->scenarios->method('scenario')->willReturnCallback(fn() => $this->scenarioMetadata);

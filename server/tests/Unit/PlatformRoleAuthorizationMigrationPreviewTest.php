@@ -12,6 +12,7 @@ use PeanutAdmin\Kernel\Module\ModuleException;
 use PeanutAdmin\Kernel\Platform\Authorization\PlatformAuthorizationEvaluator;
 use PeanutAdmin\Modules\Identity\Authorization\ApiPermissionCatalog;
 use PeanutAdmin\Modules\Identity\Contract\PlatformRoleAuthorizationPreview;
+use PeanutAdmin\Modules\Identity\Platform\Authorization\PlatformRoleDirectGrantStore;
 use PeanutAdmin\Modules\Identity\Platform\Authorization\ThinkPhpPlatformAuthorizationRepository;
 use PeanutAdmin\Modules\Identity\Policy\DemoAccountPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -91,9 +92,9 @@ final class PlatformRoleAuthorizationMigrationPreviewTest extends TestCase
         self::assertSame(['201', '202'], array_column($result['roles'], 'role_id'));
         self::assertSame([true, true], array_column($result['roles'], 'relation_equal'));
         self::assertSame([
-            ['method' => 'GET', 'path' => '/platformapi/fixture/optional'],
-            ['method' => 'GET', 'path' => '/platformapi/fixture/read'],
-            ['method' => 'POST', 'path' => '/platformapi/fixture/write'],
+            ['method' => 'GET', 'path' => '/platformapi/v1/fixture/optional'],
+            ['method' => 'GET', 'path' => '/platformapi/v1/fixture/read'],
+            ['method' => 'POST', 'path' => '/platformapi/v1/fixture/write'],
         ], $this->catalog->platformAccess($this->roles->permissions(22)->keys(), $this->modules));
     }
 
@@ -200,18 +201,43 @@ final class PlatformRoleAuthorizationMigrationPreviewTest extends TestCase
         self::assertArrayHasKey('role_node_not_assignable', $codes);
     }
 
-    public function testSelectingAGroupDoesNotGrantChildrenOrPermitDirectGroupBindings(): void
+    public function testSelectingAGroupGrantsOnlyItsOwnApisAndAnEmptyGroupIsNavigation(): void
     {
         $candidate = $this->candidate();
-        $candidate['role_assignments'][0]['node_keys'] = ['platform.fixture.group'];
+        $groupKey = 'platform.fixture.group';
+        $candidate['role_assignments'][0]['node_keys'] = [$groupKey];
         $result = $this->preview($candidate);
+        self::assertSame([$this->id('b'), $this->id('c')], $result['removed']);
+        self::assertContains([
+            'code' => 'role_node_not_assignable', 'node_key' => $groupKey, 'role_id' => '201',
+        ], $result['unresolved']);
+
+        $candidate['nodes'][0]['api_ids'] = [$this->id('d')];
+        $result = $this->preview($candidate);
+        self::assertSame([$this->id('d')], $result['added']);
         self::assertSame([$this->id('b'), $this->id('c')], $result['removed']);
         self::assertSame([], $result['unresolved']);
 
-        $candidate['nodes'][0]['api_ids'] = [$this->id('b')];
-        $result = $this->preview($candidate);
-        self::assertSame([$this->id('b'), $this->id('c')], $result['removed']);
-        self::assertContains(['code' => 'group_cannot_grant_api', 'node_key' => 'platform.fixture.group'], $result['unresolved']);
+        $resolved = [
+            'role_ids' => [201],
+            'role_assignments' => [['role_id' => 201, 'expected_revision' => 1, 'node_keys' => [$groupKey]]],
+            'nodes' => $candidate['nodes'],
+        ];
+        $store = new PlatformRoleDirectGrantStore();
+        self::assertSame([$groupKey => [$this->id('d')]], $store->selectedNodes($resolved, 201, 1, [$groupKey]));
+
+        $resolved['nodes'][0]['api_ids'] = [];
+        try {
+            $store->selectedNodes($resolved, 201, 1, [$groupKey]);
+            self::fail('An empty navigation group was accepted as a direct role grant.');
+        } catch (AdminAccessException $exception) {
+            self::assertSame('PLATFORM_ROLE_NODE_NOT_REGISTERED', $exception->errorCode);
+        }
+
+        $pageKey = 'platform.fixture.page';
+        $resolved['nodes'][1]['api_ids'] = [];
+        $resolved['role_assignments'][0]['node_keys'] = [$pageKey];
+        self::assertSame([$pageKey => []], $store->selectedNodes($resolved, 201, 1, [$pageKey]));
     }
 
     public function testReadsTrackRevokedGrantsRemovedMembershipAndDeletedApi(): void

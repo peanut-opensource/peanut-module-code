@@ -89,6 +89,7 @@ export default {
     environment: 'node',
     include: [
       'tests/Crud/*.spec.ts',
+      'tests/Modules/PeanutWorkflow/{editor-state,transport}.test.mjs',
       'src/directive/permission/index.spec.ts',
       'src/modules/peanut-file/optional-runtime/tests/**/*.spec.ts',
       'src/modules/peanut-import-export/optional-runtime/tests/**/*.spec.ts',

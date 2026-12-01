@@ -162,14 +162,8 @@ SQL);
     foreach ($registry->modules as $manifest) {
         $install = $pdo->prepare("INSERT IGNORE INTO pa_module_installation (module_key,installed_version,manifest_schema_version,manifest_digest,status,created_at,updated_at) VALUES (?,?,?,?,'active',?,?)");
         $install->execute([$manifest->data['key'], $manifest->data['version'], $manifest->data['schema_version'], $manifest->digest, $now, $now]);
-        $enable = $pdo->prepare('INSERT INTO pa_plan_module (plan_id,module_key) VALUES (?,?)');
-        $enable->execute([101, $manifest->data['key']]);
-        if ($manifest->data['key'] !== 'peanut.import-export') {
-            $enable->execute([202, $manifest->data['key']]);
-        }
     }
-    // The fixture gives both plans the permission ceiling; actual Role grants
-    // below remain independent, including Beta's missing ImportExport license.
+    // Both tenants have the same permission ceiling and independent role grants.
     $pdo->exec('INSERT INTO pa_plan_permission (plan_id,permission_key) SELECT plan.id,permission.`key` FROM pa_plan plan CROSS JOIN pa_permission permission');
     $permissionId = (int) $pdo->query("SELECT id FROM pa_permission WHERE `key` = 'peanut.import-export.operation-log.export'")->fetchColumn();
     $applicationPermissionId = (int) $pdo->query("SELECT id FROM pa_permission WHERE `key` = 'peanut.reference-codes.read'")->fetchColumn();
@@ -213,7 +207,7 @@ SQL);
         'missing TenantContext did not fail closed',
     );
     // Code docs/architecture/tenant-modules-and-data-scopes.md: permissionGrants is
-    // bounded by explicit business role grants and module licenses; owner adds Core grants only.
+    // bounded by explicit business role grants and plan permissions; owner adds Core grants only.
     expectRbacTenant(
         !$authorization->decide($alphaRootContext, $alphaRoot, 'peanut.import-export.operation-log.export')->allowed,
         'tenant owner bypassed an explicit business permission grant',
@@ -235,8 +229,8 @@ SQL);
         'root bypassed route registration',
     );
     expectRbacTenant(
-        !$authorization->decide($betaRootContext, $betaRoot, 'peanut.import-export.operation-log.export')->allowed,
-        'root bypassed disabled Tenant Module',
+        $authorization->decide($betaRootContext, $betaRoot, 'peanut.import-export.operation-log.export')->allowed,
+        'explicit business grant required a tenant module record',
     );
 
     $data = $authorization->accessData($alphaContext, $alpha);
@@ -244,7 +238,7 @@ SQL);
     expectRbacTenant(containsImportExportMenu($data->menu), 'enabled and granted ImportExport menu was missing');
     expectRbacTenant(
         !containsImportExportMenu($authorization->accessData($betaContext, $beta)->menu),
-        'disabled Tenant Module menu leaked into Beta',
+        'ungranted menu leaked into Beta',
     );
 
     $pdo->exec('DELETE FROM pa_role_permission WHERE tenant_id = 101 AND role_id = 11');
@@ -259,11 +253,11 @@ SQL);
     $pdo->prepare(
         'INSERT INTO pa_role_permission (tenant_id, role_id, permission_id, granted_at) VALUES (?, ?, ?, ?)',
     )->execute([101, 11, $permissionId, $now]);
-    $pdo->exec("DELETE FROM pa_plan_module WHERE plan_id=101 AND module_key='peanut.import-export'");
+    $pdo->exec("DELETE FROM pa_plan_permission WHERE plan_id=101 AND permission_key='peanut.import-export.operation-log.export'");
     $pdo->exec('UPDATE pa_plan SET revision=revision+1 WHERE id=101');
     expectRbacTenant(
         !$authorization->decide($alphaRootContext, $alphaRoot, 'peanut.import-export.operation-log.export')->allowed,
-        'root bypassed Module revocation',
+        'root bypassed plan permission revocation',
     );
 } finally {
     RegisteredMysqlTestResource::cleanup($pdo, $database, $created);

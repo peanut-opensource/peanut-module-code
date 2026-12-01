@@ -270,7 +270,7 @@ final class PlatformRoleAuthorizationCatalogAuditTest extends TestCase
         $manifest = ManifestDocument::fromObject('', (object) ['key' => 'fixture.optional', 'version' => '1.0.0', 'schema_version' => 1]);
         $registry = new CompiledModuleRegistry([$manifest], [], [], [], 'catalog-audit-fixture');
         PlatformRoleAuthorizationCatalogAuditFixture::installOptionalModule($this->database, $manifest->digest);
-        $this->modules = new ModuleAvailabilityService($registry, new TenantEntitlementService($registry));
+        $this->modules = new ModuleAvailabilityService($registry);
         $one = $this->candidate();
         $eighteen = $one;
         for ($id = 600; $id < 617; ++$id) {

@@ -134,8 +134,6 @@ try {
     foreach ($registry->compiled()->modules as $manifest) {
         $insert = $pdo->prepare("INSERT INTO pa_module_installation (module_key,installed_version,manifest_schema_version,manifest_digest,status,created_at,updated_at) VALUES (?,?,?,?,'active',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))");
         $insert->execute([$manifest->data['key'], $manifest->data['version'], $manifest->data['schema_version'], $manifest->digest]);
-        $insert = $pdo->prepare('INSERT INTO pa_plan_module (plan_id,module_key) VALUES (101,?),(202,?)');
-        $insert->execute([$manifest->data['key'], $manifest->data['key']]);
     }
     $pdo->exec('INSERT INTO pa_plan_permission (plan_id,permission_key) SELECT plan.id,permission.`key` FROM pa_plan plan CROSS JOIN pa_permission permission');
     $hash = app(PeanutAdmin\Kernel\Identity\PasswordHasher::class)->hash('D03HttpPassword2026');
@@ -161,73 +159,73 @@ try {
         $auth = app(TenantAuthService::class);
         $alpha = $auth->login('alpha-http@example.test', 'D03HttpPassword2026', 'alpha', '127.0.0.1', 'D03 HTTP', 'd03-http-login-a')->tokens->access->expose();
         $beta = $auth->login('beta-http@example.test', 'D03HttpPassword2026', 'beta', '127.0.0.1', 'D03 HTTP', 'd03-http-login-b')->tokens->access->expose();
-        httpExpect(stabilizationHttp('GET', 'adminapi/role/lists')['status'] === 401, 'D03 missing token did not fail in login middleware');
-        $forged = stabilizationHttp('POST', 'adminapi/role/add', ['name' => 'forged'], 'pa_tat_forged');
+        httpExpect(stabilizationHttp('GET', 'adminapi/v1/auth/role/lists')['status'] === 401, 'D03 missing token did not fail in login middleware');
+        $forged = stabilizationHttp('POST', 'adminapi/v1/auth/role/add', ['name' => 'forged'], 'pa_tat_forged');
         httpExpect($forged['status'] === 401 && ($forged['body']['data']['error_code'] ?? null) === 'AUTH_TOKEN_INVALID', 'D03 forged session did not fail');
-        httpSuccess(stabilizationHttp('GET', 'adminapi/role/lists', [], $alpha), 'D03 original role query');
-        $forgedTenant = stabilizationHttp('POST', 'adminapi/role/add', ['name' => 'HTTP Alpha','tenant_id' => 202], $alpha);
+        httpSuccess(stabilizationHttp('GET', 'adminapi/v1/auth/role/lists', [], $alpha), 'D03 original role query');
+        $forgedTenant = stabilizationHttp('POST', 'adminapi/v1/auth/role/add', ['name' => 'HTTP Alpha','tenant_id' => 202], $alpha);
         httpExpect($forgedTenant['status'] === 422 && ($forgedTenant['body']['data']['error_code'] ?? null) === 'ROLE_INPUT_INVALID', 'D03 forged tenant field was not rejected');
-        httpSuccess(stabilizationHttp('POST', 'adminapi/role/add', ['name' => 'HTTP Alpha'], $alpha), 'D03 role create');
-        httpSuccess(stabilizationHttp('POST', 'adminapi/role/add', ['name' => 'HTTP Beta'], $beta, 'beta.d03.test'), 'D03 same permissions beta create');
+        httpSuccess(stabilizationHttp('POST', 'adminapi/v1/auth/role/add', ['name' => 'HTTP Alpha'], $alpha), 'D03 role create');
+        httpSuccess(stabilizationHttp('POST', 'adminapi/v1/auth/role/add', ['name' => 'HTTP Beta'], $beta, 'beta.d03.test'), 'D03 same permissions beta create');
         $roleA = (int) $pdo->query("SELECT id FROM pa_role WHERE tenant_id=101 AND name='HTTP Alpha'")->fetchColumn();
         $roleB = (int) $pdo->query("SELECT id FROM pa_role WHERE tenant_id=202 AND name='HTTP Beta'")->fetchColumn();
         httpExpect($roleA > 0 && $roleB > 0, 'D03 trusted session tenant not used for role writes');
         if ($roleA > 0 && $roleB > 0) {
-            httpSuccess(stabilizationHttp('POST', 'adminapi/role/edit', ['id' => $roleA,'name' => 'HTTP Alpha Edited'], $alpha), 'D03 role edit');
-            httpExpect(stabilizationHttp('POST', 'adminapi/role/edit', ['id' => $roleB,'name' => 'Cross tenant'], $alpha)['status'] === 404, 'D03 same-permission cross-tenant role write accepted');
+            httpSuccess(stabilizationHttp('POST', 'adminapi/v1/auth/role/edit', ['id' => $roleA,'name' => 'HTTP Alpha Edited'], $alpha), 'D03 role edit');
+            httpExpect(stabilizationHttp('POST', 'adminapi/v1/auth/role/edit', ['id' => $roleB,'name' => 'Cross tenant'], $alpha)['status'] === 404, 'D03 same-permission cross-tenant role write accepted');
             httpExpect($pdo->query("SELECT name FROM pa_role WHERE id={$roleB}")->fetchColumn() === 'HTTP Beta', 'D03 cross-tenant role mutated');
-            httpSuccess(stabilizationHttp('POST', 'adminapi/role/delete', ['id' => $roleA], $alpha), 'D03 role archive');
+            httpSuccess(stabilizationHttp('POST', 'adminapi/v1/auth/role/delete', ['id' => $roleA], $alpha), 'D03 role archive');
         }
-        httpSuccess(stabilizationHttp('POST', 'adminapi/dept/add', ['name' => 'HTTP Dept','pid' => 0,'status' => 1], $alpha), 'D03 department create');
+        httpSuccess(stabilizationHttp('POST', 'adminapi/v1/dept/dept/add', ['name' => 'HTTP Dept','pid' => 0,'status' => 1], $alpha), 'D03 department create');
         $dept = (int) $pdo->query("SELECT id FROM pa_department WHERE tenant_id=101 AND name='HTTP Dept'")->fetchColumn();
         if ($dept > 0) {
-            httpSuccess(stabilizationHttp('POST', 'adminapi/dept/edit', ['id' => $dept,'name' => 'HTTP Dept Edited','pid' => 0,'status' => 1], $alpha), 'D03 department edit');
-            httpSuccess(stabilizationHttp('POST', 'adminapi/dept/status', ['id' => $dept,'status' => 0], $alpha), 'D03 department status');
-            httpSuccess(stabilizationHttp('POST', 'adminapi/dept/delete', ['id' => $dept], $alpha), 'D03 department archive');
+            httpSuccess(stabilizationHttp('POST', 'adminapi/v1/dept/dept/edit', ['id' => $dept,'name' => 'HTTP Dept Edited','pid' => 0,'status' => 1], $alpha), 'D03 department edit');
+            httpSuccess(stabilizationHttp('POST', 'adminapi/v1/dept/dept/update-status', ['id' => $dept,'status' => 0], $alpha), 'D03 department status');
+            httpSuccess(stabilizationHttp('POST', 'adminapi/v1/dept/dept/delete', ['id' => $dept], $alpha), 'D03 department archive');
         }
         $memberParams = ['account' => 'http-created@example.test','name' => 'HTTP Created','password' => 'D03MemberPassword2026','password_confirm' => 'D03MemberPassword2026','role_id' => [501],'disable' => 0,'multipoint_login' => 1];
-        httpSuccess(stabilizationHttp('POST', 'adminapi/admin/add', $memberParams, $alpha), 'D03 member create');
+        httpSuccess(stabilizationHttp('POST', 'adminapi/v1/auth/admin/add', $memberParams, $alpha), 'D03 member create');
         $member = (int) $pdo->query("SELECT id FROM pa_tenant_member WHERE tenant_id=101 AND display_name='HTTP Created'")->fetchColumn();
         if ($member > 0) {
             unset($memberParams['password'],$memberParams['password_confirm']);
-            httpSuccess(stabilizationHttp('POST', 'adminapi/admin/edit', $memberParams + ['id' => $member], $alpha), 'D03 member edit');
-            httpSuccess(stabilizationHttp('POST', 'adminapi/admin/status', ['id' => $member,'disable' => 1], $alpha), 'D03 member suspend');
-            httpSuccess(stabilizationHttp('POST', 'adminapi/admin/status', ['id' => $member,'disable' => 0], $alpha), 'D03 member activate');
-            httpSuccess(stabilizationHttp('POST', 'adminapi/admin/delete', ['id' => $member], $alpha), 'D03 member leave');
+            httpSuccess(stabilizationHttp('POST', 'adminapi/v1/auth/admin/edit', $memberParams + ['id' => $member], $alpha), 'D03 member edit');
+            httpSuccess(stabilizationHttp('POST', 'adminapi/v1/auth/admin/update-status', ['id' => $member,'disable' => 1], $alpha), 'D03 member suspend');
+            httpSuccess(stabilizationHttp('POST', 'adminapi/v1/auth/admin/update-status', ['id' => $member,'disable' => 0], $alpha), 'D03 member activate');
+            httpSuccess(stabilizationHttp('POST', 'adminapi/v1/auth/admin/delete', ['id' => $member], $alpha), 'D03 member leave');
         }
-        httpSuccess(stabilizationHttp('GET', 'adminapi/admin/self', [], $alpha), 'D03 self query');
-        httpSuccess(stabilizationHttp('POST', 'adminapi/admin/editSelf', ['nickname' => 'HTTP Self No UA','password_old' => 'D03HttpPassword2026','password' => 'D03HttpChangedNoUa2026','password_confirm' => 'D03HttpChangedNoUa2026'], $alpha, 'alpha.d03.test', null), 'D03 self profile and password without User-Agent');
+        httpSuccess(stabilizationHttp('GET', 'adminapi/v1/auth/admin/self', [], $alpha), 'D03 self query');
+        httpSuccess(stabilizationHttp('POST', 'adminapi/v1/auth/admin/edit-self', ['nickname' => 'HTTP Self No UA','password_old' => 'D03HttpPassword2026','password' => 'D03HttpChangedNoUa2026','password_confirm' => 'D03HttpChangedNoUa2026'], $alpha, 'alpha.d03.test', null), 'D03 self profile and password without User-Agent');
         $query = $pdo->prepare('SELECT status FROM pa_tenant_session_token WHERE token_hash=? AND token_type=\'access\'');
         $query->execute([hash('sha256', $alpha)]);
         httpExpect($query->fetchColumn() === 'revoked', 'D03 password change without User-Agent did not revoke access token');
-        $revokedResponse = stabilizationHttp('GET', 'adminapi/role/lists', [], $alpha);
+        $revokedResponse = stabilizationHttp('GET', 'adminapi/v1/auth/role/lists', [], $alpha);
         httpExpect($revokedResponse['status'] === 401 && ($revokedResponse['body']['data']['error_code'] ?? null) === 'AUTH_TOKEN_INVALID', 'D03 revoked session without User-Agent: ' . json_encode($revokedResponse));
         $alphaWithUserAgent = $auth->login('alpha-http@example.test', 'D03HttpChangedNoUa2026', 'alpha', '127.0.0.1', 'D03 HTTP', 'd03-http-login-a-with-ua')->tokens->access->expose();
-        httpSuccess(stabilizationHttp('POST', 'adminapi/admin/editSelf', ['nickname' => 'HTTP Self','password_old' => 'D03HttpChangedNoUa2026','password' => 'D03HttpChanged2026','password_confirm' => 'D03HttpChanged2026'], $alphaWithUserAgent), 'D03 self profile and password with User-Agent');
+        httpSuccess(stabilizationHttp('POST', 'adminapi/v1/auth/admin/edit-self', ['nickname' => 'HTTP Self','password_old' => 'D03HttpChangedNoUa2026','password' => 'D03HttpChanged2026','password_confirm' => 'D03HttpChanged2026'], $alphaWithUserAgent), 'D03 self profile and password with User-Agent');
         $query->execute([hash('sha256', $alphaWithUserAgent)]);
         httpExpect($query->fetchColumn() === 'revoked', 'D03 password change with User-Agent did not revoke access token');
-        $revokedResponse = stabilizationHttp('GET', 'adminapi/role/lists', [], $alphaWithUserAgent);
+        $revokedResponse = stabilizationHttp('GET', 'adminapi/v1/auth/role/lists', [], $alphaWithUserAgent);
         httpExpect($revokedResponse['status'] === 401 && ($revokedResponse['body']['data']['error_code'] ?? null) === 'AUTH_TOKEN_INVALID', 'D03 revoked session with User-Agent: ' . json_encode($revokedResponse));
         httpExpect((int) $pdo->query("SELECT COUNT(*) FROM pa_tenant_audit_event WHERE actor_tenant_member_id=501 AND actor_account_id=1501 AND event_type='tenant.role.created'")->fetchColumn() > 0, 'D03 HTTP write lost trusted audit identity');
         // 取消 beta 的单项权限，原会话必须经授权修订重新判定，不可绕过权限中间件。
         $pdo->exec("DELETE rp FROM pa_role_permission rp JOIN pa_permission p ON p.id=rp.permission_id WHERE rp.tenant_id=202 AND p.`key`='core.role.create'");
         $pdo->exec('UPDATE pa_tenant SET authorization_revision=authorization_revision+1 WHERE id=202');
-        httpExpect(stabilizationHttp('POST', 'adminapi/role/add', ['name' => 'Permission denied'], $beta, 'beta.d03.test')['status'] === 403, 'D03 permission middleware did not deny removed grant');
+        httpExpect(stabilizationHttp('POST', 'adminapi/v1/auth/role/add', ['name' => 'Permission denied'], $beta, 'beta.d03.test')['status'] === 403, 'D03 permission middleware did not deny removed grant');
     }
 
     // D02：真实 JWT → CheckToken → 官方会员模块 → 应用服务 → MySQL。
     $pdo->exec("INSERT INTO pa_member (id,tenant_id,sn,nickname,mobile,status,create_time,update_time) VALUES (701,101,'HTTP701','HTTP Member','13800000701',1,1,1),(702,202,'HTTP702','Other Tenant','13800000702',1,1,1)");
     $token = app(PeanutAdmin\Modules\Member\Contract\MemberAccessTokens::class)->createToken(701);
     if (in_array($slice, ['all', 'd02'], true)) {
-        httpExpect(stabilizationHttp('POST', 'api/user/setInfo', ['field' => 'nickname','value' => 'Missing'])['status'] === 401, 'D02 profile missing token not denied');
-        httpSuccess(stabilizationHttp('POST', 'api/user/setInfo', ['field' => 'nickname','value' => 'Updated HTTP Member','id' => 702,'tenant_id' => 202], $token), 'D02 valid profile field and forged payload identity');
+        httpExpect(stabilizationHttp('POST', 'api/v1/member/member-self/set-info', ['field' => 'nickname','value' => 'Missing'])['status'] === 401, 'D02 profile missing token not denied');
+        httpSuccess(stabilizationHttp('POST', 'api/v1/member/member-self/set-info', ['field' => 'nickname','value' => 'Updated HTTP Member','id' => 702,'tenant_id' => 202], $token), 'D02 valid profile field and forged payload identity');
         httpExpect($pdo->query('SELECT nickname FROM pa_member WHERE id=701')->fetchColumn() === 'Updated HTTP Member' && $pdo->query('SELECT nickname FROM pa_member WHERE id=702')->fetchColumn() === 'Other Tenant', 'D02 token subject did not constrain write');
         foreach ([['nickname',['bad']],['avatar',['bad']],['sex','3'],['birthday','2025-02-29'],['email','bad-email']] as [$field,$value]) {
-            httpError(stabilizationHttp('POST', 'api/user/setInfo', compact('field', 'value'), $token), 'MEMBER_PROFILE_VALUE_INVALID', 'D02 invalid ' . $field);
+            httpError(stabilizationHttp('POST', 'api/v1/member/member-self/set-info', compact('field', 'value'), $token), 'MEMBER_PROFILE_VALUE_INVALID', 'D02 invalid ' . $field);
         }
-        httpSuccess(stabilizationHttp('POST', 'api/user/setInfo', ['field' => 'birthday','value' => ''], $token), 'D02 empty birthday compatibility');
-        httpSuccess(stabilizationHttp('POST', 'api/user/setInfo', ['field' => 'birthday','value' => '2000-02-29'], $token), 'D02 valid birthday');
-        httpSuccess(stabilizationHttp('POST', 'api/user/setInfo', ['field' => 'birthday','value' => ''], $token), 'D02 clear existing birthday');
+        httpSuccess(stabilizationHttp('POST', 'api/v1/member/member-self/set-info', ['field' => 'birthday','value' => ''], $token), 'D02 empty birthday compatibility');
+        httpSuccess(stabilizationHttp('POST', 'api/v1/member/member-self/set-info', ['field' => 'birthday','value' => '2000-02-29'], $token), 'D02 valid birthday');
+        httpSuccess(stabilizationHttp('POST', 'api/v1/member/member-self/set-info', ['field' => 'birthday','value' => ''], $token), 'D02 clear existing birthday');
         httpExpect($pdo->query('SELECT birthday FROM pa_member WHERE id=701')->fetchColumn() === null, 'D02 cleared birthday did not persist NULL');
     }
 
@@ -237,38 +235,36 @@ try {
             $insert = $pdo->prepare("INSERT INTO pa_notice_scene (tenant_id,code,name,sms_status,sms_template_id) VALUES (101,?,?,1,'fixture') ON DUPLICATE KEY UPDATE sms_status=1,sms_template_id='fixture'");
             $insert->execute([$scene,$scene]);
         }
-        foreach (['login/mobile' => 'login_code','login/resetPassword' => 'reset_password'] as $route => $scene) {
+        foreach (['member/member-login/mobile' => 'login_code','member/member-login/reset-password' => 'reset_password'] as $route => $scene) {
             $logId = seedHttpCode($pdo, $scene, '13800000701', '6172');
             $params = ['mobile' => '13800000701','code' => 'wrong','password' => 'D01HttpChanged2026'];
-            httpError(stabilizationHttp('POST', 'api/' . $route, $params), 'MEMBER_VERIFICATION_REJECTED', 'D01 incorrect code ' . $route);
+            httpError(stabilizationHttp('POST', 'api/v1/' . $route, $params), 'MEMBER_VERIFICATION_REJECTED', 'D01 incorrect code ' . $route);
             httpExpect((int) $pdo->query("SELECT check_count FROM pa_notice_log WHERE id={$logId}")->fetchColumn() === 1, 'D01 HTTP failure counter not persisted: ' . $route);
             $params['code'] = '6172';
-            httpSuccess(stabilizationHttp('POST', 'api/' . $route, $params), 'D01 correct code ' . $route);
-            httpError(stabilizationHttp('POST', 'api/' . $route, $params), 'MEMBER_VERIFICATION_REJECTED', 'D01 replay ' . $route);
+            httpSuccess(stabilizationHttp('POST', 'api/v1/' . $route, $params), 'D01 correct code ' . $route);
+            httpError(stabilizationHttp('POST', 'api/v1/' . $route, $params), 'MEMBER_VERIFICATION_REJECTED', 'D01 replay ' . $route);
         }
         $logId = seedHttpCode($pdo, 'login_code', '13800000701', '9182');
         for ($attempt = 0; $attempt < 5; $attempt++) {
-            stabilizationHttp('POST', 'api/login/mobile', ['mobile' => '13800000701','code' => 'wrong']);
+            stabilizationHttp('POST', 'api/v1/member/member-login/mobile', ['mobile' => '13800000701','code' => 'wrong']);
         }
-        httpError(stabilizationHttp('POST', 'api/login/mobile', ['mobile' => '13800000701','code' => '9182']), 'MEMBER_VERIFICATION_REJECTED', 'D01 exhausted code rejects correct value');
+        httpError(stabilizationHttp('POST', 'api/v1/member/member-login/mobile', ['mobile' => '13800000701','code' => '9182']), 'MEMBER_VERIFICATION_REJECTED', 'D01 exhausted code rejects correct value');
         for ($attempt = 0; $attempt < 5; $attempt++) {
-            stabilizationHttp('POST', 'api/login/mobile', ['mobile' => '13800000701','code' => 'wrong']);
+            stabilizationHttp('POST', 'api/v1/member/member-login/mobile', ['mobile' => '13800000701','code' => 'wrong']);
         }
-        httpError(stabilizationHttp('POST', 'api/login/mobile', ['mobile' => '13800000701','code' => '9182']), 'MEMBER_VERIFICATION_RATE_LIMITED', 'D01 entry repeated-failure throttle');
+        httpError(stabilizationHttp('POST', 'api/v1/member/member-login/mobile', ['mobile' => '13800000701','code' => '9182']), 'MEMBER_VERIFICATION_RATE_LIMITED', 'D01 entry repeated-failure throttle');
         httpExpect((int) $pdo->query("SELECT check_count FROM pa_notice_log WHERE id={$logId}")->fetchColumn() === 5, 'D01 exhausted code must stop at exactly its failure budget');
-        httpExpect(stabilizationHttp('POST', 'api/login/mobile', ['mobile' => '13800000701','code' => '918273'], '', 'unbound.d03.test')['status'] === 503, 'D01 unbound public Host was accepted');
+        httpExpect(stabilizationHttp('POST', 'api/v1/member/member-login/mobile', ['mobile' => '13800000701','code' => '918273'], '', 'unbound.d03.test')['status'] === 503, 'D01 unbound public Host was accepted');
     }
-    $pdo->exec("DELETE FROM pa_plan_module WHERE plan_id=101 AND module_key='peanut.member'");
-    $pdo->exec('UPDATE pa_plan SET revision=revision+1 WHERE id=101');
-    $pdo->exec('UPDATE pa_tenant SET authorization_revision=authorization_revision+1 WHERE id=101');
+    $pdo->exec("UPDATE pa_module_installation SET status='maintenance' WHERE module_key='peanut.member'");
     if (in_array($slice, ['all', 'd02'], true)) {
         // D01 resets this member's password and revokes the earlier member session.
         $token = app(PeanutAdmin\Modules\Member\Contract\MemberAccessTokens::class)->createToken(701);
-        $disabledResponse = stabilizationHttp('POST', 'api/user/setInfo', ['field' => 'nickname','value' => 'Disabled'], $token);
-        httpExpect($disabledResponse['status'] === 403, 'D02 disabled member module was accepted: ' . json_encode($disabledResponse));
+        $disabledResponse = stabilizationHttp('POST', 'api/v1/member/member-self/set-info', ['field' => 'nickname','value' => 'Disabled'], $token);
+        httpExpect($disabledResponse['status'] === 503, 'D02 disabled member module was accepted: ' . json_encode($disabledResponse));
     }
     if (in_array($slice, ['all', 'd01'], true)) {
-        httpExpect(stabilizationHttp('POST', 'api/login/mobile', ['mobile' => '13800000701','code' => '918273'])['status'] === 403, 'D01 disabled member module was accepted');
+        httpExpect(stabilizationHttp('POST', 'api/v1/member/member-login/mobile', ['mobile' => '13800000701','code' => '918273'])['status'] === 503, 'D01 disabled member module was accepted');
     }
 } finally {
     RegisteredMysqlTestResource::cleanup($pdo, $database, $created);

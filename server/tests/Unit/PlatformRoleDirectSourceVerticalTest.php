@@ -100,16 +100,16 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
     }
 
 
-    public function testG18NativeMigrationTablesBelongToIdentityManifest(): void
+    public function testPlatformDirectAuthorizationTablesBelongToIdentityBaseline(): void
     {
         $root = dirname(__DIR__, 3);
         $manifest = json_decode((string) file_get_contents(
             $root . '/server/app/modules/peanut/identity/module.json',
         ), true, 64, JSON_THROW_ON_ERROR);
         $source = (string) file_get_contents(
-            $root . '/server/app/modules/peanut/identity/database/migrations/20261125090000_platform_role_direct_grants.php',
+            $root . '/server/app/modules/peanut/identity/database/migrations/20261101010001_initial_identity_schema.php',
         );
-        preg_match_all('/CREATE TABLE (pa_platform_[a-z_]+) \(/', $source, $matches);
+        preg_match_all('/CREATE TABLE `(pa_platform_role_(?:authorization_source|direct_state|node|node_api))` \(/', $source, $matches);
         self::assertSame([
             'pa_platform_role_authorization_source',
             'pa_platform_role_direct_state',
@@ -118,7 +118,7 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
         ], $matches[1]);
         foreach ($matches[1] as $table) {
             self::assertContains($table, $manifest['database']['owned_tables'],
-                'Identity lifecycle must account for its own G18 migration table: ' . $table);
+                'Identity baseline must declare its platform authorization table: ' . $table);
         }
     }
 
@@ -201,9 +201,10 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
         $this->assertRejected('PLATFORM_ROLE_SOURCE_DIRECT', fn() => $this->writer->replaceRolePermissions(
             $this->actor(11), 201, ['platform.fixture.read'], 2, 'Cannot dual write',
         ));
+        $directDigest = $this->direct->catalogDigest($candidate['nodes'], includeLegacy: false);
         $before = $this->roles->permissions(22)->keys();
         $this->writer->replaceRoleNodes(
-            $this->actor(11), 201, [], 2, $digest, 'Explicit role revocation', $resolver,
+            $this->actor(11), 201, [], 2, $directDigest, 'Explicit role revocation', $resolver,
         );
         self::assertNotSame($before, $this->roles->permissions(22)->keys());
         self::assertSame(1, (int) $this->db->query(
@@ -215,12 +216,21 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
             $this->writer->rollbackDirectRoleSource($this->actor(11), 'Do not restore revoked grants'));
         self::assertSame('direct', $this->direct->source());
         self::assertSame($beforeAudit, (int) $this->db->query('SELECT COUNT(*) FROM pa_platform_audit_event')->fetchColumn());
+        $this->writer->replaceRoleNodes(
+            $this->actor(11), 201, ['platform.fixture.page', 'platform.fixture.operation'],
+            3, $directDigest, 'Restore named grants while keeping one API revoked', $resolver,
+        );
+        self::assertEqualsCanonicalizing($original, $this->roles->permissions(22)->keys());
+        $this->assertRejected('PLATFORM_ROLLBACK_PRIVILEGE_EXPANSION', fn() =>
+            $this->writer->rollbackDirectRoleSource($this->actor(11), 'Do not restore the revoked endpoint'));
+        self::assertSame('direct', $this->direct->source());
+
         // Once the direct role is explicitly reconciled with the old source,
         // rollback remains available without silently restoring revoked rights.
         $this->writer->replaceRoleNodes(
             $this->actor(11), 201,
             ['platform.fixture.page', 'platform.fixture.write', 'platform.fixture.operation'],
-            3, $digest, 'Restore direct grants explicitly before source rollback', $resolver,
+            4, $directDigest, 'Restore direct grants explicitly before source rollback', $resolver,
         );
         $this->writer->rollbackDirectRoleSource($this->actor(11), 'Emergency legacy-source rollback');
         self::assertSame('legacy', $this->direct->source());
@@ -234,7 +244,7 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
         $routeFile = dirname(__DIR__, 3) . '/server/route/platform.php';
         $routeSource = (string) file_get_contents($routeFile);
         self::assertStringContainsString(
-            "Route::post('roles/permissions/replace', [PlatformAccessController::class, 'replaceRolePermissions'])",
+            "Route::post('v1/platform-access/replace-role-permissions', [PlatformAccessController::class, 'replaceRolePermissions'])",
             $routeSource,
         );
         $store = new \app\common\execution\ExecutionContextStore();
@@ -247,9 +257,9 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
                 'expected_revision' => $revision,
                 'change_reason' => $reason,
             ]);
-            $request->setPathinfo('roles/permissions/replace');
+            $request->setPathinfo('v1/platform-access/replace-role-permissions');
             $request->setRule((new \think\Route($this->taskApp))
-                ->rule('roles/permissions/replace', static fn() => null, 'POST'));
+                ->rule('v1/platform-access/replace-role-permissions', static fn() => null, 'POST'));
             $this->taskApp->instance('request', $request);
             $this->taskApp->instance(\think\Request::class, $request);
             $context = new \app\common\execution\PlatformExecutionContext(
@@ -609,11 +619,11 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
             $provider, 'Real Platform sessions must use the same Identity authorization repository.',
         );
         $route = (string) file_get_contents($codeRoot . '/server/route/platform.php');
-        self::assertStringContainsString("Route::post('roles/permissions/catalog-audit'", $route);
-        self::assertStringContainsString("Route::post('roles/permissions/replace'", $route);
-        self::assertStringContainsString("Route::post('roles/nodes/prepare'", $route,
+        self::assertStringContainsString("Route::post('v1/platform-control-plane-query/audit-role-catalog'", $route);
+        self::assertStringContainsString("Route::post('v1/platform-access/replace-role-permissions'", $route);
+        self::assertStringContainsString("Route::post('v1/platform-role-node-write/prepare'", $route,
             'Official Code must register the guarded native preparation route.');
-        self::assertStringContainsString("Route::post('roles/nodes/save'", $route,
+        self::assertStringContainsString("Route::post('v1/platform-role-node-write/save'", $route,
             'Official Code must register the guarded direct-node save route.');
         $validator = (string) file_get_contents($codeRoot . '/server/app/platform/validate/PlatformAccessValidate.php');
         self::assertStringContainsString("'replaceRolePermissions' => ['role_id', 'permission_keys'", $validator,
@@ -626,27 +636,27 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
         $roleRoutes = array_values(array_filter($catalog['endpoints'], static fn(array $endpoint): bool =>
             $endpoint['method'] === 'POST' &&
             in_array($endpoint['path'], [
-                '/platformapi/roles/permissions/preview',
-                '/platformapi/roles/permissions/catalog-audit',
-                '/platformapi/roles/permissions/replace',
+                '/platformapi/v1/platform-control-plane-query/preview-role-permissions',
+                '/platformapi/v1/platform-control-plane-query/audit-role-catalog',
+                '/platformapi/v1/platform-access/replace-role-permissions',
             ], true),
         ));
         self::assertCount(3, $roleRoutes, 'Native API catalog must retain both read-only admission routes and the legacy writer.');
         $indexedRoutes = array_column($roleRoutes, null, 'path');
         self::assertSame(
             ['platform.permission.api.read', 'platform.operator.read'],
-            $indexedRoutes['/platformapi/roles/permissions/catalog-audit']['prerequisite_permission_keys'],
+            $indexedRoutes['/platformapi/v1/platform-control-plane-query/audit-role-catalog']['prerequisite_permission_keys'],
         );
         self::assertSame(
             ['platform.role.read'],
-            $indexedRoutes['/platformapi/roles/permissions/catalog-audit']['default_permission_keys'],
+            $indexedRoutes['/platformapi/v1/platform-control-plane-query/audit-role-catalog']['default_permission_keys'],
         );
         self::assertSame(
             ['platform.role.permission.assign'],
-            $indexedRoutes['/platformapi/roles/permissions/replace']['default_permission_keys'],
+            $indexedRoutes['/platformapi/v1/platform-access/replace-role-permissions']['default_permission_keys'],
         );
         self::assertSame([], array_values(array_filter($catalog['endpoints'], static fn(array $endpoint): bool =>
-            str_starts_with($endpoint['path'], '/platformapi/roles/permissions/nodes'),
+            str_starts_with($endpoint['path'], '/platformapi/v1/roles/permissions/nodes'),
         )), 'An unapproved direct-node write operation must not enter the native API contract.');
         $apiInsert = $this->db->prepare(<<<'SQL'
             INSERT INTO pa_system_api (id,method,path,audience,access_mode,status,module_key,default_permission_keys,prerequisite_permission_keys)
@@ -678,13 +688,13 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
             }
             $menuInsert->execute([
                 ++$id, $node['key'], 'platform', $node['type'], 'active', 0,
-                in_array($node['key'], ['platform.tenancy', 'platform.tenant.list'], true) ? 'system' : 'module',
+                'module',
                 'platform', $node['parent_key'], $node['route_path'], '["platform-web"]',
             ]);
         }
         $this->db->exec("INSERT INTO pa_permission (id,\"key\",status,api_configured) VALUES (100,'platform.tenant.read','active',0)");
         $route = array_values(array_filter($catalog['endpoints'], static fn(array $endpoint): bool =>
-            $endpoint['method'] === 'GET' && $endpoint['path'] === '/platformapi/tenants'
+            $endpoint['method'] === 'GET' && $endpoint['path'] === '/platformapi/v1/platform-tenant/lists'
                 && $endpoint['audience'] === 'platform'));
         self::assertCount(1, $route);
         $this->db->prepare('INSERT INTO pa_permission_api (permission_id,api_id) VALUES (100,?)')
@@ -713,7 +723,7 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
         $this->db->exec("UPDATE pa_system_menu SET source='untrusted' WHERE `key`='platform.tenancy'");
         $this->assertRejected('PLATFORM_ROLE_MENU_CATALOG_DRIFT',
             fn(): array => $source->authoritativeCandidate($request));
-        $this->db->exec("UPDATE pa_system_menu SET source='system' WHERE `key`='platform.tenancy'");
+        $this->db->exec("UPDATE pa_system_menu SET source='module' WHERE `key`='platform.tenancy'");
         $digest = $this->direct->catalogDigest($resolved['nodes']);
         $legacy = $this->legacyGrants();
         $contract = new PlatformRoleNodeWriteContract(
@@ -762,11 +772,11 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
             $provider, 'Real Platform sessions must use the same Identity authorization repository.',
         );
         $route = (string) file_get_contents($codeRoot . '/server/route/platform.php');
-        self::assertStringContainsString("Route::post('roles/permissions/catalog-audit'", $route);
-        self::assertStringContainsString("Route::post('roles/permissions/replace'", $route);
-        self::assertStringContainsString("Route::post('roles/nodes/prepare'", $route,
+        self::assertStringContainsString("Route::post('v1/platform-control-plane-query/audit-role-catalog'", $route);
+        self::assertStringContainsString("Route::post('v1/platform-access/replace-role-permissions'", $route);
+        self::assertStringContainsString("Route::post('v1/platform-role-node-write/prepare'", $route,
             'Official Code must register the guarded native preparation route.');
-        self::assertStringContainsString("Route::post('roles/nodes/save'", $route,
+        self::assertStringContainsString("Route::post('v1/platform-role-node-write/save'", $route,
             'Official Code must register the guarded direct-node save route.');
         $validator = (string) file_get_contents($codeRoot . '/server/app/platform/validate/PlatformAccessValidate.php');
         self::assertStringContainsString("'replaceRolePermissions' => ['role_id', 'permission_keys'", $validator,
@@ -779,27 +789,27 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
         $roleRoutes = array_values(array_filter($catalog['endpoints'], static fn(array $endpoint): bool =>
             $endpoint['method'] === 'POST' &&
             in_array($endpoint['path'], [
-                '/platformapi/roles/permissions/preview',
-                '/platformapi/roles/permissions/catalog-audit',
-                '/platformapi/roles/permissions/replace',
+                '/platformapi/v1/platform-control-plane-query/preview-role-permissions',
+                '/platformapi/v1/platform-control-plane-query/audit-role-catalog',
+                '/platformapi/v1/platform-access/replace-role-permissions',
             ], true),
         ));
         self::assertCount(3, $roleRoutes, 'Native API catalog must retain both read-only admission routes and the legacy writer.');
         $indexedRoutes = array_column($roleRoutes, null, 'path');
         self::assertSame(
             ['platform.permission.api.read', 'platform.operator.read'],
-            $indexedRoutes['/platformapi/roles/permissions/catalog-audit']['prerequisite_permission_keys'],
+            $indexedRoutes['/platformapi/v1/platform-control-plane-query/audit-role-catalog']['prerequisite_permission_keys'],
         );
         self::assertSame(
             ['platform.role.read'],
-            $indexedRoutes['/platformapi/roles/permissions/catalog-audit']['default_permission_keys'],
+            $indexedRoutes['/platformapi/v1/platform-control-plane-query/audit-role-catalog']['default_permission_keys'],
         );
         self::assertSame(
             ['platform.role.permission.assign'],
-            $indexedRoutes['/platformapi/roles/permissions/replace']['default_permission_keys'],
+            $indexedRoutes['/platformapi/v1/platform-access/replace-role-permissions']['default_permission_keys'],
         );
         self::assertSame([], array_values(array_filter($catalog['endpoints'], static fn(array $endpoint): bool =>
-            str_starts_with($endpoint['path'], '/platformapi/roles/permissions/nodes'),
+            str_starts_with($endpoint['path'], '/platformapi/v1/roles/permissions/nodes'),
         )), 'An unapproved direct-node write operation must not enter the native API contract.');
         $apiInsert = $this->db->prepare(<<<'SQL'
             INSERT INTO pa_system_api (id,method,path,audience,access_mode,status,module_key,default_permission_keys,prerequisite_permission_keys)
@@ -831,13 +841,13 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
             }
             $menuInsert->execute([
                 ++$id, $node['key'], 'platform', $node['type'], 'active', 0,
-                in_array($node['key'], ['platform.tenancy', 'platform.tenant.list'], true) ? 'system' : 'module',
+                'module',
                 'platform', $node['parent_key'], $node['route_path'], '["platform-web"]',
             ]);
         }
         $this->db->exec("INSERT INTO pa_permission (id,\"key\",status,api_configured) VALUES (100,'platform.tenant.read','active',0)");
         $route = array_values(array_filter($catalog['endpoints'], static fn(array $endpoint): bool =>
-            $endpoint['method'] === 'GET' && $endpoint['path'] === '/platformapi/tenants'
+            $endpoint['method'] === 'GET' && $endpoint['path'] === '/platformapi/v1/platform-tenant/lists'
                 && $endpoint['audience'] === 'platform'));
         self::assertCount(1, $route);
         $this->db->prepare('INSERT INTO pa_permission_api (permission_id,api_id) VALUES (100,?)')
@@ -866,7 +876,7 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
         $this->db->exec("UPDATE pa_system_menu SET source='untrusted' WHERE `key`='platform.tenancy'");
         $this->assertRejected('PLATFORM_ROLE_MENU_CATALOG_DRIFT',
             fn(): array => $source->authoritativeCandidate($request));
-        $this->db->exec("UPDATE pa_system_menu SET source='system' WHERE `key`='platform.tenancy'");
+        $this->db->exec("UPDATE pa_system_menu SET source='module' WHERE `key`='platform.tenancy'");
         $digest = $this->direct->catalogDigest($resolved['nodes']);
         $legacy = $this->legacyGrants();
         $contract = new PlatformRoleNodeWriteContract(
@@ -879,8 +889,8 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
             new \app\common\execution\CurrentExecutionContext($store));
         // Preserve the generated route and prerequisite metadata as the native
         // in-process boundary, not an ad hoc authorization shortcut.
-        foreach (['/platformapi/roles/nodes/prepare', '/platformapi/roles/nodes/save',
-                  '/platformapi/roles/permissions/replace'] as $path) {
+        foreach (['/platformapi/v1/platform-role-node-write/prepare', '/platformapi/v1/platform-role-node-write/save',
+                  '/platformapi/v1/platform-access/replace-role-permissions'] as $path) {
             $row = array_values(array_filter($catalog['endpoints'],
                 static fn(array $item): bool => $item['path'] === $path && $item['method'] === 'POST'));
             self::assertCount(1, $row, $path);
@@ -898,9 +908,13 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
                 }
             }
         }
-        $digest = $this->direct->catalogDigest($source->authoritativeCandidate($request)['nodes']);
-        $invoke = function (string $method, array $payload, bool $authenticated = true) use ($store, $contract, $source, $catalog): array {
-            $path = 'roles/nodes/' . $method;
+        $this->db->exec("UPDATE pa_platform_role_authorization_source SET mode='direct' WHERE id=1");
+        $digest = $this->direct->catalogDigest($source->authoritativeCandidate($request)['nodes'], includeLegacy: false);
+        $this->db->prepare("INSERT INTO pa_platform_role_direct_state
+            (platform_role_id,role_revision,explicit_empty,catalog_sha256,approved_permission_keys_json,auxiliary_permission_keys_json)
+            SELECT id,revision,1,?,'[]','[]' FROM pa_platform_role WHERE `key` <> 'platform.bootstrap-owner'")->execute([$digest]);
+        $invoke = function (string $method, array $payload, bool $authenticated = true, int $operatorId = 33) use ($store, $contract, $source, $catalog): array {
+            $path = $method === 'save' ? 'v1/platform-role-node-write/save' : 'v1/platform-role-node-write/prepare';
             $request = (new \think\Request())->withServer(['REQUEST_METHOD' => 'POST'])->withPost($payload);
             $request->setPathinfo($path);
             $request->setRule((new \think\Route($this->taskApp))->rule($path, static fn() => null, 'POST'));
@@ -924,7 +938,7 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
             $authorization = new \app\platform\services\PlatformApiAuthorization($evaluator, $grant);
             $sessions = new \app\platform\services\PlatformOperatorSessionService(
                 (new ReflectionClass(\PeanutAdmin\Modules\Identity\Auth\PlatformAuthService::class))->newInstanceWithoutConstructor(),
-                $authorization, $repository,
+                $authorization, $repository, new ApiPermissionCatalog(), $request,
             );
             $middleware = new \app\platform\http\middleware\PlatformPermissionMiddleware(
                 new \app\common\execution\CurrentExecutionContext($store),
@@ -944,7 +958,7 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
                 $next = fn(\think\Request $request) => $middleware->handle($request, $continue, $permission);
             }
             $context = new \app\common\execution\PlatformExecutionContext(
-                \app\platform\context\PlatformOperatorContext::fromValidatedPlatformSession($this->actor(11)),
+                \app\platform\context\PlatformOperatorContext::fromValidatedPlatformSession($this->actor($operatorId)),
                 'g18.test.http'
             );
             return $store->runHttp($context, fn() => $next($request));
@@ -952,7 +966,7 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
         $prepared = $invoke('prepare', ['role_id'=>'201','node_keys'=>['platform.tenant.list']]);
         self::assertSame('1', $prepared['expected_revision']);
         self::assertSame($digest, $prepared['expected_catalog_sha256']);
-        self::assertSame('legacy', $prepared['source_mode']);
+        self::assertSame('direct', $prepared['source_mode']);
         $result = $invoke('save', [
             'role_id' => $prepared['role_id'], 'node_keys' => $prepared['node_keys'],
             'expected_revision' => $prepared['expected_revision'],
@@ -965,7 +979,7 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
         self::assertSame([], $this->direct->rolePermissionKeys(201, 2),
             'Staging a newly declared API must not silently grant a key absent from the old role.');
         self::assertSame($legacy, $this->legacyGrants());
-        self::assertSame('legacy', $this->direct->source(), 'Official write remains staged until one explicit source switch.');
+        self::assertSame('direct', $this->direct->source());
         $this->assertRejected('REVISION_MISMATCH', fn() => $invoke('save', [
             'role_id'=>'201','node_keys'=>['platform.tenant.list'],
             'expected_revision'=>'1',
@@ -1000,7 +1014,7 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
             self::assertSame(40100, $error->apiCode());
         }
         $current = $invoke('prepare', ['role_id'=>'201','node_keys'=>['platform.tenant.list']]);
-        $this->db->exec("UPDATE pa_system_api SET status='retired' WHERE path='/platformapi/tenants'");
+        $this->db->exec("UPDATE pa_system_api SET status='retired' WHERE path='/platformapi/v1/platform-tenant/lists'");
         $this->assertRejected('PLATFORM_ROLE_API_CATALOG_DRIFT', fn() => $invoke('save', [
             'role_id'=>'201','node_keys'=>['platform.tenant.list'],
             'expected_revision'=>$current['expected_revision'],
@@ -1015,14 +1029,13 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
         $directBeforeDeny = $this->db->query(
             'SELECT * FROM pa_platform_role_direct_state ORDER BY platform_role_id'
         )->fetchAll(PDO::FETCH_ASSOC);
-        $this->db->exec('DELETE FROM pa_platform_role_permission WHERE platform_role_id=101 AND permission_id=98');
         try {
             $invoke('save', [
                 'role_id'=>'201','node_keys'=>[],
                 'expected_revision'=>'3',
                 'expected_catalog_sha256'=>$current['expected_catalog_sha256'],
                 'change_reason'=>'Must be rejected by native middleware',
-            ]);
+            ], true, 44);
             self::fail('Missing mutation permission must cause HTTP 403');
         } catch (\app\common\http\ApiProblem $error) {
             self::assertSame(40300, $error->apiCode());
@@ -1083,7 +1096,7 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
             $this->actor(11), $this->preview, $this->modules, $digest,
             'Complete fixture cutover', $resolver,
         );
-        return [$digest, $resolver];
+        return [$this->direct->catalogDigest($candidate['nodes'], includeLegacy: false), $resolver];
     }
 
     /** @return array<string,mixed> */
@@ -1117,7 +1130,7 @@ final class PlatformRoleDirectSourceVerticalTest extends TestCase
     private function actor(int $operatorId): PlatformContext
     {
         return PlatformContext::fromValidatedSession(
-            new ValidatedPlatformSession(1, 'g18-real-source-fixture', $operatorId * 10 + 1,
+            new ValidatedPlatformSession(1, 'g18-real-source-fixture', (int) $this->db->query('SELECT account_id FROM pa_platform_operator WHERE id=' . $operatorId)->fetchColumn(),
                 $operatorId, 'platform-web', new DateTimeImmutable('2031-01-01T00:00:00Z')),
             'g18-real-source-fixture',
         );

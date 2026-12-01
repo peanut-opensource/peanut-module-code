@@ -101,7 +101,6 @@ try {
         $s->execute([$moduleKey, $manifest->data['version'], $manifest->data['schema_version'], $manifest->digest]);
     }
     $pdo->exec("INSERT INTO pa_plan(id,code,name,status,created_at,updated_at) VALUES(1,'fixture-file','File fixture','active',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))");
-    $pdo->exec("INSERT INTO pa_plan_module(plan_id,module_key) VALUES(1,'peanut.file'),(1,'peanut.content-tools')");
     $pdo->exec("INSERT INTO pa_tenant_license(tenant_id,plan_id,status,effective_at,created_at,updated_at) VALUES({$owner->tenantId},1,'active','2020-01-01 00:00:00.000',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))");
     $app->make(\app\platform\infrastructure\module\ModuleCatalogApplier::class)->apply($registry, ['peanut.identity', 'peanut.file', 'peanut.content-tools']);
     $pdo->exec("INSERT INTO pa_plan_permission(plan_id,permission_key) SELECT 1,`key` FROM pa_permission WHERE module_key='peanut.file'");
@@ -244,15 +243,8 @@ try {
     fileAccessDenied(fn() => $storage->authorizedDownload($tenant + 1, $old['file_key'], $old['token']), 'cross-tenant old grant rejected');
     $fresh = $run(fn() => $access->resolve($context, $source['file_key'], 'download_original'));
     parse_str((string) parse_url($fresh['url'], PHP_URL_QUERY), $old);
-    $transitionLicense = static function (string $status) use ($pdo, $tenant): void {
-        // Mirror the fixture transition's production authorization revision.
-        \think\facade\Db::transaction(static function () use ($pdo, $tenant, $status): void {
-            $pdo->prepare('UPDATE pa_tenant_license SET status=?,revision=revision+1 WHERE tenant_id=?')->execute([$status, $tenant]);
-            $pdo->prepare('UPDATE pa_tenant SET authorization_revision=authorization_revision+1 WHERE id=?')->execute([$tenant]);
-        });
-    };
-    $transitionLicense('suspended');
-    // Grant delivery is a separate HTTP request with its own entitlement cache.
+    $pdo->exec("UPDATE pa_module_installation SET status='maintenance',revision=revision+1 WHERE module_key='peanut.file'");
+    // Grant delivery checks installation state on a fresh HTTP request.
     $deliveryApp = new \think\App($serverRoot);
     $deliveryApp->setRuntimePath(sys_get_temp_dir() . '/peanut-file-delivery-' . bin2hex(random_bytes(8)) . '/');
     $deliveryApp->env->set($app->env->get());
@@ -264,7 +256,7 @@ try {
     } finally {
         \think\Container::setInstance($app);
     }
-    $transitionLicense('active');
+    $pdo->exec("UPDATE pa_module_installation SET status='active',revision=revision+1 WHERE module_key='peanut.file'");
     $context = $sessions->revalidateSession($tenant, $account, $member, $sessionKey, 'admin-web', 'r0-reactivated');
     $run = fn(callable $call) => $stack->run(new AdminExecutionContext($context, 'r0.file'), $call);
     $fresh = $run(fn() => $access->resolve($context, $source['file_key'], 'download_original'));

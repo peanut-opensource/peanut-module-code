@@ -101,8 +101,11 @@ officialArticleExpect(
 $articlePersistence = str_replace("->where('tenant_id', \$context->tenantId)", '', $articlePersistence);
 $provider = (string) file_get_contents($moduleRoot . '/src/ModuleProvider.php');
 $categoryController = (string) file_get_contents($moduleRoot . '/src/Controller/ArticleCateController.php');
-officialArticleExpect(substr_count($routes, "Route::get('peanut.article.") === 13, 'Article GET route count changed');
-officialArticleExpect(substr_count($routes, "Route::post('peanut.article.") === 16, 'Article POST route count changed');
+$registeredAdmin = array_filter(peanut_route_endpoint_inventory($serverRoot)['endpoints'],
+    static fn(array $route): bool => $route['application'] === 'adminapi' && $route['owner'] === ['type' => 'module', 'key' => 'peanut.article']);
+$adminMethods = array_count_values(array_column($registeredAdmin, 'method'));
+officialArticleExpect(($adminMethods['GET'] ?? 0) === 13, 'Article GET route count changed');
+officialArticleExpect(($adminMethods['POST'] ?? 0) === 16, 'Article POST route count changed');
 officialArticleExpect(str_contains($routes, "[OfficialModuleMiddleware::class, ['peanut.article', 'http.admin']]"), 'Article admin routes lost their Module boundary');
 officialArticleExpect(
     str_contains($categoryController, 'use CrudTrait;')
@@ -118,26 +121,26 @@ officialArticleExpect(
     !is_file($moduleRoot . '/src/Http/ArticleModuleMiddleware.php'),
     'Article-specific Module middleware was reintroduced',
 );
-officialArticleExpect(!str_contains($legacyHostRoutes, "Route::get('peanut.article."), 'Article Admin routes remain Host-owned');
-officialArticleExpect(!str_contains($legacyHostRoutes, "Route::post('peanut.article."), 'Article Admin writes remain Host-owned');
+officialArticleExpect(!str_contains($legacyHostRoutes, "Route::get('v1/article/"), 'Article Admin routes remain Host-owned');
+officialArticleExpect(!str_contains($legacyHostRoutes, "Route::post('v1/article/"), 'Article Admin writes remain Host-owned');
 $menus = json_decode((string) file_get_contents($moduleRoot . '/resources/menus.json'), true, 64, JSON_THROW_ON_ERROR);
 foreach ($menus as $menu) {
     officialArticleExpect(in_array($menu['required_permission'], $permissionKeys, true), 'Article menu permission is not declared');
     officialArticleExpect(str_starts_with($menu['key'], 'peanut.article.'), 'Article menu owner changed');
 }
 $menuRepository = (string) file_get_contents($serverRoot . '/app/modules/peanut/identity/src/Menu/ThinkPhpMenuCatalogRepository.php');
-officialArticleExpect(str_contains($menuRepository, 'activeTenantModules') && str_contains($menuRepository, '$this->entitlements->moduleKeys($tenantId)'), 'Menu module availability must use Identity tenant entitlements');
+officialArticleExpect(str_contains($menuRepository, 'activeTenantModules') && str_contains($menuRepository, '$this->entitlements->deployedModuleKeys()'), 'Admin menu module availability must use active compiled deployments');
 
 // Every public Article/PC entry must fail closed when the Tenant Module is disabled.
 $publicRoutes = $hostRoutes;
 foreach ([
-    "Route::get('index/index'",
-    "Route::get('article/cate'",
-    "Route::get('article/lists'",
-    "Route::get('article/detail'",
-    "Route::get('pc/index'",
-    "Route::get('pc/infoCenter'",
-    "Route::get('pc/articleDetail'",
+    "Route::get('v1/article/consumer-article/mobile-index'",
+    "Route::get('v1/article/consumer-article/cate'",
+    "Route::get('v1/article/consumer-article/lists'",
+    "Route::get('v1/article/consumer-article/detail'",
+    "Route::get('v1/article/consumer-article/pc-index'",
+    "Route::get('v1/article/consumer-article/info-center'",
+    "Route::get('v1/article/consumer-article/pc-detail'",
 ] as $entry) {
     officialArticleExpect(substr_count($publicRoutes, $entry) === 1, 'missing public Article entry: ' . $entry);
 }

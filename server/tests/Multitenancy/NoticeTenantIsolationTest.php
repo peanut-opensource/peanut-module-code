@@ -600,8 +600,8 @@ SQL);
     $memberRouteSource = (string) file_get_contents($serverRoot . '/app/modules/peanut/member/route/app.php');
     $loginControllerSource = (string) file_get_contents($serverRoot . '/app/modules/peanut/member/src/Controller/MemberLoginController.php');
     expectNoticeTenant(
-        str_contains($memberRouteSource, "['login/mobile', 'mobile', 'notice.verification.verify', 'http.mobile-login']")
-            && str_contains($memberRouteSource, "['login/resetPassword', 'resetPassword', 'notice.verification.verify', 'http.reset-password']")
+        str_contains($memberRouteSource, "['v1/member/member-login/mobile', 'mobile', 'notice.verification.verify', 'http.mobile-login']")
+            && str_contains($memberRouteSource, "['v1/member/member-login/reset-password', 'resetPassword', 'notice.verification.verify', 'http.reset-password']")
             && str_contains($memberRouteSource, "PublicTenantModuleMiddleware::class, 'peanut.notice.verification'"),
         'verification HTTP routes lost their public tenant and notification module middleware',
     );

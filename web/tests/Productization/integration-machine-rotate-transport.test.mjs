@@ -23,7 +23,7 @@ test('native machine rotate transport emits one JSON integer revision and exact 
   await transport.rotateMachine(key, 1, new AbortController().signal);
   assert.deepEqual(calls, [{
     method: 'POST',
-    path: '/adminapi/api/v1/integration-security/machine-identities/' + key + '/rotate',
+    path: '/adminapi/v1/integration/machine-identity/rotate/' + key,
     contentType: 'application/json',
     body: '{"revision":1}',
   }]);
