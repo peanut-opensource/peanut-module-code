@@ -28,7 +28,7 @@ Application source repository: not declared (local application source). See the 
 | Arco Design Pro Vue | MIT | The initial management client used Arco Design Pro Vue material; applicable upstream MIT attribution is retained. Source: https://github.com/arco-design/arco-design-pro-vue |
 | LikeAdmin 1.9.4 | MIT | Used as the documented behavioral parity reference. This notice does not claim the application is a clean-room implementation. Source: https://github.com/likeadmin-likeshop/likeadmin_php |
 | ThinkPHP 8 | Apache-2.0 | Backend framework. Its upstream notice is also retained at `server/LICENSE.txt`. Source: https://github.com/top-think/framework |
-| `peanut-admin/core` | Apache-2.0 | Composer core package locked at v5.1.3 (f90f2df738ec6a9303e137d8f965d22a056ebbf7). Source: https://github.com/peanut-business/peanut-admin-core-php |
+| `peanut-admin/core` | Apache-2.0 | Composer core package locked at v5.1.4 (86724210f15c7bd594c90c257af66be57f636b84). Source: https://github.com/peanut-business/peanut-admin-core-php |
 | Peanut Admin Core Web | Apache-2.0 | npm core packages locked as @peanut-admin/client@5.1.3, @peanut-admin/vue@5.1.3, @peanut-admin/ui-vue@5.1.3, @peanut-admin/nuxt@5.1.3, @peanut-admin/uniapp@5.1.3, @peanut-admin/testing@5.1.3. Source: https://github.com/peanut-business/peanut-admin-core-web |
 
 ## License handling
@@ -136,30 +136,30 @@ The application Composer lock lists 88 production packages. Development dependen
 | `opis/json-schema` | `2.6.0` | `Apache-2.0` | https://github.com/opis/json-schema.git |
 | `opis/string` | `2.1.0` | `Apache-2.0` | https://github.com/opis/string.git |
 | `opis/uri` | `1.1.0` | `Apache-2.0` | https://github.com/opis/uri.git |
-| `peanut-admin/core` | `v5.1.3` | `Apache-2.0` | https://github.com/peanut-business/peanut-admin-core-php.git |
-| `peanut-business/artifact-revision` | `4.0.1-rc.1` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/entitlement-quota` | `4.0.1-rc.1` | `Apache-2.0` | NOASSERTION |
+| `peanut-admin/core` | `v5.1.4` | `Apache-2.0` | https://github.com/peanut-business/peanut-admin-core-php.git |
+| `peanut-business/artifact-revision` | `4.0.1` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/entitlement-quota` | `4.0.1` | `Apache-2.0` | NOASSERTION |
 | `peanut-business/peanut-ai` | `1.0.1-rc.10` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-article` | `1.0.21-rc.23` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-chart` | `1.0.4-rc.1` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-chart-examples` | `1.0.5-rc.7` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-collaboration` | `1.0.21-rc.5` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-content-tools` | `1.0.4-rc.5` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-document` | `1.0.28-rc.13` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-file` | `1.0.50-rc.26` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-identity` | `4.0.1-rc.23` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-import-export` | `1.0.37-rc.12` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-integration` | `1.0.31-rc.7` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-member` | `1.0.28-rc.9` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-notification` | `1.0.33-rc.5` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-oauth` | `1.0.13-rc.6` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-ops` | `1.0.35-rc.8` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-payment` | `1.0.30-rc.5` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-reference-codes` | `1.0.29-rc.7` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-rich-text` | `1.0.19-rc.5` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-settings` | `1.0.30-rc.3` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-task` | `1.0.36-rc.10` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/workflow` | `4.0.2-rc.12` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-article` | `1.0.21` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-chart` | `1.0.4` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-chart-examples` | `1.0.5` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-collaboration` | `1.0.21` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-content-tools` | `1.0.4` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-document` | `1.0.28` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-file` | `1.0.50` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-identity` | `4.0.1` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-import-export` | `1.0.37` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-integration` | `1.0.31` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-member` | `1.0.28` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-notification` | `1.0.33` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-oauth` | `1.0.13` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-ops` | `1.0.35` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-payment` | `1.0.30` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-reference-codes` | `1.0.29` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-rich-text` | `1.0.19` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-settings` | `1.0.30` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-task` | `1.0.36` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/workflow` | `4.0.2` | `Apache-2.0` | NOASSERTION |
 | `pimple/pimple` | `v3.6.2` | `MIT` | https://github.com/silexphp/Pimple.git |
 | `psr/container` | `2.0.2` | `MIT` | https://github.com/php-fig/container.git |
 | `psr/event-dispatcher` | `1.0.0` | `MIT` | https://github.com/php-fig/event-dispatcher.git |

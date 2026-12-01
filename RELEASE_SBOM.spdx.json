@@ -3,9 +3,9 @@
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
   "name": "Peanut Module Code 1.0.0 dependency SBOM",
-  "documentNamespace": "https://spdx.org/spdxdocs/0d6542816a29787ac4f42c453095854cad33269e3d32c597481a7901802942fa",
+  "documentNamespace": "https://spdx.org/spdxdocs/08f708f8d0e7a94e4e4f0b1bfe2cba15a934b9aeb6740a94587c86435c0ec798",
   "creationInfo": {
-    "created": "2026-12-01T11:43:53Z",
+    "created": "2026-12-01T18:53:44Z",
     "creators": [
       "Organization: 花生科技",
       "Tool: scripts/generate-release-legal.mjs"
@@ -670,8 +670,8 @@
     },
     {
       "name": "peanut-admin/core",
-      "SPDXID": "SPDXRef-Package-composer-b9a51461ea28c9236a8c",
-      "versionInfo": "v5.1.3",
+      "SPDXID": "SPDXRef-Package-composer-0ef3be2db068a4f0f8d6",
+      "versionInfo": "v5.1.4",
       "downloadLocation": "https://github.com/peanut-business/peanut-admin-core-php.git",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -683,14 +683,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-admin/core@v5.1.3"
+          "referenceLocator": "pkg:composer/peanut-admin/core@v5.1.4"
         }
       ]
     },
     {
       "name": "peanut-business/artifact-revision",
-      "SPDXID": "SPDXRef-Package-composer-3b9fb7e1b075e17c9f84",
-      "versionInfo": "4.0.1-rc.1",
+      "SPDXID": "SPDXRef-Package-composer-815f2fc03ba37358d361",
+      "versionInfo": "4.0.1",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -702,14 +702,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/artifact-revision@4.0.1-rc.1"
+          "referenceLocator": "pkg:composer/peanut-business/artifact-revision@4.0.1"
         }
       ]
     },
     {
       "name": "peanut-business/entitlement-quota",
-      "SPDXID": "SPDXRef-Package-composer-75f771b47f53f56d1a1b",
-      "versionInfo": "4.0.1-rc.1",
+      "SPDXID": "SPDXRef-Package-composer-a880ef3e8fdcbdbea24d",
+      "versionInfo": "4.0.1",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -721,7 +721,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/entitlement-quota@4.0.1-rc.1"
+          "referenceLocator": "pkg:composer/peanut-business/entitlement-quota@4.0.1"
         }
       ]
     },
@@ -746,8 +746,8 @@
     },
     {
       "name": "peanut-business/peanut-article",
-      "SPDXID": "SPDXRef-Package-composer-bcd281fcfd508fa198c1",
-      "versionInfo": "1.0.21-rc.23",
+      "SPDXID": "SPDXRef-Package-composer-41643a2ea2cacf11c94f",
+      "versionInfo": "1.0.21",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -759,14 +759,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-article@1.0.21-rc.23"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-article@1.0.21"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-chart",
-      "SPDXID": "SPDXRef-Package-composer-efe7fdccb877b35d74a0",
-      "versionInfo": "1.0.4-rc.1",
+      "SPDXID": "SPDXRef-Package-composer-d447c09fcebb7b4f14dd",
+      "versionInfo": "1.0.4",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -778,14 +778,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-chart@1.0.4-rc.1"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-chart@1.0.4"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-chart-examples",
-      "SPDXID": "SPDXRef-Package-composer-f74da5d793570e9fc812",
-      "versionInfo": "1.0.5-rc.7",
+      "SPDXID": "SPDXRef-Package-composer-4ac7ef947f91e6fbc48a",
+      "versionInfo": "1.0.5",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -797,14 +797,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-chart-examples@1.0.5-rc.7"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-chart-examples@1.0.5"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-collaboration",
-      "SPDXID": "SPDXRef-Package-composer-96826f045e7d798563b3",
-      "versionInfo": "1.0.21-rc.5",
+      "SPDXID": "SPDXRef-Package-composer-24887d815b1e9d974503",
+      "versionInfo": "1.0.21",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -816,14 +816,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-collaboration@1.0.21-rc.5"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-collaboration@1.0.21"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-content-tools",
-      "SPDXID": "SPDXRef-Package-composer-f7118edb2812e89bc4e1",
-      "versionInfo": "1.0.4-rc.5",
+      "SPDXID": "SPDXRef-Package-composer-a66840f9a31b82de9fcf",
+      "versionInfo": "1.0.4",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -835,14 +835,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-content-tools@1.0.4-rc.5"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-content-tools@1.0.4"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-document",
-      "SPDXID": "SPDXRef-Package-composer-3193807e0ad489ead7b2",
-      "versionInfo": "1.0.28-rc.13",
+      "SPDXID": "SPDXRef-Package-composer-1747cc9e589b091f126c",
+      "versionInfo": "1.0.28",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -854,14 +854,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-document@1.0.28-rc.13"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-document@1.0.28"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-file",
-      "SPDXID": "SPDXRef-Package-composer-8d6639029485fff76e02",
-      "versionInfo": "1.0.50-rc.26",
+      "SPDXID": "SPDXRef-Package-composer-aa34b84a6136e644a723",
+      "versionInfo": "1.0.50",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -873,14 +873,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-file@1.0.50-rc.26"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-file@1.0.50"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-identity",
-      "SPDXID": "SPDXRef-Package-composer-1e2fe8b3e86ed0f8584e",
-      "versionInfo": "4.0.1-rc.23",
+      "SPDXID": "SPDXRef-Package-composer-5ffe765718f6e6c89f4c",
+      "versionInfo": "4.0.1",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -892,14 +892,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-identity@4.0.1-rc.23"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-identity@4.0.1"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-import-export",
-      "SPDXID": "SPDXRef-Package-composer-67972431af37356a7424",
-      "versionInfo": "1.0.37-rc.12",
+      "SPDXID": "SPDXRef-Package-composer-acd039ff9a52a522b98a",
+      "versionInfo": "1.0.37",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -911,14 +911,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-import-export@1.0.37-rc.12"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-import-export@1.0.37"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-integration",
-      "SPDXID": "SPDXRef-Package-composer-c03ef97ca683fd678216",
-      "versionInfo": "1.0.31-rc.7",
+      "SPDXID": "SPDXRef-Package-composer-f89efab70c3411cb6acf",
+      "versionInfo": "1.0.31",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -930,14 +930,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-integration@1.0.31-rc.7"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-integration@1.0.31"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-member",
-      "SPDXID": "SPDXRef-Package-composer-7c3c009ae645b8c27979",
-      "versionInfo": "1.0.28-rc.9",
+      "SPDXID": "SPDXRef-Package-composer-b103a64a0c070affa907",
+      "versionInfo": "1.0.28",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -949,14 +949,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-member@1.0.28-rc.9"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-member@1.0.28"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-notification",
-      "SPDXID": "SPDXRef-Package-composer-e6e704e2f54f2743384c",
-      "versionInfo": "1.0.33-rc.5",
+      "SPDXID": "SPDXRef-Package-composer-ad18aff02d9851e72861",
+      "versionInfo": "1.0.33",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -968,14 +968,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-notification@1.0.33-rc.5"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-notification@1.0.33"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-oauth",
-      "SPDXID": "SPDXRef-Package-composer-61087b832ad5d62e2411",
-      "versionInfo": "1.0.13-rc.6",
+      "SPDXID": "SPDXRef-Package-composer-3a4f2a10328d06c9bc9e",
+      "versionInfo": "1.0.13",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -987,14 +987,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-oauth@1.0.13-rc.6"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-oauth@1.0.13"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-ops",
-      "SPDXID": "SPDXRef-Package-composer-436f88068269232e8a23",
-      "versionInfo": "1.0.35-rc.8",
+      "SPDXID": "SPDXRef-Package-composer-a3e80110907d95eb741c",
+      "versionInfo": "1.0.35",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -1006,14 +1006,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-ops@1.0.35-rc.8"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-ops@1.0.35"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-payment",
-      "SPDXID": "SPDXRef-Package-composer-f46acab94cadc1e94950",
-      "versionInfo": "1.0.30-rc.5",
+      "SPDXID": "SPDXRef-Package-composer-637ff03de445553ab3e4",
+      "versionInfo": "1.0.30",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -1025,14 +1025,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-payment@1.0.30-rc.5"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-payment@1.0.30"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-reference-codes",
-      "SPDXID": "SPDXRef-Package-composer-195f24b87c0228137738",
-      "versionInfo": "1.0.29-rc.7",
+      "SPDXID": "SPDXRef-Package-composer-67003e4b214f7dc9d914",
+      "versionInfo": "1.0.29",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -1044,14 +1044,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-reference-codes@1.0.29-rc.7"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-reference-codes@1.0.29"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-rich-text",
-      "SPDXID": "SPDXRef-Package-composer-06c0e6051c57e7f07f8e",
-      "versionInfo": "1.0.19-rc.5",
+      "SPDXID": "SPDXRef-Package-composer-0bdf13c6154237bebc64",
+      "versionInfo": "1.0.19",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -1063,14 +1063,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-rich-text@1.0.19-rc.5"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-rich-text@1.0.19"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-settings",
-      "SPDXID": "SPDXRef-Package-composer-0c77fc5499de6f43ccdd",
-      "versionInfo": "1.0.30-rc.3",
+      "SPDXID": "SPDXRef-Package-composer-fee3b5156a855bb0582a",
+      "versionInfo": "1.0.30",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -1082,14 +1082,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-settings@1.0.30-rc.3"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-settings@1.0.30"
         }
       ]
     },
     {
       "name": "peanut-business/peanut-task",
-      "SPDXID": "SPDXRef-Package-composer-dd2a8984345c8e0ae2e7",
-      "versionInfo": "1.0.36-rc.10",
+      "SPDXID": "SPDXRef-Package-composer-bb7585daa23f16da5056",
+      "versionInfo": "1.0.36",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -1101,14 +1101,14 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-task@1.0.36-rc.10"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-task@1.0.36"
         }
       ]
     },
     {
       "name": "peanut-business/workflow",
-      "SPDXID": "SPDXRef-Package-composer-bd5cc8dee3ef8b631d78",
-      "versionInfo": "4.0.2-rc.12",
+      "SPDXID": "SPDXRef-Package-composer-b58b5355f91ec634232e",
+      "versionInfo": "4.0.2",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -1120,7 +1120,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/workflow@4.0.2-rc.12"
+          "referenceLocator": "pkg:composer/peanut-business/workflow@4.0.2"
         }
       ]
     },
@@ -21570,9 +21570,9 @@
     },
     {
       "name": "@types/node",
-      "SPDXID": "SPDXRef-Package-quality-js-b82738f2eacbae4c4041",
-      "versionInfo": "26.6.3",
-      "downloadLocation": "https://registry.npmjs.org/%40types%2Fnode/26.6.3",
+      "SPDXID": "SPDXRef-Package-quality-js-927c517832eb2d94e228",
+      "versionInfo": "22.20.7",
+      "downloadLocation": "https://registry.npmjs.org/%40types%2Fnode/22.20.7",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "MIT",
@@ -21583,7 +21583,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:npm/%40types/node@26.6.3"
+          "referenceLocator": "pkg:npm/%40types/node@22.20.7"
         }
       ]
     },
@@ -23546,9 +23546,9 @@
     },
     {
       "name": "undici-types",
-      "SPDXID": "SPDXRef-Package-quality-js-3987393ffa3e757eb32c",
-      "versionInfo": "8.9.0",
-      "downloadLocation": "https://registry.npmjs.org/undici-types/8.9.0",
+      "SPDXID": "SPDXRef-Package-quality-js-4e63bffe7e7d90329347",
+      "versionInfo": "6.21.0",
+      "downloadLocation": "https://registry.npmjs.org/undici-types/6.21.0",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "MIT",
@@ -23559,7 +23559,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:npm/undici-types@8.9.0"
+          "referenceLocator": "pkg:npm/undici-types@6.21.0"
         }
       ]
     },
@@ -55876,19 +55876,19 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-b9a51461ea28c9236a8c",
+      "relatedSpdxElement": "SPDXRef-Package-composer-0ef3be2db068a4f0f8d6",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-3b9fb7e1b075e17c9f84",
+      "relatedSpdxElement": "SPDXRef-Package-composer-815f2fc03ba37358d361",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-75f771b47f53f56d1a1b",
+      "relatedSpdxElement": "SPDXRef-Package-composer-a880ef3e8fdcbdbea24d",
       "comment": "composer; runtime"
     },
     {
@@ -55900,121 +55900,121 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-bcd281fcfd508fa198c1",
+      "relatedSpdxElement": "SPDXRef-Package-composer-41643a2ea2cacf11c94f",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-efe7fdccb877b35d74a0",
+      "relatedSpdxElement": "SPDXRef-Package-composer-d447c09fcebb7b4f14dd",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-f74da5d793570e9fc812",
+      "relatedSpdxElement": "SPDXRef-Package-composer-4ac7ef947f91e6fbc48a",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-96826f045e7d798563b3",
+      "relatedSpdxElement": "SPDXRef-Package-composer-24887d815b1e9d974503",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-f7118edb2812e89bc4e1",
+      "relatedSpdxElement": "SPDXRef-Package-composer-a66840f9a31b82de9fcf",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-3193807e0ad489ead7b2",
+      "relatedSpdxElement": "SPDXRef-Package-composer-1747cc9e589b091f126c",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-8d6639029485fff76e02",
+      "relatedSpdxElement": "SPDXRef-Package-composer-aa34b84a6136e644a723",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-1e2fe8b3e86ed0f8584e",
+      "relatedSpdxElement": "SPDXRef-Package-composer-5ffe765718f6e6c89f4c",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-67972431af37356a7424",
+      "relatedSpdxElement": "SPDXRef-Package-composer-acd039ff9a52a522b98a",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-c03ef97ca683fd678216",
+      "relatedSpdxElement": "SPDXRef-Package-composer-f89efab70c3411cb6acf",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-7c3c009ae645b8c27979",
+      "relatedSpdxElement": "SPDXRef-Package-composer-b103a64a0c070affa907",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-e6e704e2f54f2743384c",
+      "relatedSpdxElement": "SPDXRef-Package-composer-ad18aff02d9851e72861",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-61087b832ad5d62e2411",
+      "relatedSpdxElement": "SPDXRef-Package-composer-3a4f2a10328d06c9bc9e",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-436f88068269232e8a23",
+      "relatedSpdxElement": "SPDXRef-Package-composer-a3e80110907d95eb741c",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-f46acab94cadc1e94950",
+      "relatedSpdxElement": "SPDXRef-Package-composer-637ff03de445553ab3e4",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-195f24b87c0228137738",
+      "relatedSpdxElement": "SPDXRef-Package-composer-67003e4b214f7dc9d914",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-06c0e6051c57e7f07f8e",
+      "relatedSpdxElement": "SPDXRef-Package-composer-0bdf13c6154237bebc64",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-0c77fc5499de6f43ccdd",
+      "relatedSpdxElement": "SPDXRef-Package-composer-fee3b5156a855bb0582a",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-dd2a8984345c8e0ae2e7",
+      "relatedSpdxElement": "SPDXRef-Package-composer-bb7585daa23f16da5056",
       "comment": "composer; runtime"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-bd5cc8dee3ef8b631d78",
+      "relatedSpdxElement": "SPDXRef-Package-composer-b58b5355f91ec634232e",
       "comment": "composer; runtime"
     },
     {
@@ -62476,7 +62476,7 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-quality-js-b82738f2eacbae4c4041",
+      "relatedSpdxElement": "SPDXRef-Package-quality-js-927c517832eb2d94e228",
       "comment": "quality-js; development-tool-input"
     },
     {
@@ -63100,7 +63100,7 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-quality-js-3987393ffa3e757eb32c",
+      "relatedSpdxElement": "SPDXRef-Package-quality-js-4e63bffe7e7d90329347",
       "comment": "quality-js; development-tool-input"
     },
     {
