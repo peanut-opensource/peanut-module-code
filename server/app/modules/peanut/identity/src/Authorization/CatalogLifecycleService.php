@@ -39,7 +39,7 @@ final readonly class CatalogLifecycleService
     }
 
     /** Owners reserved for the platform, host and instance, not Module lifecycle. */
-    public const NON_MODULE_OWNERS = ['core', 'platform', 'peanut.admin', 'instance.tenant', 'instance.platform', 'member', 'installation'];
+    public const NON_MODULE_OWNERS = ['core', 'platform', 'application', 'peanut.admin', 'instance.tenant', 'instance.platform', 'member', 'installation'];
 
     /**
      * 已授权部署清单的首次登记；重复只接受相同且活动的身份，不能借重装覆盖版本或复活停用项。

@@ -109,6 +109,7 @@
       categories.value = [{ id: 0, name: '全部', image: '', sort: 0 }, ...list];
     } catch {
       if (generation !== categoryGeneration) return;
+      categories.value = [];
       categoriesError.value = '分类加载失败，请重试';
     } finally {
       if (generation === categoryGeneration) loadingCategories.value = false;
@@ -129,6 +130,7 @@
       articles.value = data.lists;
     } catch {
       if (!isCurrent()) return;
+      articles.value = [];
       articlesError.value = '资讯加载失败，请重试';
     } finally {
       if (isCurrent()) loadingArticles.value = false;

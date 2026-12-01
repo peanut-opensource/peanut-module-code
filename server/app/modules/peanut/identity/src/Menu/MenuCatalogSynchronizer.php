@@ -15,7 +15,7 @@ final readonly class MenuCatalogSynchronizer
 
     public function __construct(private \PeanutAdmin\Kernel\Menu\MenuCatalogRepository $repository) {}
 
-    /** Return whether the native synchronization changed an authored direct API binding. */
+    /** Return whether the authored direct grants changed. */
     public function synchronize(
         CompiledModuleRegistry $registry,
         ?string $menuStep = null,
@@ -25,11 +25,17 @@ final readonly class MenuCatalogSynchronizer
         $hostDefaults = CoreMenuCatalog::tenantOperationDefaults();
         $directDefaults = [];
         $memberDefaults = ['core.workbench.index' => true];
+        $moduleCapabilities = [];
         $legacyPlatform = (new \PeanutAdmin\Modules\Identity\Platform\Authorization\PlatformRoleDirectGrantStore())->source() === 'legacy';
         $definitions = [...CoreMenuCatalog::definitions($legacyPlatform), ...CoreMenuCatalog::platformPrerequisiteOperations(), ...$platformActions];
         foreach ($registry->menus as $menu) {
             $definition = $this->definition($menu);
             $definitions[] = $definition;
+            if (($menu['capabilities'] ?? []) !== []) {
+                $moduleCapabilities[$definition->key] = [
+                    'module' => $definition->moduleKey, 'keys' => $menu['capabilities'],
+                ];
+            }
             if (array_key_exists('api_bindings', $menu)) {
                 $directDefaults[$definition->key] = [
                     'definition' => $definition,
@@ -72,14 +78,79 @@ final readonly class MenuCatalogSynchronizer
             ));
         }
 
-        if ($menuStep === self::MENU_STEP_CATALOG || $directDefaults === []) {
+        if ($menuStep === self::MENU_STEP_CATALOG) {
             return false;
         }
+        $capabilitiesChanged = $this->synchronizeModuleCapabilities($registry->moduleKeys(), $moduleCapabilities);
         return $this->synchronizeTenantOperationDefaults(
             $directDefaults,
             $memberDefaults,
             array_column($definitions, 'key'),
-        );
+        ) || $capabilitiesChanged;
+    }
+
+    /** @param list<string> $moduleKeys
+     * @param array<string,array{module:string,keys:list<string>}> $declarations
+     */
+    private function synchronizeModuleCapabilities(array $moduleKeys, array $declarations): bool
+    {
+        if ($moduleKeys === []) {
+            return false;
+        }
+        // Include retired or customized nodes whose declaration disappeared in this module revision.
+        $menus = Db::name('system_menu')->where('scope', 'tenant')->where('source', 'module')
+            ->whereIn('module_key', $moduleKeys)
+            ->where(static function ($query) use ($declarations, $moduleKeys): void {
+                $query->whereIn('id', static fn($previous) => $previous->name('tenant_node_capability')
+                    ->whereIn('module_key', $moduleKeys)->where('is_authored', 1)->field('menu_id'))
+                    ->whereOr('key', 'in', array_keys($declarations));
+            })->field('id,key,module_key,status')->order('id')->lock(true)->select()->toArray();
+        $expected = [];
+        foreach ($menus as $menu) {
+            $key = $menu['key'];
+            if (isset($declarations[$key]) && $menu['status'] === 'active'
+                && $menu['module_key'] === $declarations[$key]['module']) {
+                $expected[$menu['id']] = array_fill_keys($declarations[$key]['keys'], true);
+                unset($declarations[$key]);
+            }
+        }
+        if ($declarations !== []) {
+            throw new ModuleException('MENU_CAPABILITY_NODE_MISSING', 'A module capability references an unavailable tenant node.');
+        }
+        if ($menus === []) {
+            return false;
+        }
+
+        $existing = Db::name('tenant_node_capability')->whereIn('menu_id', array_column($menus, 'id'))
+            ->field('menu_id,capability_key,module_key,is_authored')->order('menu_id,capability_key')->lock(true)->select()->toArray();
+        $owners = array_column($menus, 'module_key', 'id');
+        $removed = [];
+        foreach ($existing as $row) {
+            $id = $row['menu_id'];
+            $key = $row['capability_key'];
+            if (isset($expected[$id][$key])) {
+                if ($row['module_key'] !== $owners[$id]) {
+                    throw new ModuleException('MODULE_REGISTRY_CONFLICT', "The stored capability {$key} belongs to another module.");
+                }
+                // Preserve independently configured or migrated edges, including an identical grant.
+                unset($expected[$id][$key]);
+            } elseif ((int) $row['is_authored'] === 1) {
+                $removed[$id][] = $key;
+            }
+        }
+        foreach ($removed as $id => $keys) {
+            Db::name('tenant_node_capability')->where('menu_id', $id)->where('is_authored', 1)->whereIn('capability_key', $keys)->delete();
+        }
+        $added = [];
+        foreach ($expected as $id => $keys) {
+            foreach (array_keys($keys) as $key) {
+                $added[] = ['menu_id' => $id, 'capability_key' => $key, 'module_key' => $owners[$id], 'is_core' => 0, 'is_authored' => 1];
+            }
+        }
+        if ($added !== []) {
+            Db::name('tenant_node_capability')->insertAll($added);
+        }
+        return $removed !== [] || $added !== [];
     }
 
     /** @param array<string,array{definition:\PeanutAdmin\Kernel\Menu\MenuDefinition,apisByOwner:array<string,list<array{string,string}>>,capabilities?:list<string>}> $defaults */

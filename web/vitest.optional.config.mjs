@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -15,9 +15,16 @@ if (!selectedCore)
 const coreRoot = resolve(selectedCore);
 // Use the same two virtual manifests as the installed Admin build, not a
 // hand-written empty registry: tests must consume the current modules.lock.
+const manifest = resolve(root, '../.peanut/application-manifest.json');
+const edition = existsSync(manifest)
+  ? JSON.parse(readFileSync(manifest, 'utf8')).application.edition
+  : 'multi-tenant';
+const installed = JSON.parse(readFileSync(resolve(root, '../modules.lock'), 'utf8')).modules;
+const workflowInstalled = installed.some((module) => module.key === 'peanut.workflow' &&
+  module.frontend?.some((client) => client.client_key === 'admin-web'));
 const nativeAppConfig = createBaseConfig(
-  { command: 'build', mode: 'multi-tenant', isPreview: false },
-  { VITE_DEPLOYMENT_MODE: 'multi-tenant' }
+  { command: 'build', mode: edition, isPreview: false },
+  { VITE_DEPLOYMENT_MODE: edition }
 );
 const applicationManifests = (nativeAppConfig.plugins || []).filter((plugin) =>
   [
@@ -89,7 +96,7 @@ export default {
     environment: 'node',
     include: [
       'tests/Crud/*.spec.ts',
-      'tests/Modules/PeanutWorkflow/{editor-state,transport}.test.mjs',
+      ...(workflowInstalled ? ['tests/Modules/PeanutWorkflow/{editor-state,transport}.test.mjs'] : []),
       'src/directive/permission/index.spec.ts',
       'src/modules/peanut-file/optional-runtime/tests/**/*.spec.ts',
       'src/modules/peanut-import-export/optional-runtime/tests/**/*.spec.ts',
