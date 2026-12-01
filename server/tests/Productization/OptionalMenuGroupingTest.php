@@ -209,8 +209,19 @@ try {
     $applier->apply($registry, ['peanut.article']);
     optionalMenuExpect($pdo->query("SELECT id,name,parent_key FROM pa_system_menu WHERE `key`='peanut.article.articles' AND status='active'")->fetch(PDO::FETCH_ASSOC) === $customized, 'Reinstall lost customized Article presentation or ID');
     $applier->apply($registry);
+    $customMenus = new MenuAdministrationService();
+    $customMenus->createCustom(['key' => 'custom.fixture-group', 'type' => 'group', 'name' => 'Fixture group']);
+    $customMenus->createCustom(['key' => 'custom.fixture-page', 'type' => 'page', 'name' => 'Fixture page',
+        'parent_key' => 'custom.fixture-group', 'paths' => '/fixture-page', 'component' => 'fixture/page']);
+    $customRows = static fn(): array => $pdo->query("SELECT id,`key`,parent_key,status FROM pa_system_menu
+        WHERE module_key='application' AND source='custom' AND `key` IN ('custom.fixture-group','custom.fixture-page')
+        ORDER BY `key`")->fetchAll(PDO::FETCH_ASSOC);
+    $beforeSync = $customRows();
+    optionalMenuExpect(array_column($beforeSync, 'status') === ['active', 'active']
+        && $beforeSync[1]['parent_key'] === 'custom.fixture-group', 'Custom parent and child were not created');
     $snapshot = $management->records();
     $applier->apply($registry);
+    optionalMenuExpect($customRows() === $beforeSync, 'Full registry reconciliation retired the application custom menu tree');
     optionalMenuExpect($management->records() === $snapshot, 'Repeated reconcile changed optional menu presentation or identities');
     echo 'OPTIONAL_MENU_GROUPING_OK assertions=' . $assertions . ' real_mysql=true modules=22 declared_pages=32' . PHP_EOL;
 } finally {
