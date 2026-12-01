@@ -120,6 +120,14 @@ final class BusinessEvidenceTest extends TestCase
         $authorization = $this->createStub(AdminAuthorizationQuery::class);
         $authorization->method('principal')->willReturnCallback(fn(TenantContext $context): AdminPrincipal => AdminPrincipal::fromArray([
             'id' => $context->memberId, 'account_id' => $context->accountId, 'tenant_id' => $context->tenantId]));
+        $authorization->method('allowsEndpoint')->willReturnCallback(
+            function (TenantContext $context, AdminPrincipal $principal, string $method, string $path, string $permission): bool {
+                $this->filePermissionChecks[] = $permission;
+                return $method === 'GET'
+                    && in_array($path, ['/adminapi/v1/file/file/lists', '/adminapi/v1/file/file/assets'], true)
+                    && !in_array($permission, $this->deniedPermissions, true);
+            },
+        );
         $authorization->method('decide')->willReturnCallback(function ($context, $principal, string $permission): PermissionDecision {
             $this->filePermissionChecks[] = $permission;
             return in_array($permission, $this->deniedPermissions, true)
@@ -583,10 +591,13 @@ final class BusinessEvidenceTest extends TestCase
             $first = $this->store()->fileKey;
             $missing = str_repeat('A', 26);
             $this->deniedPermissions = ['peanut.file.list'];
+            $this->filePermissionChecks = [];
             $this->denied(fn() => $this->storage->resolvePreviewPage($this->actor, [$missing, $first], null), 'FILE_NOT_FOUND');
             self::assertSame(0, $this->fileDecisionBatches);
+            self::assertSame([], $this->filePermissionChecks);
             $this->denied(fn() => $this->storage->resolvePreviewPage($this->actor, [$first, $missing], null), 'FILE_ACCESS_DENIED');
-            self::assertSame(1, $this->fileDecisionBatches);
+            self::assertSame(0, $this->fileDecisionBatches);
+            self::assertSame(['peanut.file.list', 'peanut.file.list'], $this->filePermissionChecks);
         });
     }
 
@@ -773,6 +784,39 @@ final class BusinessEvidenceTest extends TestCase
                 self::assertSame(0, Db::name('file_delivery_grant')->count());
             });
         });
+    }
+
+    public function testDocumentCaptureReplaysTheSameRequestOnlyWithOriginalPermissionAndTenantOwnership(): void
+    {
+        $requestId = 'synthetic-media-capture';
+        $sha = hash_file('sha256', $this->root . '/source.txt');
+        $source = $this->within(fn(): array => $this->storage->storePath(
+            1, 11, 'document.resource', $this->root . '/source.txt', 'source.txt', 'text/plain',
+        ));
+        $key = $source['file_key'];
+        $revision = (int) Db::name('file_object')->where('tenant_id', 1)->where('file_key', $key)->value('revision');
+        self::assertGreaterThan(0, $revision);
+        $capture = fn(TenantContext $actor): array => $this->storage->captureForDocument($actor, $key, $sha, $revision, $requestId);
+
+        $this->within(function () use ($capture, $key, $sha): void {
+            $this->deniedPermissions = ['peanut.file.download-original'];
+            self::assertFalse($this->storage->resolveAuthorized($this->actor, $key, 'preview')['can_download_original']);
+            $this->denied(fn() => $capture($this->actor), 'FILE_ACCESS_DENIED');
+            self::assertSame(0, Db::name('file_immutable_snapshot')->count());
+
+            $this->deniedPermissions = [];
+            $captured = $capture($this->actor);
+            self::assertSame($key, $captured['source_file_key']);
+            self::assertSame($sha, $captured['sha256']);
+            self::assertSame($captured, $capture($this->actor));
+            self::assertSame(1, Db::name('file_immutable_snapshot')->count());
+        });
+
+        $otherTenant = $this->actor(2, 201, 21);
+        $this->within(function () use ($capture, $otherTenant): void {
+            $this->denied(fn() => $capture($otherTenant), 'FILE_SNAPSHOT_SOURCE_CHANGED');
+            self::assertSame(1, Db::name('file_immutable_snapshot')->count());
+        }, $otherTenant);
     }
 
     public function testFixedSnapshotKeepsSensitivePreviewDenialsInOrder(): void
