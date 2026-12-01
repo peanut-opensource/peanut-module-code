@@ -84,8 +84,8 @@ jobs:
                   'DB_HOST=127.0.0.1', "DB_PORT=$port", "DB_NAME=$schema",
                   'DB_USER=identity_ci', "DB_PASS=$password", 'DB_PREFIX=pa_',
                   'JWT_SECRET=' . bin2hex(random_bytes(32)),
-                  'ADMIN_INITIAL_EMAIL=ci-owner@example.test', 'ADMIN_INITIAL_PASSWORD=' . bin2hex(random_bytes(16)),
-                  'PLATFORM_INITIAL_EMAIL=ci-platform@example.test', 'PLATFORM_INITIAL_PASSWORD=' . bin2hex(random_bytes(16)),
+                  'ADMIN_INITIAL_EMAIL=ci-owner@example.test', 'ADMIN_INITIAL_PASSWORD=Owner1!' . bin2hex(random_bytes(12)),
+                  'PLATFORM_INITIAL_EMAIL=ci-platform@example.test', 'PLATFORM_INITIAL_PASSWORD=Platform1!' . bin2hex(random_bytes(10)),
               ];
               if (file_put_contents("server/.env.ci-$scenario", implode(PHP_EOL, $config) . PHP_EOL) === false) {
                   throw new RuntimeException('CI environment could not be written');
