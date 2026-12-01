@@ -285,6 +285,8 @@
       applyDecorationPageMeta(decorate.value);
     } catch {
       if (requestGeneration !== generation) return;
+      articles.value = [];
+      decorate.value = null;
       error.value = '首页加载失败，请重试';
     } finally {
       if (requestGeneration === generation) loading.value = false;
