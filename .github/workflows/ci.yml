@@ -99,19 +99,27 @@ jobs:
           PHP_APP_DEBUG: 'true'
           PHP_DEPLOYMENT_MODE: multi-tenant
         run: printf '%s\n' '{"operation":"compile","arguments":[]}' | php server/module
+      - name: Prepare native storage layout
+        run: python3 server/docker/scripts/migrate-storage-layout.py "$GITHUB_WORKSPACE/server"
       - name: Verify native first installation
         env:
           PHP_ENV_NAME: ci-fresh
         run: |
+          set -o pipefail
           php scripts/run-php-test "--env-file=$GITHUB_WORKSPACE/server/.env.ci-fresh" \
-            server/tests/Modules/Official/Identity/Database/IdentityLicenseMigrationMysqlTest.php -- fresh
+            server/tests/Modules/Official/Identity/Database/IdentityLicenseMigrationMysqlTest.php -- fresh \
+            | tee "$RUNNER_TEMP/identity-mysql-fresh.log"
+          grep -Eq '^Identity [0-9.]+ fresh migration PASS on MySQL 8[.]4[.][0-9]+$' "$RUNNER_TEMP/identity-mysql-fresh.log"
       - name: Verify native forward migration
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         env:
           PHP_ENV_NAME: ci-upgrade
         run: |
+          set -o pipefail
           php scripts/run-php-test "--env-file=$GITHUB_WORKSPACE/server/.env.ci-upgrade" \
-            server/tests/Modules/Official/Identity/Database/IdentityLicenseMigrationMysqlTest.php -- upgrade
+            server/tests/Modules/Official/Identity/Database/IdentityLicenseMigrationMysqlTest.php -- upgrade \
+            | tee "$RUNNER_TEMP/identity-mysql-upgrade.log"
+          grep -Eq '^Identity [0-9.]+ upgrade migration PASS on MySQL 8[.]4[.][0-9]+$' "$RUNNER_TEMP/identity-mysql-upgrade.log"
       - name: Clear job-local environment files
         if: always()
         run: rm -f -- server/.env.ci-fresh server/.env.ci-upgrade
