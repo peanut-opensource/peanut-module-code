@@ -2,6 +2,11 @@ name: CI
 
 on:
   workflow_dispatch:
+    inputs:
+      identity_mysql:
+        description: Verify Identity fresh installation and forward migration on isolated MySQL
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -27,3 +32,94 @@ jobs:
         run: ./scripts/phpstan-tenant-guard
       - name: Check PHP types and unused private code
         run: ./scripts/phpstan-quality
+
+  identity-mysql:
+    if: inputs.identity_mysql
+    name: Identity fresh and forward migration / MySQL 8.4
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4.10@sha256:c831a0f11348d402b43d77453e17d770be2eef356615a2823fe0f5a0d6c8b9af
+        env:
+          MYSQL_ROOT_PASSWORD: identity_ci_root_only
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pidentity_ci_root_only"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3.24'
+          extensions: bcmath, ctype, curl, dom, fileinfo, filter, hash, iconv, json, mbstring, openssl, pdo, pdo_mysql, sodium, tokenizer, zip
+          coverage: none
+      - name: Install locked backend dependencies
+        run: |
+          scripts/project-composer prepare
+          scripts/project-composer --working-dir=server install --no-interaction --no-progress --prefer-dist --no-scripts
+      - name: Configure two empty job-local schemas
+        env:
+          CI_MYSQL_PORT: ${{ job.services.mysql.ports[3306] }}
+        run: |
+          php <<'PHP'
+          <?php
+          $port = (int) getenv('CI_MYSQL_PORT');
+          $pdo = new PDO("mysql:host=127.0.0.1;port=$port;charset=utf8mb4", 'root', 'identity_ci_root_only');
+          $password = bin2hex(random_bytes(16));
+          $pdo->exec("CREATE USER 'identity_ci'@'%' IDENTIFIED BY " . $pdo->quote($password));
+          umask(0077);
+          foreach (['fresh', 'upgrade'] as $scenario) {
+              $schema = 'peanut_identity_migration_' . $scenario;
+              $pdo->exec("CREATE DATABASE `$schema` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci");
+              $pdo->exec("GRANT ALL PRIVILEGES ON `$schema`.* TO 'identity_ci'@'%'");
+              $config = [
+                  'APP_ENV=development', 'APP_DEBUG=false', 'DEPLOYMENT_MODE=multi-tenant',
+                  'DB_HOST=127.0.0.1', "DB_PORT=$port", "DB_NAME=$schema",
+                  'DB_USER=identity_ci', "DB_PASS=$password", 'DB_PREFIX=pa_',
+                  'JWT_SECRET=' . bin2hex(random_bytes(32)),
+                  'ADMIN_INITIAL_EMAIL=ci-owner@example.test', 'ADMIN_INITIAL_PASSWORD=Owner1!' . bin2hex(random_bytes(12)),
+                  'PLATFORM_INITIAL_EMAIL=ci-platform@example.test', 'PLATFORM_INITIAL_PASSWORD=Platform1!' . bin2hex(random_bytes(10)),
+              ];
+              if (file_put_contents("server/.env.ci-$scenario", implode(PHP_EOL, $config) . PHP_EOL) === false) {
+                  throw new RuntimeException('CI environment could not be written');
+              }
+          }
+          PHP
+      - name: Compile selected native modules
+        id: compile
+        env:
+          PHP_APP_ENV: development
+          PHP_APP_DEBUG: 'true'
+          PHP_DEPLOYMENT_MODE: multi-tenant
+        run: printf '%s\n' '{"operation":"compile","arguments":[]}' | php server/module
+      - name: Prepare native storage layout
+        run: python3 server/docker/scripts/migrate-storage-layout.py "$GITHUB_WORKSPACE/server"
+      - name: Verify native first installation
+        env:
+          PHP_ENV_NAME: ci-fresh
+        run: |
+          set -o pipefail
+          php scripts/run-php-test "--env-file=$GITHUB_WORKSPACE/server/.env.ci-fresh" \
+            server/tests/Modules/Official/Identity/Database/IdentityLicenseMigrationMysqlTest.php -- fresh \
+            | tee "$RUNNER_TEMP/identity-mysql-fresh.log"
+          grep -Eq '^Identity [0-9.]+ fresh migration PASS on MySQL 8[.]4[.][0-9]+$' "$RUNNER_TEMP/identity-mysql-fresh.log"
+      - name: Verify native forward migration
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        env:
+          PHP_ENV_NAME: ci-upgrade
+        run: |
+          set -o pipefail
+          php scripts/run-php-test "--env-file=$GITHUB_WORKSPACE/server/.env.ci-upgrade" \
+            server/tests/Modules/Official/Identity/Database/IdentityLicenseMigrationMysqlTest.php -- upgrade \
+            | tee "$RUNNER_TEMP/identity-mysql-upgrade.log"
+          grep -Eq '^Identity [0-9.]+ upgrade migration PASS on MySQL 8[.]4[.][0-9]+$' "$RUNNER_TEMP/identity-mysql-upgrade.log"
+      - name: Clear job-local environment files
+        if: always()
+        run: rm -f -- server/.env.ci-fresh server/.env.ci-upgrade
