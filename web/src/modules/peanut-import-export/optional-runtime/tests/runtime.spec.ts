@@ -497,14 +497,18 @@ describe('CSV error report preview and original download', () => {
 
   it('aborts an in-flight preview on dispose rather than rendering a stale report', async () => {
     const deferredResponse = deferred<Response>();
-    let signal: AbortSignal | null = null;
+    const signals: AbortSignal[] = [];
     const runtime = createImportExportRuntime({
-      transport: transport(async (_key, incoming) => { signal = incoming; return deferredResponse.promise; }),
+      transport: transport(async (_key, incoming) => {
+        signals.push(incoming);
+        return deferredResponse.promise;
+      }),
       canRead: () => true, canCreate: () => false, canCancel: () => false,
     });
     const pending = runtime.previewErrors(errorFileKey);
     runtime.dispose();
-    expect(signal?.aborted).toBe(true);
+    expect(signals).toHaveLength(1);
+    expect(signals[0].aborted).toBe(true);
     deferredResponse.resolve(new Response(report, { headers: { 'content-type': 'text/csv' } }));
     await pending;
     expect(runtime.state.errorPreview).toBeNull();
