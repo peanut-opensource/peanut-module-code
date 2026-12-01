@@ -45,7 +45,7 @@ function memberUploadInstalledAssertions(
     expectMemberUpload((int) $principal->fetchColumn() === 1, 'host member does not match the installed database');
     $serverRoot = rtrim($app->getRootPath(), '/');
     $routeSource = (string) file_get_contents($serverRoot . '/app/modules/peanut/file/route/app.php');
-    $uploadRoute = "Route::post('upload/image', [ApiUploadController::class, 'image'])";
+    $uploadRoute = "Route::post('v1/file/upload/image', [ApiUploadController::class, 'image'])";
     expectMemberUpload(substr_count($routeSource, $uploadRoute) === 1, 'member upload route is missing or duplicated');
     // Indentation is formatting; the ordered identity and Module middleware remain mandatory.
     $middlewareRouteSource = preg_replace('/\R[ \t]+(?=->middleware\()/', "\n", $routeSource);

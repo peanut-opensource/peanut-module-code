@@ -36,13 +36,9 @@
         }
     },
     "installation_migrations": {
-        "server/database/installation/20261101020000_initial_scaffold_baseline.php": "f09d9c2f71169aba7054319cd0d8d7008cbc76d726bbf918a496582bf8c70675",
-        "server/database/migrations/20261103230000_unify_module_installation.php": "5e0b994e51c401dd8abb9a82db82efa8fbf8c39682d3acd20e099f5d409256dc",
-        "server/database/migrations/20261103235000_remove_retired_transaction_setting.php": "6ae6e84f2c3d5d29919a21377f01ae942765141bd9d46a0c6280d55a84622f4d",
-        "server/database/migrations/20261103235500_remove_unchanged_host_examples.php": "e5aa0df3c21c64d95641a3894954336b9e081c37592f9ca136a2c6ba564d18c1",
-        "server/database/schema/baseline-data.sql": "6afda1a08f185862be9e94eddd15d77ac3ca24ff9825a24c0841a4132f825931",
-        "server/database/schema/baseline-schema.sql": "afcc0bd5ccc908fc1839dc888185795fb7b0a55621d2137f1563bade89dc8cbd",
-        "server/database/seeds/InitialSeeder.php": "f4f313ff18146d63647b012dc20071c9a72c4a81d5a2123b0284a8469888c575"
+        "server/database/installation/20261101020000_initial_scaffold_baseline.php": "69fe9610e0ded6e2046e08c04f81339a696b8e3d16cdcaab6ff2a3cf6af3c386",
+        "server/database/schema/baseline-schema.sql": "faffc5cc2fe5f71b9795d1d597c02444d4fb1a6e3c0b101ea25a953a28353f22",
+        "server/database/seeds/InitialSeeder.php": "b3a0da8b67579249ce6d9873cc7d232dfddffbc8dd14c59d512138804d13afd3"
     },
     "template": {
         "version": "5.1.18-rc.63",
@@ -80,8 +76,8 @@
         "baseline_root": ".peanut/scaffold-baseline/5.1.18-rc.63/files"
     },
     "digests": {
-        "managed_tree_sha256": "7462dcfa8c85c885531e8296c83fc13de6431c2f7d3338a7fd9f2ca54d79e196",
-        "app_owned_tree_sha256": "58be0cc9c1b46c968ef7abc35d658eda6dca021047c5c62bdebccf15bac520b7"
+        "managed_tree_sha256": "8d1e4df81cb555a303ad8a3599624a2ed0b61e7d5b776b3de1c980fe512f1721",
+        "app_owned_tree_sha256": "3ae4bedb9f14fbb592884d66e8e51f717cf8c5e21d1d57f37be93daf86175e0b"
     },
     "files": [
         {
@@ -207,7 +203,7 @@
         },
         {
             "path": "RELEASE_METADATA.json",
-            "sha256": "3dcf06323a514364f41828eec64321495e27df6ca0b046b3cef8b2daf4b98075",
+            "sha256": "c6d52949471be62da5484783ca50e8df267d91a75f441fb324df92d3baf22d99",
             "mode": 420,
             "classification": "generated-managed",
             "owner": "scaffold",
@@ -218,7 +214,7 @@
         },
         {
             "path": "RELEASE_SBOM.spdx.json",
-            "sha256": "3f930c7dbe3d7733ee6778f9e8d84488b80354397956951d5242122e24e6c18f",
+            "sha256": "80e776de57925a63a62b6f4102659da097277424e1ec66eebb1f2fc6cb89e36c",
             "mode": 420,
             "classification": "generated-managed",
             "owner": "scaffold",
@@ -237,7 +233,7 @@
         },
         {
             "path": "THIRD_PARTY_NOTICES.md",
-            "sha256": "d79a77180048f4b9547c3c146fae4ba5edf456c587f0bdf4f5b05b707b733ee9",
+            "sha256": "d9981a4442260af96342db49b656985e444573862d1c0233c609ceb077066c89",
             "mode": 420,
             "classification": "generated-managed",
             "owner": "scaffold",
@@ -820,13 +816,13 @@
         },
         {
             "path": "modules.lock",
-            "sha256": "271a2715acf7b80d1e88697ebb4db1314e8b824e6f21bf1cfdfd32fda7201661",
+            "sha256": "fc96f181929b9659cd0b333439b0a07f44af788c5e857f700fb587493a7c1138",
             "mode": 420,
             "classification": "managed",
             "owner": "scaffold",
             "source": "modules.lock",
             "baseline_path": ".peanut/scaffold-baseline/5.1.18-rc.63/files/modules.lock",
-            "baseline_sha256": "271a2715acf7b80d1e88697ebb4db1314e8b824e6f21bf1cfdfd32fda7201661",
+            "baseline_sha256": "fc96f181929b9659cd0b333439b0a07f44af788c5e857f700fb587493a7c1138",
             "baseline_mode": 420
         },
         {
@@ -949,7 +945,7 @@
         },
         {
             "path": "pc/package.json",
-            "sha256": "203e981b71f37bf8c7c4f178057c8fd1bf2546d0eadaaa750998993e778ba527",
+            "sha256": "d3b477fe182dc105d4594877718e543d445c656236071eef705fe08d952e5e80",
             "mode": 420,
             "classification": "managed",
             "owner": "scaffold",
@@ -993,7 +989,7 @@
         },
         {
             "path": "pc/pnpm-lock.yaml",
-            "sha256": "f1d71fd55e206166130b2dcc262f7eeb3e92e70c1a978bb674bfdfc064cdfe81",
+            "sha256": "57187ade0fdf390fd2885d16b712e1aea264abe304fc43378417b3c318f49160",
             "mode": 420,
             "classification": "managed",
             "owner": "scaffold",
@@ -1323,7 +1319,7 @@
         },
         {
             "path": "platform/package.json",
-            "sha256": "9e2657b095b5dacdf923546a13993d979bc0233b2fa4db98d3deec2f6aa13a8a",
+            "sha256": "6b604966b42da0eb5339ac3ea3c9dddb8035a869ff376bf21e6d9dce028f9fcd",
             "mode": 420,
             "classification": "managed",
             "owner": "scaffold",
@@ -1334,7 +1330,7 @@
         },
         {
             "path": "platform/pnpm-lock.yaml",
-            "sha256": "d3e0f9b4c65606f2c8c61f764860e9666800e346be7cb8fc73cc377736744344",
+            "sha256": "25181d6a424421b067596cab33dbc3daa959a592ac9bfa383f0cc38b47f41c7d",
             "mode": 420,
             "classification": "managed",
             "owner": "scaffold",
@@ -7541,7 +7537,7 @@
         },
         {
             "path": "server/app/modules/peanut/identity/src/Menu/CoreMenuCatalog.php",
-            "sha256": "78a45466e8a8315b1c9610118444c39c0c4fbdc1a56cc63030ba22f1e1af0fe7",
+            "sha256": "5dc8b4c415f90efca1c62d999d6a3d3be9f8e67931a23ec01bef002bb124cd75",
             "mode": 420,
             "classification": "app-owned",
             "owner": "application",
@@ -11679,11 +11675,14 @@
         },
         {
             "path": "server/database/installation/20261101020000_initial_scaffold_baseline.php",
-            "sha256": "f09d9c2f71169aba7054319cd0d8d7008cbc76d726bbf918a496582bf8c70675",
+            "sha256": "69fe9610e0ded6e2046e08c04f81339a696b8e3d16cdcaab6ff2a3cf6af3c386",
             "mode": 420,
-            "classification": "app-owned",
-            "owner": "application",
-            "source": "server/database/installation/20261101020000_initial_scaffold_baseline.php"
+            "classification": "managed",
+            "owner": "scaffold",
+            "source": "server/database/installation/20261101020000_initial_scaffold_baseline.php",
+            "baseline_path": ".peanut/scaffold-baseline/5.1.18-rc.63/files/server/database/installation/20261101020000_initial_scaffold_baseline.php",
+            "baseline_sha256": "69fe9610e0ded6e2046e08c04f81339a696b8e3d16cdcaab6ff2a3cf6af3c386",
+            "baseline_mode": 420
         },
         {
             "path": "server/database/migrations/.gitkeep",
@@ -11697,30 +11696,6 @@
             "baseline_mode": 420
         },
         {
-            "path": "server/database/migrations/20261103230000_unify_module_installation.php",
-            "sha256": "5e0b994e51c401dd8abb9a82db82efa8fbf8c39682d3acd20e099f5d409256dc",
-            "mode": 420,
-            "classification": "app-owned",
-            "owner": "application",
-            "source": "server/database/migrations/20261103230000_unify_module_installation.php"
-        },
-        {
-            "path": "server/database/migrations/20261103235000_remove_retired_transaction_setting.php",
-            "sha256": "6ae6e84f2c3d5d29919a21377f01ae942765141bd9d46a0c6280d55a84622f4d",
-            "mode": 420,
-            "classification": "app-owned",
-            "owner": "application",
-            "source": "server/database/migrations/20261103235000_remove_retired_transaction_setting.php"
-        },
-        {
-            "path": "server/database/migrations/20261103235500_remove_unchanged_host_examples.php",
-            "sha256": "e5aa0df3c21c64d95641a3894954336b9e081c37592f9ca136a2c6ba564d18c1",
-            "mode": 420,
-            "classification": "app-owned",
-            "owner": "application",
-            "source": "server/database/migrations/20261103235500_remove_unchanged_host_examples.php"
-        },
-        {
             "path": "server/database/resource-registry.php",
             "sha256": "46fb024f2cca89e0e9c32aba8039e351a7b56b77277899cfbf107bd2d52f6261",
             "mode": 420,
@@ -11732,20 +11707,15 @@
             "baseline_mode": 420
         },
         {
-            "path": "server/database/schema/baseline-data.sql",
-            "sha256": "6afda1a08f185862be9e94eddd15d77ac3ca24ff9825a24c0841a4132f825931",
-            "mode": 420,
-            "classification": "app-owned",
-            "owner": "application",
-            "source": "server/database/schema/baseline-data.sql"
-        },
-        {
             "path": "server/database/schema/baseline-schema.sql",
-            "sha256": "afcc0bd5ccc908fc1839dc888185795fb7b0a55621d2137f1563bade89dc8cbd",
+            "sha256": "faffc5cc2fe5f71b9795d1d597c02444d4fb1a6e3c0b101ea25a953a28353f22",
             "mode": 420,
-            "classification": "app-owned",
-            "owner": "application",
-            "source": "server/database/schema/baseline-schema.sql"
+            "classification": "managed",
+            "owner": "scaffold",
+            "source": "server/database/schema/baseline-schema.sql",
+            "baseline_path": ".peanut/scaffold-baseline/5.1.18-rc.63/files/server/database/schema/baseline-schema.sql",
+            "baseline_sha256": "faffc5cc2fe5f71b9795d1d597c02444d4fb1a6e3c0b101ea25a953a28353f22",
+            "baseline_mode": 420
         },
         {
             "path": "server/database/seed-demo-data.php",
@@ -11760,11 +11730,14 @@
         },
         {
             "path": "server/database/seeds/InitialSeeder.php",
-            "sha256": "f4f313ff18146d63647b012dc20071c9a72c4a81d5a2123b0284a8469888c575",
+            "sha256": "b3a0da8b67579249ce6d9873cc7d232dfddffbc8dd14c59d512138804d13afd3",
             "mode": 420,
-            "classification": "app-owned",
-            "owner": "application",
-            "source": "server/database/seeds/InitialSeeder.php"
+            "classification": "managed",
+            "owner": "scaffold",
+            "source": "server/database/seeds/InitialSeeder.php",
+            "baseline_path": ".peanut/scaffold-baseline/5.1.18-rc.63/files/server/database/seeds/InitialSeeder.php",
+            "baseline_sha256": "b3a0da8b67579249ce6d9873cc7d232dfddffbc8dd14c59d512138804d13afd3",
+            "baseline_mode": 420
         },
         {
             "path": "server/docker/.env.example",
@@ -12153,7 +12126,7 @@
         },
         {
             "path": "server/generated/api-catalog.json",
-            "sha256": "d0d759403cf19df5dfa09a41bc47851af4103bb6fcf61e7b3a0256ade6bb428b",
+            "sha256": "5a763835dda03115d38ca7d181c97ef48d0a20092db8e7e5adda37d61af2c875",
             "mode": 420,
             "classification": "managed",
             "owner": "scaffold",
@@ -12164,7 +12137,7 @@
         },
         {
             "path": "server/generated/openapi.json",
-            "sha256": "dce3f6fe7b4dd86d53a5a793a1ff964e458c9feb9b3fc9bf0366f8757367a700",
+            "sha256": "8b8f72c2aaaaf6a9d63e8b0221620b95d4c1af796414a527862478c00c9d32d3",
             "mode": 420,
             "classification": "managed",
             "owner": "scaffold",
@@ -12834,7 +12807,7 @@
         },
         {
             "path": "uniapp/package.json",
-            "sha256": "2c060360c55a43c1863a9f0d00ab5807e6ea60ef9fd541a270f6ffe87b147b32",
+            "sha256": "53611fe43d22d7dabb6b90bf1df989ef602423a31e69d5ccf02bf4053b488fd8",
             "mode": 420,
             "classification": "managed",
             "owner": "scaffold",
@@ -12867,7 +12840,7 @@
         },
         {
             "path": "uniapp/pnpm-lock.yaml",
-            "sha256": "61c68d96d2bbacbc0e1b7f9a6b31dfb5f090d82028744e79e00be2efe0374468",
+            "sha256": "8c54eca06e8855c6762ee86d314d51cb36101e4d1111d9b9ad38f2716fcb049c",
             "mode": 420,
             "classification": "managed",
             "owner": "scaffold",
@@ -13593,7 +13566,7 @@
         },
         {
             "path": "web/package.json",
-            "sha256": "f51dbfcd05802d1d43d1ff511f7225e998476ffb9a5eab388c50a2fefac86778",
+            "sha256": "5f6d7b608aa8eb907d8d948de279d4161d8e17473191febc3d73c48751a039ee",
             "mode": 420,
             "classification": "managed",
             "owner": "scaffold",
@@ -13604,7 +13577,7 @@
         },
         {
             "path": "web/pnpm-lock.yaml",
-            "sha256": "949693e349ef64631662802e87bc11b7f0e5ab6cd3f95c2f0a22fca77b820104",
+            "sha256": "cdf3616f559622fe2ce5f4584f378766a15e59c9e858c9f3e88f0d91bbaeabc5",
             "mode": 420,
             "classification": "managed",
             "owner": "scaffold",
@@ -14605,7 +14578,7 @@
         },
         {
             "path": "web/src/generated/openapi.d.ts",
-            "sha256": "c3ca9208c003f8b49c6728cd5cef83ec59848e1519659515a91e7d6a87f8e0b8",
+            "sha256": "67b5a81afdd8b01876557df3253418cf6594cbec50a0aed92551b600d75d2a1a",
             "mode": 420,
             "classification": "managed",
             "owner": "scaffold",
@@ -17223,8 +17196,8 @@
         "source": "official"
     },
     "last_scaffold_upgrade": {
-        "candidate": "scaffold-9c66255748fc2bb1ee5c603a",
-        "from": "5.1.18-rc.40",
+        "candidate": "scaffold-356c82d715ea63789752a2ab",
+        "from": "5.1.18-rc.63",
         "to": "5.1.18-rc.63",
         "edition_profile_sha256": "c6a2991cf52f79b0055b0aa1707ca9bfefd09f75f9f611b37da24c4410fed50e",
         "tenant_bootstrap": {

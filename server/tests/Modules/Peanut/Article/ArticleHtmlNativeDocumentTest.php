@@ -90,6 +90,38 @@ SQL);
         self::assertSame(0, (int) $this->pdo->query('SELECT is_show FROM pa_article WHERE id=1')->fetchColumn());
     }
 
+    public function testEditorStaysReadableAfterWriteAccessIsRevoked(): void
+    {
+        $input = $this->input();
+        $result = $this->runAs(fn($ctx) => $this->service->htmlMigrate($ctx, new ArticleHtmlMigrationInput($input)));
+        $this->allowedEndpoints = ['GET /adminapi/v1/article/document/editor'];
+        $editor = $this->runAs(fn($ctx) => $this->service->editor($ctx, 1));
+        self::assertFalse($editor['can_edit']);
+        self::assertFalse($editor['capabilities']['canEdit']);
+        self::assertSame(1, $editor['state_seq']);
+        try {
+            $this->runAs(fn($ctx) => $this->native->saveSolo($ctx, $result['document_id'], 1, $input['structured_content'], 'readonly-save'));
+            self::fail('Read-only owner wrote the draft');
+        } catch (\app\common\exception\BusinessException $error) {
+            self::assertSame('ARTICLE_DOCUMENT_DENIED', $error->errorCode);
+        }
+        self::assertSame(1, (int) $this->pdo->query('SELECT state_seq FROM pa_document')->fetchColumn());
+    }
+
+    public function testCollaborativeEditorRequiresConnectionInAdditionToSave(): void
+    {
+        $input = $this->input();
+        $this->runAs(fn($ctx) => $this->service->htmlMigrate($ctx, new ArticleHtmlMigrationInput($input)));
+        $this->allowedEndpoints = ['GET /adminapi/v1/article/document/editor', 'POST /adminapi/v1/article/document/save'];
+        self::assertTrue($this->runAs(fn($ctx) => $this->service->editor($ctx, 1))['can_edit']);
+        $this->pdo->exec('UPDATE pa_document SET collaboration_enabled = 1');
+        $readonly = $this->runAs(fn($ctx) => $this->service->editor($ctx, 1));
+        self::assertFalse($readonly['can_edit']);
+        self::assertSame(1, $readonly['state_seq']);
+        $this->allowedEndpoints[] = 'POST /adminapi/v1/article/document/transport';
+        self::assertTrue($this->runAs(fn($ctx) => $this->service->editor($ctx, 1))['can_edit']);
+    }
+
     public function testNativeRollback(): void
     {
         $input = $this->input();

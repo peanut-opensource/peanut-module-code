@@ -23,6 +23,14 @@ function qualificationSource(string $root, string $relative): string
 }
 
 $root = dirname(__DIR__, 2);
+$prefixes = ['platform' => 'platformapi', 'adminapi' => 'adminapi', 'api' => 'api', 'installation' => 'installapi'];
+foreach (peanut_route_endpoint_inventory($root)['endpoints'] as $endpoint) {
+    $prefix = $prefixes[$endpoint['application']] ?? null;
+    qualificationExpect(
+        $prefix !== null && preg_match('~^/' . $prefix . '/v1/(?!api/v1/|v1/).+~D', $endpoint['path']) === 1,
+        'unexpected versioned route for ' . $endpoint['application'] . ' ' . $endpoint['method'] . ' ' . $endpoint['path'],
+    );
+}
 $sources = [];
 foreach ([
     'app_service' => 'app/AppService.php',
@@ -191,7 +199,7 @@ qualificationExpect(
     str_contains($sources['member_context'], 'new AuthenticatedMemberContext(')
         && !str_contains($sources['member_context'], 'ValidatedTenantSession')
         && !str_contains($sources['member_context'], 'TenantContext::fromValidatedSession')
-        && str_contains($sources['member_middleware'], '\app\common\execution\ConsumerExecutionContext::member(')
+        && str_contains($sources['member_middleware'], 'ConsumerExecutionContext::member(')
         && str_contains($sources['member_middleware'], 'ExecutionContextStore')
         && !str_contains($sources['member_middleware'], '$request->authenticatedMemberContext =')
         && !str_contains($sources['member_middleware'], '$request->tenantContext = $this->tenantContexts()'),
@@ -229,9 +237,9 @@ qualificationExpect(
     'Admin or anonymous member authentication bypasses Tenant entry resolution',
 );
 qualificationExpect(
-    str_contains($sources['routes'], "Route::get('search/hotLists'")
+    str_contains($sources['routes'], "Route::get('v1/search/hot-lists'")
         && str_contains($sources['routes'], "PublicTenantModuleMiddleware::class, 'peanut.hot-search.public-read', '', 'hot-search.lists'")
-        && str_contains($sources['routes'], "Route::get('index/policy'")
+        && str_contains($sources['routes'], "Route::get('v1/index/policy'")
         && substr_count($sources['routes'], "PublicTenantModuleMiddleware::class, 'peanut.decoration.public-read'") >= 6,
     'public hot-search or policy route is missing a Host-bound Tenant guard',
 );
@@ -329,8 +337,8 @@ qualificationExpect(
     'member JWT is missing key strength, lifetime, issuer/audience, or subject validation',
 );
 qualificationExpect(
-    str_contains($sources['menu_controller'], 'instanceMenuDenial()')
-        && str_contains($sources['system_controller'], 'instanceToolAccessDenial()'),
+    str_contains($sources['menu_controller'], '$this->assertInstanceToolAccess()')
+        && str_contains($sources['system_controller'], '$this->assertInstanceToolAccess()'),
     'Tenant Admin can still reach an instance-global control plane',
 );
 qualificationExpect(
@@ -338,15 +346,15 @@ qualificationExpect(
     'retired Tenant Admin storage controller remains available for accidental route registration',
 );
 qualificationExpect(
-    str_contains($sources['platform_storage_controller'], 'protected string $storageClass = StorageConfiguration::class')
+    str_contains($sources['platform_storage_controller'], 'protected readonly StorageConfiguration $storage')
         && str_contains($sources['file_module_provider'], 'StorageConfiguration::class => StorageConfigurationService::class')
         && str_contains($sources['platform_storage_controller'], '$this->platformContext === null')
         && str_contains($sources['admin_permissions'], 'use PeanutAdmin\\Modules\\Identity\\Platform\\InstanceControlPlanePolicy;')
         && str_contains($sources['admin_permissions'], 'InstanceControlPlanePolicy::isTenantAdminRoute')
         && str_contains($sources['admin_permissions'], 'InstanceControlPlanePolicy::tenantAdminPermissions()')
         && !is_file($root . '/app/common/service/platform/InstanceControlPlanePolicy.php')
-        && str_contains($sources['routes'], 'infrastructure/storage')
-        && !str_contains($sources['routes'], "Route::post('storage/setup'"),
+        && str_contains($sources['routes'], "PlatformStorageController::class, 'snapshot'")
+        && !str_contains($sources['routes'], "Route::post('v1/storage/setup'"),
     'instance storage control remains reachable from a Tenant Admin audience',
 );
 foreach ([
@@ -400,9 +408,9 @@ $matrix = [
     'crontab_task_import_export' => ['trusted_context' => true, 'sql_scope' => true, 'non_sql_namespace' => true, 'execution_recheck' => true],
     'tenant_module' => [
         'business_capabilities_have_explicit_tenant_policy' => true,
-        'reason' => 'Shared engines stay in Core; Module tenant access follows deployment policy and current plan/license, independently of member permissions.',
+        'reason' => 'Shared engines stay in Core; Module access requires an active installation and tenant. Consumer entry policies decide front-end access.',
         'optional_module_manifest_required' => true,
-        'optional_module_license_guard_required' => true,
+        'active_tenant_required' => true,
         'optional_module_guard_owner' => 'peanut-admin/core ModuleGuard plus permission catalog',
     ],
     'official_article_module' => [
@@ -433,21 +441,20 @@ qualificationExpect(
     str_contains($sources['module_manifest'], "'/module.json'")
         && str_contains($sources['module_availability'], 'assertDeployment(')
         && str_contains($sources['module_availability'], 'assertTenant(')
-        && str_contains($sources['module_runtime_repository'], '$this->entitlements->license($tenantId,')
-        && str_contains($sources['module_runtime_repository'], '$this->entitlements->planIncludesModule(')
-        && str_contains($sources['module_runtime_repository'], '$license === null || !')
+        && str_contains($sources['module_runtime_repository'], '$installation = $this->installation($moduleKey)')
+        && str_contains($sources['module_runtime_repository'], "(\$tenant['status'] ?? null) !== 'active'")
         && !str_contains($sources['module_runtime_repository'], 'pa_tenant_module')
         && str_contains($sources['deployed_module_registry'], "(\$tenant['enableable'] ?? null) !== true")
         && str_contains($sources['deployed_module_registry'], '!$compiled->isRequiredTenantFoundation($key)')
         && str_contains($sources['module_compiled_registry'], "(\$manifest->data['tenant']['enableable'] ?? null) === false"),
-    'optional Modules are not guarded by installed manifests and current Tenant plan/license',
+    'optional Module availability requires a matching installation and active Tenant',
 );
 // A license is only the ceiling. The actual member must also own an effective
 // permission; use the production bridge and API decision, not the retired fixture.
 qualificationExpect(
-    str_contains($sources['module_admin_bridge'], 'private TenantAuthorizationRepository $authorization')
+    str_contains($sources['module_admin_bridge'], 'private readonly TenantAuthorizationRepository $authorization')
         && str_contains($sources['module_admin_bridge'], '$this->authorization->permissions(')
-        && str_contains($sources['admin_permissions'], '$this->permissionPolicy->canAccess(false, $key, $registered, $owned)')
+        && str_contains($sources['admin_permissions'], '$this->permissionPolicy->canAccess(false, $required, $registered, $owned)')
         && str_contains($sources['admin_permissions'], "PermissionDecision::deny(\$endpoint['path'], 'API_PERMISSION_NOT_GRANTED')")
         && str_contains($sources['admin_permissions'], "PermissionDecision::deny(\$endpoint['path'], 'API_PREREQUISITE_NOT_GRANTED')")
         && str_contains($sources['module_guard_core'], 'if (!$permissionGranted)')
@@ -487,7 +494,8 @@ qualificationExpect(
         && str_contains($sources['module_execution_boundary'], 'ModuleExecutionContext::businessMember(')
         && str_contains($sources['official_module_middleware'], '->assertHttp($moduleKey, $operation)')
         && str_contains($sources['module_execution_boundary'], '$this->guard->assertDeployment(')
-        && str_contains($sources['module_execution_boundary'], '$this->guard->assertTenant(')
+        && str_contains($sources['module_execution_boundary'], '$this->tenantPolicy->allows(')
+        && str_contains($sources['module_execution_boundary'], '$this->assertActiveTenant(')
         && str_contains($sources['module_guard_core'], "MODULE_TENANT_DISABLED")
         && str_contains($sources['module_guard_core'], "AUTHORIZATION_PERMISSION_DENIED"),
     'shared official Module middleware does not require a trusted Tenant context and TenantModule state',
@@ -496,7 +504,7 @@ qualificationExpect(
     str_contains($sources['oauth_controller'], '$this->application->callback(')
         && str_contains($sources['official_account_controller'], '$this->application->callback(')
         && str_contains($sources['payment_notify_controller'], '$this->application->wechat(')
-        && str_contains($sources['oauth_application'], "assertExternalCallback('peanut.oauth')")
+        && str_contains($sources['oauth_application'], "assertHttp('peanut.oauth')")
         && str_contains($sources['official_account_application'], "assertExternalCallback('peanut.oauth')")
         // Existing authenticated settlements survive sales-license revocation.
         // They still require the verified provider binding, its Tenant context,

@@ -1,7 +1,7 @@
 import createClient from 'openapi-fetch';
 import type { Client } from 'openapi-fetch';
 
-import type { paths } from '../generated/api';
+import type { paths } from '../../../../../../web/src/generated/openapi';
 import { createBrowserRefreshCoordinator } from '@peanut-admin/vue';
 import type { RefreshCoordinator } from '@peanut-admin/vue';
 
@@ -33,11 +33,11 @@ const requestId = (): string => {
 
 const isAudiencePath = (audience: ApiAudience, pathname: string): boolean =>
   audience === 'tenant'
-    ? pathname.startsWith('/api/v1/')
-    : pathname.startsWith('/api/platform/v1/');
+    ? pathname.startsWith('/adminapi/v1/')
+    : pathname.startsWith('/platformapi/v1/');
 
 const isCredentialExchange = (pathname: string): boolean =>
-  /\/auth\/(?:login|refresh|tenants\/select)$/.test(pathname);
+  /^\/(?:platformapi\/v1\/session\/(?:login|refresh)|adminapi\/v1\/auth\/(?:login\/login|tenant-session\/(?:login|refresh|select)))$/.test(pathname);
 
 const canReplay = (request: Request): boolean =>
   ['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase()) ||

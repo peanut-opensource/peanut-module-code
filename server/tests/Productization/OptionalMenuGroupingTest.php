@@ -31,12 +31,12 @@ function optionalMenuExpect(bool $condition, string $message): void
     }
 }
 
-function optionalMenuVisible(ThinkPhpMenuCatalogRepository $repository, array $permissions, array $deployment, array $licensed, string $scope = 'tenant'): array
+function optionalMenuVisible(ThinkPhpMenuCatalogRepository $repository, array $permissions, array $deployment, array $tenantModules, string $scope = 'tenant'): array
 {
     return (new MenuRegistry($repository->activeDefinitions($scope)))->visible(
         $scope === 'tenant' ? 'admin-web' : 'platform-web',
         static fn(string $key): bool => in_array($key, $deployment, true),
-        static fn(string $key): bool => in_array($key, $licensed, true),
+        static fn(string $key): bool => in_array($key, $tenantModules, true),
         static fn(string $key): bool => in_array($key, $permissions, true),
     );
 }
@@ -94,14 +94,11 @@ try {
     $plan = (int) $pdo->lastInsertId();
     // Keep the fixture effective despite small clock differences between PHP and MySQL hosts.
     $pdo->prepare("INSERT INTO pa_tenant_license(tenant_id,plan_id,status,effective_at,revision,created_at,updated_at) VALUES(?,?,'active',DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 1 MINUTE),1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))")->execute([$owner->tenantId, $plan]);
-    foreach (array_keys($manifests) as $key) {
-        $pdo->prepare('INSERT INTO pa_plan_module(plan_id,module_key) VALUES(?,?)')->execute([$plan, $key]);
-    }
     $pdo->exec("INSERT INTO pa_plan_permission(plan_id,permission_key) SELECT {$plan},`key` FROM pa_permission WHERE status='active' AND `key` NOT LIKE 'platform.%'");
     $repository = new ThinkPhpMenuCatalogRepository(new TenantEntitlementService($registry));
     $permissions = $pdo->query("SELECT `key` FROM pa_permission WHERE status='active'")->fetchAll(PDO::FETCH_COLUMN);
     $deployment = $repository->activeDeploymentModules();
-    $licensed = $repository->activeTenantModules($owner->tenantId);
+    $tenantModules = $repository->activeTenantModules($owner->tenantId);
     $pages = array_values(array_filter($repository->activeDefinitions('tenant'), static fn($menu) => str_starts_with($menu->moduleKey, 'peanut.') && $menu->type === 'page'));
     // Current declarations contain 32 pages; RichText now contributes an editor, not a standalone document page.
     optionalMenuExpect(count($pages) === 32, 'A current declared module page was lost');
@@ -112,12 +109,12 @@ try {
         optionalMenuExpect($page->parentKey === $original['parent_key'] && $page->routeName === $original['route_name']
             && $page->routePath === $original['route_path'] && $page->requiredPermission === $original['required_permission'], 'Menu contribution identity changed: ' . $page->key);
     }
-    $visible = optionalMenuVisible($repository, $permissions, $deployment, $licensed);
+    $visible = optionalMenuVisible($repository, $permissions, $deployment, $tenantModules);
     optionalMenuExpect(count(array_filter($visible, static fn($menu) => $menu->parentKey === null && $menu->type === 'group' && $menu->moduleKey === 'core')) === 6, 'One of the six native menu categories was lost');
-    optionalMenuExpect(optionalMenuVisible($repository, [], $deployment, $licensed) === [], 'No permissions exposed optional pages or empty categories');
-    $articleOnly = optionalMenuVisible($repository, ['peanut.article.list'], $deployment, $licensed);
+    optionalMenuExpect(optionalMenuVisible($repository, [], $deployment, $tenantModules) === [], 'No permissions exposed optional pages or empty categories');
+    $articleOnly = optionalMenuVisible($repository, ['peanut.article.list'], $deployment, $tenantModules);
     optionalMenuExpect(count(array_filter($articleOnly, static fn($menu) => $menu->type === 'page')) === 1, 'Article permission gained unrelated leaf pages');
-    optionalMenuExpect(optionalMenuVisible($repository, $permissions, [], $licensed, 'platform') === [], 'Optional menus escaped client/scope/deployment filtering');
+    optionalMenuExpect(optionalMenuVisible($repository, $permissions, [], $tenantModules, 'platform') === [], 'Optional menus escaped client/scope/deployment filtering');
 
     $oldIds = $pdo->query('SELECT `key`,id FROM pa_system_menu')->fetchAll(PDO::FETCH_KEY_PAIR);
     $pdo->exec("UPDATE pa_system_menu SET name='我的文章',parent_key='core.organization',sort_order=997,icon='my-icon' WHERE `key`='peanut.article.articles'");
@@ -134,7 +131,9 @@ try {
     $projection = new ReflectionMethod($bridge, 'serverMenuRecords');
     // Each projection represents a new request after any fixture mutation.
     $project = static function () use ($registry, $projection, $bridge, $permissions, $owner): array {
-        $repository = new ThinkPhpMenuCatalogRepository(new TenantEntitlementService($registry));
+        $entitlements = new TenantEntitlementService($registry);
+        $repository = new ThinkPhpMenuCatalogRepository($entitlements);
+        $permissions = array_intersect($permissions, $entitlements->permissionKeys($owner->tenantId));
         return $projection->invoke($bridge, optionalMenuVisible($repository, $permissions, $repository->activeDeploymentModules(), $repository->activeTenantModules($owner->tenantId)), $permissions);
     };
     // Exercise the underlying presentation service, not MT access to its ST-only HTTP entry.
@@ -191,15 +190,13 @@ try {
     optionalMenuExpect(!in_array('peanut.notification', $repository->activeDeploymentModules(), true), 'Deployment-disabled optional module remained available');
     optionalMenuExpect(count(array_filter($project(), static fn($row) => $row['module_key'] === 'peanut.notification')) === 0, 'Deployment-disabled Notification menus remained visible');
     $applier->activatePackageDeployment(['peanut.notification' => $manifests['peanut.notification']], false, gmdate('Y-m-d H:i:s'));
-    $pdo->exec("DELETE FROM pa_plan_module WHERE plan_id={$plan} AND module_key='peanut.notification'");
-    optionalMenuExpect(!in_array('peanut.notification', $repository->activeTenantModules($owner->tenantId), true), 'License removal retained optional module availability');
-    optionalMenuExpect(count(array_filter($project(), static fn($row) => $row['module_key'] === 'peanut.notification')) === 0, 'Deployment reactivation bypassed the current license ceiling');
-    $pdo->prepare("INSERT INTO pa_plan_module(plan_id,module_key) VALUES(?,'peanut.notification')")->execute([$plan]);
+    optionalMenuExpect(in_array('peanut.notification', $repository->activeTenantModules($owner->tenantId), true), 'Active deployment was unavailable to the admin menu');
+    optionalMenuExpect(count(array_filter($project(), static fn($row) => $row['module_key'] === 'peanut.notification')) > 0, 'Granted Notification menus did not return after reactivation');
     $pdo->exec("UPDATE pa_tenant_license SET status='suspended' WHERE tenant_id={$owner->tenantId}");
     $optionalKeys = array_values(array_filter(array_keys($manifests), static fn($key) => !$registry->isRequiredTenantFoundation($key)));
     $suspendedEntitlements = new TenantEntitlementService($registry);
-    optionalMenuExpect($suspendedEntitlements->license($owner->tenantId)['state'] === 'suspended', 'Fresh request did not observe suspended license');
-    optionalMenuExpect(array_intersect($suspendedEntitlements->moduleKeys($owner->tenantId), $optionalKeys) === [], 'Suspended license retained optional module entitlements');
+    optionalMenuExpect(array_column($suspendedEntitlements->licenses($owner->tenantId), 'state') === ['suspended'], 'Fresh request did not observe suspended license');
+    optionalMenuExpect(in_array('peanut.notification', $suspendedEntitlements->deployedModuleKeys(), true), 'Suspending a plan removed an active deployment');
     optionalMenuExpect(count(array_filter($project(), static fn($row) => in_array($row['module_key'], $optionalKeys, true))) === 0, 'Suspended license leaked optional module menus');
     $pdo->exec("UPDATE pa_tenant_license SET status='active' WHERE tenant_id={$owner->tenantId}");
     $applier->retire(['peanut.notification']);

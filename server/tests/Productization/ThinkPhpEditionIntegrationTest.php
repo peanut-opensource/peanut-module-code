@@ -85,7 +85,6 @@ INSERT INTO pa_tenant (id,code,name,display_name,status,created_at,updated_at) V
  (202,'beta','Beta','Beta','active',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3));
 INSERT INTO pa_plan (id,code,name,status,created_at,updated_at)
  VALUES (1,'article-fixture','Article fixture','active',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3));
-INSERT INTO pa_plan_module (plan_id,module_key) VALUES (1,'peanut.article');
 INSERT INTO pa_tenant_license (tenant_id,plan_id,status,effective_at,created_at,updated_at) VALUES
  (101,1,'active','2020-01-01 00:00:00.000',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)),
  (202,1,'suspended','2020-01-01 00:00:00.000',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3));
@@ -215,16 +214,21 @@ function tpq52RunMultiTenant(PDO $pdo, array &$sql): array
         new \app\common\execution\SystemExecutionContext(new TenantSystemContext(101, 'callback', 'tpq52.callback', 'alpha-callback')),
         static fn() => $boundary->assertExternalCallback('peanut.article'),
     );
+    // A suspended backend plan does not stop an active tenant's callback.
+    $betaCallback = new \app\common\execution\SystemExecutionContext(new TenantSystemContext(202, 'callback', 'tpq52.callback', 'beta-callback'));
+    $store->run($betaCallback, static fn() => $boundary->assertExternalCallback('peanut.article'));
+    $pdo->exec("UPDATE pa_tenant SET status='suspended' WHERE id=202");
     $disabled = false;
     try {
         $store->run(
-            new \app\common\execution\SystemExecutionContext(new TenantSystemContext(202, 'callback', 'tpq52.callback', 'beta-callback')),
+            $betaCallback,
             static fn() => $boundary->assertExternalCallback('peanut.article'),
         );
     } catch (ModuleException $exception) {
-        $disabled = $exception->errorCode === 'MODULE_TENANT_DISABLED';
+        $disabled = $exception->errorCode === 'CONTEXT_TENANT_REQUIRED';
     }
-    expectTpq52($disabled, 'Beta callback bypassed its disabled Module boundary');
+    expectTpq52($disabled, 'Suspended Beta tenant was allowed to run a callback');
+    $pdo->exec("UPDATE pa_tenant SET status='active' WHERE id=202");
 
     try {
         $store->run($alpha, static function (): void {

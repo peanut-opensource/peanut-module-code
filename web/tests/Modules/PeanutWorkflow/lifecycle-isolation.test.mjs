@@ -689,7 +689,7 @@ for (const boundary of ['fetch', 'body']) {
         return response;
       },
     });
-    const pending = transport.request('/instances/1', 'GET');
+    const pending = transport.request('/workflow/instance/1', 'GET');
     await Promise.resolve();
     await Promise.resolve();
     transport.dispose();

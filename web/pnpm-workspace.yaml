@@ -1,4 +1,5 @@
 packages:
+  - "src/modules/peanut-ai"
   - "src/modules/custom-ai-access"
   - "src/modules/custom-ai-assistant"
   - "src/modules/peanut-chart-examples"

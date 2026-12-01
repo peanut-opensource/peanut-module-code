@@ -100,8 +100,6 @@ try {
         $manifest = $registry->requireManifest($moduleKey);
         $s = $pdo->prepare('INSERT INTO pa_module_installation(module_key,installed_version,manifest_schema_version,manifest_digest,status,revision,installed_at,activated_at,created_at,updated_at) VALUES(?,?,?,?,"active",1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))');
         $s->execute([$moduleKey, $manifest->data['version'], $manifest->data['schema_version'], $manifest->digest]);
-        $s = $pdo->prepare('INSERT INTO pa_plan_module(plan_id,module_key) VALUES(?,?)');
-        $s->execute([$planId, $moduleKey]);
     }
     $app->make(\app\platform\infrastructure\module\ModuleCatalogApplier::class)->apply($registry, ['peanut.identity', 'peanut.file', 'peanut.content-tools', 'peanut.rich-text', 'peanut.document', 'peanut.article', 'peanut.collaboration']);
     $pdo->exec("INSERT INTO pa_plan_permission(plan_id,permission_key) SELECT {$planId},`key` FROM pa_permission WHERE status='active' AND `key` NOT LIKE 'platform.%'");
@@ -287,9 +285,9 @@ try {
     documentExpect($result['failed'] !== [] && (int) $pdo->query("SELECT COUNT(*) FROM pa_article WHERE id={$article->id}")->fetchColumn() === 1, 'owner purge cannot orphan protected versions');
     $run(fn() => $articleAdmin->restore($context, [(int) $article->id]));
     documentExpect($pdo->query("SELECT status FROM pa_document WHERE id={$id}")->fetchColumn() === 'active', 'owner restoration restores Document current authorization');
-    $pdo->exec("DELETE FROM pa_plan_module WHERE plan_id=(SELECT plan_id FROM pa_tenant_license WHERE tenant_id={$tenant}) AND module_key='peanut.article'");
+    $pdo->exec("UPDATE pa_module_installation SET status='maintenance' WHERE module_key='peanut.article'");
     documentDenied(fn() => $run(fn() => $queries->detail($context, $id)), 'disabled owner module denied');
-    $pdo->exec("INSERT INTO pa_plan_module(plan_id,module_key) SELECT plan_id,'peanut.article' FROM pa_tenant_license WHERE tenant_id={$tenant}");
+    $pdo->exec("UPDATE pa_module_installation SET status='active' WHERE module_key='peanut.article'");
     $pdo->exec("UPDATE pa_tenant_session SET status='revoked',revoked_at=UTC_TIMESTAMP(3) WHERE session_key='{$sessionKey}'");
     documentDenied(fn() => $run(fn() => $queries->detail($context, $id)), 'revoked trusted durable session denied');
     echo 'DOCUMENT_PERSISTENCE_OK assertions=' . $assertions . ' real_mysql=8.4 local_bytes=real collaboration=deferred editions=engine-only' . PHP_EOL;

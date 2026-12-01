@@ -418,7 +418,8 @@ SQL);
     expectOAuthTenant(
         str_contains($controller, '$this->application->begin(')
         && str_contains($application, '$this->externalTenants->onlyActiveBinding(')
-        && str_contains($application, "assertExternalCallback('peanut.oauth')"),
+        && str_contains($application, 'ConsumerExecutionContext::publicTenant($resolution->context)')
+        && str_contains($application, "assertHttp('peanut.oauth')"),
         'OAuth begin does not use the trusted external binding and module boundary',
     );
     foreach ([

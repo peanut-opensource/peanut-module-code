@@ -113,15 +113,10 @@ final class DocumentRevisionCommentTest extends TestCase
             'authorization_revision' => $actor->authorizationRevision,
         ]));
         $modules = $this->createStub(ModuleRuntimeRepository::class);
-        $modules->method('installation')->willReturnCallback(static fn(string $key) => new ModuleInstallationRecord($key, '1.0.0', 'active', 1, str_repeat('a', 64)));
-        $modules->method('tenantModule')->willReturnCallback(fn(int $tenant, string $key) => new TenantModuleRecord(
-            $tenant,
-            $key,
-            ($key === 'peanut.collaboration' && !$this->collaborationEnabled) || isset($this->disabled[$key]) ? 'disabled' : 'enabled',
-            null,
-            null,
-            1,
+        $modules->method('installation')->willReturnCallback(fn(string $key) => new ModuleInstallationRecord(
+            $key, '1.0.0', ($key === 'peanut.collaboration' && !$this->collaborationEnabled) || isset($this->disabled[$key]) ? 'maintenance' : 'active', 1, str_repeat('a', 64),
         ));
+        $modules->method('tenantModule')->willReturnCallback(static fn(int $tenant, string $key) => new TenantModuleRecord($tenant, $key, 'enabled', null, null, 1));
         $this->fence = new DocumentCommentFixture\ReadFence($contexts);
         $this->authorization = new DocumentAuthorizationService($this->sessions, $permissions, $contexts, $modules, $owners, $this->fence);
         $references = $this->createStub(FileReferenceCommands::class);

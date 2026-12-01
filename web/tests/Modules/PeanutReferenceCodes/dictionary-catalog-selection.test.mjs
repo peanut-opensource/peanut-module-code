@@ -73,7 +73,7 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 test('switching type A to B discards late A detail and keeps B as the only editable detail', async () => {
   const f = fixture();
   const loading = f.mount();
-  assert.equal(f.getRequests[0].path, '/adminapi/api/v1/dictionary-catalog');
+  assert.equal(f.getRequests[0].path, '/adminapi/v1/reference-codes/dictionary-catalog/types');
   f.getRequests[0].resolve({ data: [kind('a'), kind('b')] });
   await tick();
   assert.equal(f.getRequests[1].path.endsWith('/a'), true);

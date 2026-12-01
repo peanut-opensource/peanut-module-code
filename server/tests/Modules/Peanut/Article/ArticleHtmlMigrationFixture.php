@@ -30,6 +30,7 @@ abstract class ArticleHtmlMigrationFixture extends TestCase
     protected ExecutionContextStore $contexts;
     protected ArticleBodyService $service;
     protected bool $denied = false;
+    protected ?array $allowedEndpoints = null;
     protected bool $failSave = false;
 
     protected function setUp(): void
@@ -58,6 +59,8 @@ abstract class ArticleHtmlMigrationFixture extends TestCase
         $authorization->method('principal')->willReturnCallback(static fn($ctx) => \app\common\dto\authorization\AdminPrincipal::fromArray([
             'id' => $ctx->memberId, 'account_id' => $ctx->accountId, 'tenant_id' => $ctx->tenantId, 'authorization_revision' => 1,
         ]));
+        $authorization->method('allowsEndpoint')->willReturnCallback(fn($ctx, $principal, $method, $path) => !$this->denied
+            && ($this->allowedEndpoints === null || in_array("$method $path", $this->allowedEndpoints, true)));
         $authorization->method('decide')->willReturnCallback(fn($ctx, $actor, $permission) => $this->denied
             ? \app\common\dto\authorization\PermissionDecision::deny($permission, 'UNIT_DENIED')
             : \app\common\dto\authorization\PermissionDecision::allow($permission));
@@ -66,9 +69,9 @@ abstract class ArticleHtmlMigrationFixture extends TestCase
             $commands = $this->nativeCommands($app, $authorization, $policy);
         } else {
             $commands = $this->createStub(DocumentCommands::class);
-            $commands->method('runOwnerVersionSave')->willReturnCallback(static fn($ctx, $owner, $commit) => \think\facade\Db::transaction(static function () use ($ctx, $owner, $commit, $policy) {
+            $commands->method('runOwnerVersionSave')->willReturnCallback(static fn($ctx, $owner, $commit, $action = 'version.create') => \think\facade\Db::transaction(static function () use ($ctx, $owner, $commit, $policy, $action) {
                 $state = $policy->resolveOwner($ctx, $owner, true);
-                $policy->authorize($ctx, 'version.create', $state);
+                $policy->authorize($ctx, $action, $state);
                 return $commit($ctx, $state);
             }));
             $commands->method('create')->willReturnCallback(function ($ctx, $owner) {

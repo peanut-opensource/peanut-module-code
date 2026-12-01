@@ -59,6 +59,11 @@ $roles = new class implements AdminAuthorizationQuery {
         ]);
     }
 
+    public function allowsEndpoint(TenantContext $context, AdminPrincipal $admin, string $method, string $path, string $legacyPermission): bool
+    {
+        return $this->decide($context, $admin, $legacyPermission)->allowed;
+    }
+
     public function decide(?TenantContext $tenantContext, AdminPrincipal $admin, string $accessUri): PermissionDecision
     {
         return $tenantContext !== null && in_array($tenantContext->memberId, $this->authorizedMembers, true)

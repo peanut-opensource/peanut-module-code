@@ -136,10 +136,10 @@ final class BusinessEvidenceTest extends TestCase
             return $results;
         });
         $modules = $this->createStub(ModuleRuntimeRepository::class);
-        $modules->method('installation')->willReturnCallback(static fn(string $key): ModuleInstallationRecord =>
-            new ModuleInstallationRecord($key, '1.0.45', 'active', 1, str_repeat('a', 64)));
-        $modules->method('tenantModule')->willReturnCallback(fn(int $tenant, string $key): TenantModuleRecord =>
-            new TenantModuleRecord($tenant, $key, $this->moduleEnabled ? 'enabled' : 'disabled', null, null, 1));
+        $modules->method('installation')->willReturnCallback(fn(string $key): ModuleInstallationRecord =>
+            new ModuleInstallationRecord($key, '1.0.45', $this->moduleEnabled ? 'active' : 'maintenance', 1, str_repeat('a', 64)));
+        $modules->method('tenantModule')->willReturnCallback(static fn(int $tenant, string $key): TenantModuleRecord =>
+            new TenantModuleRecord($tenant, $key, 'enabled', null, null, 1));
         $db = think\Container::getInstance()->make(think\DbManager::class);
         $app = new think\App($this->root . '/');
         $app->instance(think\DbManager::class, $db);
@@ -568,7 +568,7 @@ final class BusinessEvidenceTest extends TestCase
             $this->liveTenantRevision = 1;
             $this->moduleEnabled = false;
             try { $this->store(); self::fail('Expected disabled module'); }
-            catch (PeanutAdmin\Kernel\Module\ModuleException $error) { self::assertSame('MODULE_TENANT_DISABLED', $error->errorCode); }
+            catch (PeanutAdmin\Kernel\Module\ModuleException $error) { self::assertSame('MODULE_INSTALLATION_FAILED', $error->errorCode); }
             self::assertSame(0, $this->drivers->puts);
             $this->moduleEnabled = true;
             $this->drivers->duringPut = function (): void { $this->deniedPermissions = ['peanut.file.upload.file']; };

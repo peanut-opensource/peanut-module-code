@@ -34,13 +34,12 @@ final class FilePreviewPageAuthorizationTest extends TestCase
         $authorization = $this->createMock(AdminAuthorizationQuery::class);
         $authorization->method('principal')->willReturn($this->principal($actor));
         $authorization->expects(self::once())->method('decisions')
-            ->with($actor, ['peanut.file.list', 'peanut.file.download-original'])->willReturn([
-                'peanut.file.list' => PermissionDecision::allow('peanut.file.list'),
+            ->with($actor, ['peanut.file.download-original'])->willReturn([
                 'peanut.file.download-original' => $canDownload
                     ? PermissionDecision::allow('peanut.file.download-original')
                     : PermissionDecision::deny('peanut.file.download-original', 'PERMISSION_NOT_GRANTED'),
             ]);
-        $authorization->expects(self::once())->method('decide')->willReturn(PermissionDecision::allow('peanut.file.list'));
+        $authorization->expects(self::exactly(2))->method('allowsEndpoint')->with($actor, $this->principal($actor), 'GET', '/adminapi/v1/file/file/lists', 'peanut.file.list')->willReturn(true);
         $service = $this->service($sessions, $authorization);
         $first = ['file_key' => 'first', 'tenant_id' => 101, 'status' => 'ready'];
         $page = $service->authorizePreviewPage($actor);
@@ -125,6 +124,7 @@ final class FilePreviewPageAuthorizationTest extends TestCase
         $sessions->method('revalidateSession')->willReturn($actor);
         $authorization = $this->createStub(AdminAuthorizationQuery::class);
         $authorization->method('principal')->willReturn($this->principal($actor));
+        $authorization->method('allowsEndpoint')->willReturn(true);
         $failure = new \DomainException($message);
         $authorization->method('decisions')->willThrowException($failure);
 

@@ -23,7 +23,6 @@ use PeanutAdmin\Modules\ArtifactRevision\Contract\ArtifactRevisionQuery;
 use PeanutAdmin\Modules\Identity\Audit\AuditService;
 use PeanutAdmin\Modules\Identity\Contract\Dto\TenantMemberSummary;
 use PeanutAdmin\Modules\Identity\Contract\TenantMemberDirectory;
-use PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries;
 use PeanutAdmin\Modules\Identity\Contract\TenantSessionAccess;
 use PeanutAdmin\Modules\Identity\Contract\WorkflowOrganizationQuery;
 use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
@@ -272,7 +271,7 @@ final class WorkflowBusinessFixtureContractTest extends TestCase
         $app->instance(WorkflowQueries::class, new WorkflowQueries(
             new ScenarioWorkflowAuthorizationResolver($registry),
             $this->createStub(WorkflowAssignmentResolver::class),
-            new WorkflowLifecycleQueries(new TenantModuleStateQueries(), $availability),
+            new WorkflowLifecycleQueries($availability),
             $registry,
         ));
         $producers = new NotificationProducerRegistry();

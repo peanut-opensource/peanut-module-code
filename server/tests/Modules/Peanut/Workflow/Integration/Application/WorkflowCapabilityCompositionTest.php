@@ -12,7 +12,6 @@ use PeanutAdmin\Kernel\Context\AuthorizationDecision;
 use PeanutAdmin\Kernel\Context\AuthorizedOperationContext;
 use PeanutAdmin\Kernel\Context\RequestedTargetSet;
 use PeanutAdmin\Kernel\Module\ModuleAvailability;
-use PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries;
 use PeanutAdmin\Modules\Identity\Contract\WorkflowOrganizationQuery;
 use PeanutAdmin\Modules\Workflow\Adapter\WorkflowAssignmentResolver;
 use PeanutAdmin\Modules\Workflow\Adapter\WorkflowScenarioProvider;
@@ -124,7 +123,7 @@ final class WorkflowCapabilityCompositionTest extends TestCase
         $assignments = $this->createStub(WorkflowAssignmentResolver::class);
         $assignments->method('eligible')->willReturn(true);
         $queries = new WorkflowQueries($this->resolver($access), $assignments,
-            new WorkflowLifecycleQueries(new TenantModuleStateQueries(), $this->createStub(ModuleAvailability::class)),
+            new WorkflowLifecycleQueries($this->createStub(ModuleAvailability::class)),
             $this->createStub(WorkflowScenarioProvider::class));
         // This projection takes the selected row as input, independent of the MySQL inbox query.
         $projection = new \ReflectionMethod(WorkflowQueries::class, 'itemSummary');
@@ -193,7 +192,7 @@ final class WorkflowCapabilityCompositionTest extends TestCase
                 && $sources === [['source_kind' => 'member', 'source_key' => '12']];
         });
         $queries = new WorkflowQueries($this->resolver($access), new IdentityWorkflowAssignmentResolver($organization, $provider),
-            new WorkflowLifecycleQueries(new TenantModuleStateQueries(), $this->createStub(ModuleAvailability::class)), $provider);
+            new WorkflowLifecycleQueries($this->createStub(ModuleAvailability::class)), $provider);
         $authorize = new \ReflectionMethod(WorkflowQueries::class, 'authorizedSubject');
         $projection = new \ReflectionMethod(WorkflowQueries::class, 'itemSummary');
         $graph = WorkflowGraph::fromArray(WorkflowGraphTest::validGraph());

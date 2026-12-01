@@ -47,7 +47,7 @@ final class A1CompositionRegressionTest extends TestCase
             $contexts,
             $current,
             new AdminDirectoryQuery($current),
-            new ModuleExecutionBoundary($current, $this->createStub(ModuleRuntimeRepository::class), new AdminDirectoryQuery($current)),
+            new ModuleExecutionBoundary($current, $this->createStub(ModuleRuntimeRepository::class), new AdminDirectoryQuery($current), new \app\common\services\authorization\AllowActiveTenantConsumerPolicy(), new \app\common\services\authorization\AllowAuthenticatedMemberPolicy()),
             new \PeanutAdmin\Kernel\Module\ModuleGuard($this->createStub(ModuleRuntimeRepository::class)),
             new CrontabCommandService([], []),
             static fn(): int => 0,

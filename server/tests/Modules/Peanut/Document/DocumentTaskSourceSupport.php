@@ -36,9 +36,9 @@ final class Directory
 }
 final class Entitlements
 {
-    public function moduleKeys(int $id): array
+    public function moduleDeployed(string $moduleKey): bool
     {
-        return ['peanut.document','peanut.file','peanut.task','peanut.article','custom.ai-assistant'];
+        return in_array($moduleKey, ['peanut.document','peanut.file','peanut.task','peanut.article','custom.ai-assistant'], true);
     }
 }
 final class Audit

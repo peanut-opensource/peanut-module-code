@@ -37,7 +37,7 @@ final class TaskResourceKeyCompatibilityTest extends TestCase
         $registry = new TaskSubmissionRegistry([$provider]);
         self::assertSame($provider, $registry->require($provider->taskType()));
         $fixture = new Fixture();
-        self::assertSame([Provider::MODULE], $fixture->entitlements->moduleKeys(1));
+        self::assertSame([Provider::MODULE], $fixture->entitlements->deployedModuleKeys());
         $publisher = $fixture->publisher($this->catalog(), $provider);
         $publisher->assertRegistered($provider->taskType(), Provider::RESOURCE, 'execute');
         $job = $publisher->publish(

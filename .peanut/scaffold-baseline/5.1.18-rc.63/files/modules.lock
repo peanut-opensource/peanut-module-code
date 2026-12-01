@@ -245,7 +245,7 @@
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "a834e3a47d778b0a8d264da3ff7d474a0e9548968cc7d41e53e6b3cf42e9e0bf"
+                "sha256": "97eac6eb52eb0d1c8b5c4e20caecb4343eb61326fca475f5c78cec7cd334c3b0"
             },
             "trust": {
                 "channel": "bundled",
@@ -891,7 +891,7 @@
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "4f98c481a2bc0b8d1c028af821a03d9de14cfa5f2fe680d59e85349a819bfd0a"
+                "sha256": "d1bb7dbd2e9b4a40b88bb409a4cde5b63f877e0aba1c0ca060e85d690252f78a"
             },
             "trust": {
                 "channel": "bundled",

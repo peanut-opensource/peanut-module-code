@@ -421,10 +421,7 @@ SQL);
         return new ExternalOperationHost(
             $configuration,
             new TrustedContextAdapter($configuration),
-            new ModuleAvailabilityAdapter($registry, new ModuleAvailabilityService(
-                $registry,
-                new TenantEntitlementService($registry),
-            )),
+            new ModuleAvailabilityAdapter($registry, new ModuleAvailabilityService($registry)),
             new PermissionAdapter($permissions),
             new TypedTargetAdapter($dataPermission),
             new IdempotencyService(),

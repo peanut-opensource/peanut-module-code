@@ -20,12 +20,12 @@ $repositoryRoot = dirname($serverRoot);
 
 expectOAuthChannelHost(
     OAuthBrowserCallbackService::callbackUrl('https://product.test/', 'open_pc')
-        === 'https://product.test/api/oauth/wechat/redirect/pc',
+        === 'https://product.test/api/v1/oauth/member-o-auth/redirect-pc',
     'PC callback URL is not canonical',
 );
 expectOAuthChannelHost(
     OAuthBrowserCallbackService::callbackUrl('https://product.test', 'oa')
-        === 'https://product.test/api/oauth/wechat/redirect/official-account',
+        === 'https://product.test/api/v1/oauth/member-o-auth/redirect-official-account',
     'official-account callback URL is not canonical',
 );
 $pcRedirect = OAuthBrowserCallbackService::clientRedirectUrl('pc', [
@@ -105,7 +105,7 @@ foreach (['setting/channel/config', 'setting/channel/save'] as $legacyRoute) {
         'legacy Channel route remains: ' . $legacyRoute,
     );
 }
-foreach (['api/oauth/wechat/redirect/pc', 'api/oauth/wechat/redirect/official-account'] as $callbackRoute) {
+foreach (['api/v1/oauth/member-o-auth/redirect-pc', 'api/v1/oauth/member-o-auth/redirect-official-account'] as $callbackRoute) {
     $matches = array_filter(
         $routeInventory['endpoints'],
         static fn(array $endpoint): bool => $endpoint['method'] === 'GET'

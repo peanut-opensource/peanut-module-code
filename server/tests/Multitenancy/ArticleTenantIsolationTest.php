@@ -99,6 +99,11 @@ final class ArticleFixtureAuthorization implements AdminAuthorizationQuery
         return new AdminAccessData([], []);
     }
 
+    public function allowsEndpoint(TenantContext $context, AdminPrincipal $admin, string $method, string $path, string $legacyPermission): bool
+    {
+        return $this->decide($context, $admin, $legacyPermission)->allowed;
+    }
+
     public function decide(?TenantContext $tenantContext, AdminPrincipal $admin, string $accessUri): PermissionDecision
     {
         return $tenantContext instanceof TenantContext
@@ -276,8 +281,6 @@ SQL);
         $manifest = $registry->requireManifest($moduleKey);
         $installation = $pdo->prepare('INSERT INTO pa_module_installation (module_key,installed_version,manifest_schema_version,manifest_digest,status,created_at,updated_at) VALUES (?,?,?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))');
         $installation->execute([$moduleKey, $manifest->data['version'], $manifest->data['schema_version'], $manifest->digest, 'active']);
-        $selection = $pdo->prepare('INSERT INTO pa_plan_module (plan_id,module_key) VALUES (1,?)');
-        $selection->execute([$moduleKey]);
     }
     $app->instance(AdminAuthorizationQuery::class, new ArticleFixtureAuthorization());
     $articles = app(ArticleAdministration::class);
