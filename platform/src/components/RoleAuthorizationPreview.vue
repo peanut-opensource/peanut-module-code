@@ -1,10 +1,18 @@
 <template>
-  <el-dialog
-    :model-value="true"
-    title="角色授权候选预览"
-    width="min(880px, 94vw)"
+  <component
+    :is="inline ? 'section' : ElDialog"
+    v-bind="inline ? { class: 'platform-list-panel' } : {
+      class: 'platform-dialog',
+      modelValue: true,
+      title: '角色授权候选预览',
+      width: 'min(880px, 94vw)',
+    }"
     @update:model-value="onDialogChange"
   >
+    <div v-if="inline" class="pa-page-results-toolbar">
+      <strong>菜单与 API 授权树</strong>
+      <span class="text-secondary">候选关系预览</span>
+    </div>
     <div v-loading="directoryLoading" class="preview-workspace">
       <el-alert v-if="directoryError" :title="directoryError" type="error" :closable="false" />
       <el-button v-if="directoryError" @click="loadDirectory">重新读取目录</el-button>
@@ -79,12 +87,13 @@
             <p>角色目录共 {{ directory.roles.length }} 项；已提供 {{ selections.size }} 项选择，
               其中明确清空 {{ [...selections.values()].filter((keys) => keys.length === 0).length }} 项。
               未提供 {{ directory.roles.length - selections.size }} 项。目录核对不会修改角色或授权。</p>
-            <el-table :data="directory.roles" max-height="230" size="small">
+            <el-table class="pa-page-table" :data="directory.roles" max-height="230" size="small">
               <el-table-column prop="name" label="角色" min-width="150" />
               <el-table-column prop="revision" label="当前修订" width="100" />
               <el-table-column label="选择状态" min-width="125">
                 <template #default="{ row }">{{ selectionLabel(row.id) }}</template>
               </el-table-column>
+              <template #empty><el-empty :image-size="64" /></template>
             </el-table>
           </template>
           <p v-if="targetMode === 'operator' && !targetRoles.length">当前目录未显示该操作员的角色。</p>
@@ -151,7 +160,7 @@
           <p>当次等价：{{ catalogResult.equivalent ? '等价' : '不等价或有未解决项' }}</p>
           <p v-if="!catalogResult.atomic_snapshot">多批次读取不构成同一事务快照；任何正式迁移前必须重新校验目录与角色修订。</p>
           <p v-else>本次仅作只读比较，不允许直接用于迁移提交。</p>
-          <el-table :data="catalogResult.roles" max-height="340" size="small">
+          <el-table class="pa-page-table" :data="catalogResult.roles" max-height="340" size="small">
             <el-table-column label="角色" min-width="135">
               <template #default="{ row }">{{ roleName(row.role_id) }} <small v-if="row.owner_dynamic">· 动态 Owner</small></template>
             </el-table-column>
@@ -171,6 +180,7 @@
             <el-table-column label="独立约束" min-width="150">
               <template #default="{ row }">{{ [...row.non_http_permission_keys, ...row.prerequisite_permission_keys].join('、') || '无' }}</template>
             </el-table-column>
+            <template #empty><el-empty :image-size="64" /></template>
           </el-table>
           <h4 v-if="catalogResult.unresolved.length">未解决项（{{ catalogResult.unresolved.length }}）</h4>
           <ul v-if="catalogResult.unresolved.length">
@@ -190,7 +200,7 @@
           <p>移除 API：{{ describeApis(result.removed) }}</p>
           <p v-if="result.owner_dynamic">此操作员包含动态 Owner 能力，继续按现有规则评估。</p>
           <p>保留的非 HTTP 权限：{{ result.non_http_permission_keys.join('、') || '无' }}</p>
-          <el-table v-if="result.roles.length" :data="result.roles">
+          <el-table class="pa-page-table" v-if="result.roles.length" :data="result.roles">
             <el-table-column label="角色" min-width="135">
               <template #default="{ row }">
                 {{ roleName(row.role_id) }}
@@ -206,6 +216,7 @@
             <el-table-column label="移除 API" min-width="120">
               <template #default="{ row }">{{ describeApis(row.removed) }}</template>
             </el-table-column>
+            <template #empty><el-empty :image-size="64" /></template>
           </el-table>
           <template v-if="result.unresolved.length">
             <h4>未解决项</h4>
@@ -222,14 +233,15 @@
         </section>
       </template>
     </div>
-    <template #footer>
+    <template v-if="!inline" #footer>
       <el-button @click="close">关闭</el-button>
     </template>
-  </el-dialog>
+  </component>
 </template>
 
 <script setup lang="ts">
   import { computed, onMounted, ref, watch } from 'vue';
+  import { ElDialog } from 'element-plus';
   import { useAsyncAction } from '@peanut-admin/vue';
   import { api } from '../api/platform';
   import {
@@ -243,6 +255,7 @@
   } from '../api/role-authorization-preview';
 
   const props = defineProps<{
+    inline?: boolean;
     canPreview: () => boolean;
     canCatalogAudit: () => boolean;
     loadDirectory: (signal: AbortSignal) => Promise<RoleAuthorizationPreviewDirectory>;
@@ -254,7 +267,9 @@
     apis: [],
   });
   const directoryReady = ref(false);
-  const targetMode = ref<'operator' | 'catalog'>('operator');
+  const targetMode = ref<'operator' | 'catalog'>(
+    props.inline && props.canCatalogAudit() ? 'catalog' : 'operator'
+  );
   const operatorId = ref<string>();
   const roleId = ref<string>();
   const candidateMode = ref<'shell' | 'manual'>('shell');
@@ -307,7 +322,6 @@
     legacy_default_not_materialized: '现有默认关联未登记',
     registered_node_not_assignable: '已登记的节点不可分配',
     node_parent_invalid: '候选节点的父级无效',
-    group_cannot_grant_api: '分组不能授予 API',
     api_not_active_platform: '候选 API 不是有效 Platform API',
   };
   const selectedOperator = computed(() =>
@@ -341,7 +355,7 @@
       return { data: null, error: '', notice: '' };
     try {
       if (candidateMode.value === 'shell') {
-        const { notice, ...data } = buildPlatformShellCandidate(directory.value.apis);
+        const { notice, ...data } = buildPlatformShellCandidate(directory.value.apis, directory.value.links);
         return { data, error: '', notice };
       }
       return { data: readCandidateNodes(candidateText.value), error: '', notice: '' };

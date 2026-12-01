@@ -17,6 +17,10 @@ use app\common\composition\ModuleComposition;
 use app\common\composition\ModuleConsoleCommands;
 use app\common\contract\AdminPermissionPolicy;
 use app\common\contract\authorization\AdminAuthorizationQuery;
+use app\common\contract\authorization\ConsumerTenantAccessPolicy;
+use app\common\contract\authorization\ConsumerMemberAccessPolicy;
+use app\common\services\authorization\AllowActiveTenantConsumerPolicy;
+use app\common\services\authorization\AllowAuthenticatedMemberPolicy;
 use app\common\contract\idempotency\IdempotentCommandExecutor;
 use app\common\contract\module\ModuleQualificationQuery;
 use app\common\services\audit\AuditContractHost;
@@ -157,6 +161,13 @@ class AppService extends Service
         $this->registerApplicationServices();
         $this->registerConfiguredBindings();
         $this->registerModules();
+        // A selected Module provider can supply either policy.
+        if (!$this->app->bound(ConsumerTenantAccessPolicy::class)) {
+            $this->app->bind(ConsumerTenantAccessPolicy::class, AllowActiveTenantConsumerPolicy::class);
+        }
+        if (!$this->app->bound(ConsumerMemberAccessPolicy::class)) {
+            $this->app->bind(ConsumerMemberAccessPolicy::class, AllowAuthenticatedMemberPolicy::class);
+        }
     }
 
     private function assertFirstRunModuleSource(string $serverRoot): void
@@ -455,9 +466,25 @@ class AppService extends Service
             if (!$mode instanceof DeploymentMode) {
                 throw new \RuntimeException('DEPLOYMENT_MODE_UNCONFIGURED');
             }
+            $identitySource = $mode === DeploymentMode::Standalone
+                ? \PeanutAdmin\Modules\Identity\Tenancy\DefaultTenantContextResolver::class
+                : \PeanutAdmin\Modules\Identity\Tenancy\Infrastructure\ThinkPhpTenantEntryBindingLookup::class;
+            if (!class_exists($identitySource)) {
+                // A thin Scaffold source checkout has no Module author code.
+                // Its old installed.json/database marker must never turn an
+                // absent Identity source into an unexpected HTTP 500, nor
+                // fall back from a Host-bound MT tenant to the ST default.
+                throw new \app\common\exception\installation\InstallationExecutionException(
+                    'INSTALL_MODULE_SOURCE_MISSING',
+                    '身份模块源码未就绪；请通过原生应用 Module 采用流程准备必需模块。',
+                    503,
+                    null,
+                    ['module' => 'peanut.identity', 'state' => 'source_unavailable'],
+                );
+            }
             $lookup = $mode === DeploymentMode::Standalone
                 ? $this->app->make(DefaultTenantEntryBindingLookup::class)
-                : $this->app->make(\PeanutAdmin\Modules\Identity\Tenancy\Infrastructure\ThinkPhpTenantEntryBindingLookup::class);
+                : $this->app->make($identitySource);
             return new TenantEntryBindingResolver(
                 null,
                 true,
@@ -646,12 +673,13 @@ class AppService extends Service
         );
         $this->app->bind(WorkbenchApplicationService::class, fn(): WorkbenchApplicationService => new WorkbenchApplicationService(
             $this->app->make(AdminAuthorizationService::class),
-            $this->app->make(FileService::class),
-            $this->app->make(\PeanutAdmin\Modules\Settings\Service\WebsiteConfigService::class),
+            fn() => $this->app->make(FileService::class),
+            fn() => $this->app->make(\PeanutAdmin\Modules\Settings\Service\WebsiteConfigService::class),
             (string) Config::get('project.version', ''),
             (string) Config::get('project.based', ''),
             (array) Config::get('project.default_image', []),
-            $this->app->make(\PeanutAdmin\Modules\Settings\Contract\TenantSettingsQuery::class),
+            fn() => $this->app->make(\PeanutAdmin\Modules\Settings\Contract\TenantSettingsQuery::class),
+            $this->app->make(\PeanutAdmin\Modules\Identity\Module\TenantEntitlementService::class),
         ));
         $this->app->bind(ConfigApplicationService::class, fn(): ConfigApplicationService => new ConfigApplicationService(
             $this->app->make(\PeanutAdmin\Modules\Settings\Contract\TenantApplicationSettings::class),

@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/adminapi/user/login": {
+    "/adminapi/v1/auth/login/login": {
         parameters: {
             query?: never;
             header?: never;
@@ -20,7 +20,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/tenant/session/select": {
+    "/adminapi/v1/auth/tenant-session/select": {
         parameters: {
             query?: never;
             header?: never;
@@ -36,7 +36,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.file.upload.file": {
+    "/adminapi/v1/file/upload/file": {
         parameters: {
             query?: never;
             header?: never;
@@ -52,7 +52,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/storage/delivery": {
+    "/api/v1/file/storage/delivery": {
         parameters: {
             query?: never;
             header?: never;
@@ -69,7 +69,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.file.list": {
+    "/adminapi/v1/file/file/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -85,7 +85,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/readiness/checklist": {
+    "/adminapi/v1/config/readiness/checklist": {
         parameters: {
             query?: never;
             header?: never;
@@ -102,7 +102,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.import-export.configuration.export": {
+    "/adminapi/v1/import-export/configuration-transfer/export": {
         parameters: {
             query?: never;
             header?: never;
@@ -119,7 +119,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.import-export.configuration.dry-run": {
+    "/adminapi/v1/import-export/configuration-transfer/dry-run": {
         parameters: {
             query?: never;
             header?: never;
@@ -136,7 +136,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.import-export.configuration.apply": {
+    "/adminapi/v1/import-export/configuration-transfer/apply": {
         parameters: {
             query?: never;
             header?: never;
@@ -153,7 +153,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/v1/ops/backups": {
+    "/platformapi/v1/platform-ops/backups": {
         parameters: {
             query?: never;
             header?: never;
@@ -169,7 +169,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/v1/ops/upgrade-readiness": {
+    "/platformapi/v1/platform-ops/upgrade-readiness": {
         parameters: {
             query?: never;
             header?: never;
@@ -185,7 +185,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/v1/ops/upgrades": {
+    "/platformapi/v1/platform-ops/upgrades": {
         parameters: {
             query?: never;
             header?: never;
@@ -201,7 +201,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/v1/ops/modules": {
+    "/platformapi/v1/platform-ops/module-operations": {
         parameters: {
             query?: never;
             header?: never;
@@ -217,7 +217,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/v1/ops/providers": {
+    "/platformapi/v1/platform-ops/providers": {
         parameters: {
             query?: never;
             header?: never;
@@ -233,7 +233,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/v1/ops/maintenance": {
+    "/platformapi/v1/platform-ops/maintenance": {
         parameters: {
             query?: never;
             header?: never;
@@ -241,6 +241,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getPlatformMaintenance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-ops/schedule-maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put: operations["schedulePlatformMaintenance"];
         post?: never;
         delete?: never;
@@ -249,7 +265,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/v1/ops/maintenance/{maintenance_key}/close": {
+    "/platformapi/v1/platform-ops/close-maintenance/{maintenance_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -265,7 +281,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/v1/ops/tasks/backup": {
+    "/platformapi/v1/platform-ops/backup": {
         parameters: {
             query?: never;
             header?: never;
@@ -281,7 +297,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/v1/ops/tasks/restore": {
+    "/platformapi/v1/platform-ops/restore": {
         parameters: {
             query?: never;
             header?: never;
@@ -297,7 +313,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/v1/ops/tasks/upgrade": {
+    "/platformapi/v1/platform-ops/upgrade": {
         parameters: {
             query?: never;
             header?: never;
@@ -313,7 +329,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/v1/ops/tasks/module": {
+    "/platformapi/v1/platform-ops/module-operation": {
         parameters: {
             query?: never;
             header?: never;
@@ -329,7 +345,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/v1/ops/tasks/{task_key}": {
+    "/platformapi/v1/platform-ops/task/{task_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -345,7 +361,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/index/config": {
+    "/api/v1/index/config": {
         parameters: {
             query?: never;
             header?: never;
@@ -361,7 +377,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/index/policy": {
+    "/api/v1/index/policy": {
         parameters: {
             query?: never;
             header?: never;
@@ -377,7 +393,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/search/hotLists": {
+    "/api/v1/search/hot-lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -393,7 +409,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/decoration/mobile": {
+    "/api/v1/decoration/mobile-page": {
         parameters: {
             query?: never;
             header?: never;
@@ -409,7 +425,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/decoration/tabbar": {
+    "/api/v1/decoration/tabbar": {
         parameters: {
             query?: never;
             header?: never;
@@ -425,7 +441,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/decoration/pc": {
+    "/api/v1/decoration/pc-page": {
         parameters: {
             query?: never;
             header?: never;
@@ -441,7 +457,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/pc/config": {
+    "/api/v1/pc/config": {
         parameters: {
             query?: never;
             header?: never;
@@ -457,7 +473,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/config/brand": {
+    "/adminapi/v1/config/config/brand": {
         parameters: {
             query?: never;
             header?: never;
@@ -474,7 +490,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/user/logout": {
+    "/adminapi/v1/auth/login/logout": {
         parameters: {
             query?: never;
             header?: never;
@@ -490,7 +506,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/user/info": {
+    "/adminapi/v1/auth/tenant-session/info": {
         parameters: {
             query?: never;
             header?: never;
@@ -506,7 +522,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/user/menu": {
+    "/adminapi/v1/auth/tenant-session/menu": {
         parameters: {
             query?: never;
             header?: never;
@@ -522,7 +538,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/login/info": {
+    "/adminapi/v1/auth/login/info": {
         parameters: {
             query?: never;
             header?: never;
@@ -538,7 +554,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/tenant/session/login": {
+    "/adminapi/v1/auth/tenant-session/login": {
         parameters: {
             query?: never;
             header?: never;
@@ -554,7 +570,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/tenant/session/switch": {
+    "/adminapi/v1/auth/tenant-session/switch-challenge": {
         parameters: {
             query?: never;
             header?: never;
@@ -570,7 +586,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/tenant/session/refresh": {
+    "/adminapi/v1/auth/tenant-session/refresh": {
         parameters: {
             query?: never;
             header?: never;
@@ -586,7 +602,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/tenant/session/logout": {
+    "/adminapi/v1/auth/tenant-session/logout": {
         parameters: {
             query?: never;
             header?: never;
@@ -602,7 +618,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/tenant/owner-invitations/inspect": {
+    "/adminapi/v1/tenant-owner-invitation-public/inspect": {
         parameters: {
             query?: never;
             header?: never;
@@ -618,7 +634,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/tenant/owner-invitations/accept": {
+    "/adminapi/v1/tenant-owner-invitation-public/accept": {
         parameters: {
             query?: never;
             header?: never;
@@ -634,7 +650,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/admin/lists": {
+    "/adminapi/v1/auth/admin/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -650,7 +666,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/admin/detail": {
+    "/adminapi/v1/auth/admin/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -666,7 +682,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/admin/self": {
+    "/adminapi/v1/auth/admin/self": {
         parameters: {
             query?: never;
             header?: never;
@@ -682,7 +698,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/admin/editSelf": {
+    "/adminapi/v1/auth/admin/edit-self": {
         parameters: {
             query?: never;
             header?: never;
@@ -698,7 +714,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/admin/add": {
+    "/adminapi/v1/auth/admin/super-admin-recovery-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSuperAdminRecoveryCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/auth/admin/recover-super-admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recoverTenantSuperAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/auth/admin/add": {
         parameters: {
             query?: never;
             header?: never;
@@ -714,7 +762,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/admin/edit": {
+    "/adminapi/v1/auth/admin/edit": {
         parameters: {
             query?: never;
             header?: never;
@@ -730,7 +778,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/admin/delete": {
+    "/adminapi/v1/auth/admin/delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -746,7 +794,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/admin/status": {
+    "/adminapi/v1/auth/admin/update-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -762,7 +810,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/menu/route": {
+    "/adminapi/v1/auth/menu/route": {
         parameters: {
             query?: never;
             header?: never;
@@ -778,7 +826,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/menu/lists": {
+    "/adminapi/v1/auth/menu/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -794,13 +842,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/menu/all": {
+    "/adminapi/v1/auth/menu/all": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** @description 读取当前租户共享的可用菜单目录。 */
         get: operations["listAssignableAdminMenus"];
         put?: never;
         post?: never;
@@ -810,7 +859,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/menu/detail": {
+    "/adminapi/v1/auth/menu/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -826,7 +875,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/menu/add": {
+    "/adminapi/v1/auth/menu/add": {
         parameters: {
             query?: never;
             header?: never;
@@ -842,7 +891,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/menu/edit": {
+    "/adminapi/v1/auth/menu/edit": {
         parameters: {
             query?: never;
             header?: never;
@@ -851,6 +900,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description 在独立部署中修改指定菜单。 */
         post: operations["updateAdminMenu"];
         delete?: never;
         options?: never;
@@ -858,7 +908,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/menu/delete": {
+    "/adminapi/v1/auth/menu/delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -874,7 +924,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/menu/status": {
+    "/adminapi/v1/auth/menu/update-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -890,7 +940,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/role/lists": {
+    "/adminapi/v1/auth/role/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -906,7 +956,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/role/all": {
+    "/adminapi/v1/auth/role/all": {
         parameters: {
             query?: never;
             header?: never;
@@ -922,7 +972,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/role/detail": {
+    "/adminapi/v1/auth/role/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -938,7 +988,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/role/add": {
+    "/adminapi/v1/auth/role/add": {
         parameters: {
             query?: never;
             header?: never;
@@ -954,7 +1004,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/role/edit": {
+    "/adminapi/v1/auth/role/edit": {
         parameters: {
             query?: never;
             header?: never;
@@ -970,7 +1020,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/role/delete": {
+    "/adminapi/v1/auth/role/delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -986,7 +1036,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/role/permissions": {
+    "/adminapi/v1/auth/role-permission/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -994,6 +1044,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getAdminRolePermissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/auth/role-permission/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put: operations["replaceAdminRolePermissions"];
         post?: never;
         delete?: never;
@@ -1002,7 +1068,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/role/permissions/catalog": {
+    "/adminapi/v1/auth/role-permission/catalog": {
         parameters: {
             query?: never;
             header?: never;
@@ -1018,7 +1084,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/role/data-policy": {
+    "/adminapi/v1/auth/data-policy/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -1026,6 +1092,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getAdminRoleDataPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/auth/data-policy/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put: operations["replaceAdminRoleDataPolicy"];
         post?: never;
         delete?: never;
@@ -1034,7 +1116,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/role/data-policy/catalog": {
+    "/adminapi/v1/auth/data-policy/catalog": {
         parameters: {
             query?: never;
             header?: never;
@@ -1050,7 +1132,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dept/lists": {
+    "/adminapi/v1/dept/dept/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -1066,7 +1148,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dept/all": {
+    "/adminapi/v1/dept/dept/all": {
         parameters: {
             query?: never;
             header?: never;
@@ -1082,7 +1164,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dept/leaderDept": {
+    "/adminapi/v1/dept/dept/leader-dept": {
         parameters: {
             query?: never;
             header?: never;
@@ -1098,7 +1180,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dept/leader-candidates": {
+    "/adminapi/v1/dept/dept/leader-candidates": {
         parameters: {
             query?: never;
             header?: never;
@@ -1115,7 +1197,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dept/detail": {
+    "/adminapi/v1/dept/dept/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -1131,7 +1213,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dept/add": {
+    "/adminapi/v1/dept/dept/add": {
         parameters: {
             query?: never;
             header?: never;
@@ -1147,7 +1229,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dept/edit": {
+    "/adminapi/v1/dept/dept/edit": {
         parameters: {
             query?: never;
             header?: never;
@@ -1163,7 +1245,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dept/delete": {
+    "/adminapi/v1/dept/dept/delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -1179,7 +1261,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dept/status": {
+    "/adminapi/v1/dept/dept/update-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -1195,7 +1277,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/jobs/lists": {
+    "/adminapi/v1/dept/jobs/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -1211,7 +1293,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/jobs/all": {
+    "/adminapi/v1/dept/jobs/all": {
         parameters: {
             query?: never;
             header?: never;
@@ -1227,7 +1309,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/jobs/detail": {
+    "/adminapi/v1/dept/jobs/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -1243,7 +1325,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/jobs/add": {
+    "/adminapi/v1/dept/jobs/add": {
         parameters: {
             query?: never;
             header?: never;
@@ -1259,7 +1341,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/jobs/edit": {
+    "/adminapi/v1/dept/jobs/edit": {
         parameters: {
             query?: never;
             header?: never;
@@ -1275,7 +1357,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/jobs/delete": {
+    "/adminapi/v1/dept/jobs/delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -1291,7 +1373,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/jobs/status": {
+    "/adminapi/v1/dept/jobs/update-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -1307,13 +1389,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/config/website": {
+    "/adminapi/v1/config/config/get-website": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** @description 读取当前租户的网站配置 */
         get: operations["getWebsiteConfig"];
         put?: never;
         post?: never;
@@ -1323,7 +1406,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/config/website/save": {
+    "/adminapi/v1/config/config/save-website": {
         parameters: {
             query?: never;
             header?: never;
@@ -1332,6 +1415,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description 保存当前租户的网站配置 */
         post: operations["saveWebsiteConfig"];
         delete?: never;
         options?: never;
@@ -1339,13 +1423,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/config/agreement": {
+    "/adminapi/v1/config/config/get-agreement": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** @description 读取当前租户的用户协议和隐私政策配置 */
         get: operations["getAgreementConfig"];
         put?: never;
         post?: never;
@@ -1355,7 +1440,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/config/agreement/save": {
+    "/adminapi/v1/config/config/save-agreement": {
         parameters: {
             query?: never;
             header?: never;
@@ -1364,6 +1449,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description 保存当前租户的用户协议和隐私政策配置 */
         post: operations["saveAgreementConfig"];
         delete?: never;
         options?: never;
@@ -1371,13 +1457,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/config/statistics": {
+    "/adminapi/v1/config/config/get-statistics": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** @description 读取当前租户的网站统计配置 */
         get: operations["getStatisticsConfig"];
         put?: never;
         post?: never;
@@ -1387,7 +1474,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/config/statistics/save": {
+    "/adminapi/v1/config/config/save-statistics": {
         parameters: {
             query?: never;
             header?: never;
@@ -1396,6 +1483,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description 保存当前租户的网站统计配置 */
         post: operations["saveStatisticsConfig"];
         delete?: never;
         options?: never;
@@ -1403,13 +1491,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/config/user": {
+    "/adminapi/v1/config/config/get-user": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** @description 读取当前租户的会员资料配置 */
         get: operations["getMemberProfileConfig"];
         put?: never;
         post?: never;
@@ -1419,7 +1508,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/config/user/save": {
+    "/adminapi/v1/config/config/save-user": {
         parameters: {
             query?: never;
             header?: never;
@@ -1428,6 +1517,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description 保存当前租户的会员资料配置 */
         post: operations["saveMemberProfileConfig"];
         delete?: never;
         options?: never;
@@ -1435,13 +1525,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/config/login": {
+    "/adminapi/v1/config/config/get-login": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** @description 读取当前租户的登录配置 */
         get: operations["getLoginConfig"];
         put?: never;
         post?: never;
@@ -1451,7 +1542,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/config/login/save": {
+    "/adminapi/v1/config/config/save-login": {
         parameters: {
             query?: never;
             header?: never;
@@ -1460,6 +1551,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description 保存当前租户的登录配置 */
         post: operations["saveLoginConfig"];
         delete?: never;
         options?: never;
@@ -1467,13 +1559,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/config/copyright": {
+    "/adminapi/v1/config/config/get-copyright": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** @description 读取当前租户的版权信息条目。 */
         get: operations["getCopyrightConfig"];
         put?: never;
         post?: never;
@@ -1483,7 +1576,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/config/copyright/save": {
+    "/adminapi/v1/config/config/save-copyright": {
         parameters: {
             query?: never;
             header?: never;
@@ -1492,6 +1585,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description 保存当前租户的版权信息条目。 */
         post: operations["saveCopyrightConfig"];
         delete?: never;
         options?: never;
@@ -1499,7 +1593,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/decoration/mobile/page/lists": {
+    "/adminapi/v1/decoration/decoration-page/mobile-lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -1515,7 +1609,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/decoration/mobile/page/detail": {
+    "/adminapi/v1/decoration/decoration-page/mobile-detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -1531,7 +1625,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/decoration/mobile/page/save": {
+    "/adminapi/v1/decoration/decoration-page/mobile-save": {
         parameters: {
             query?: never;
             header?: never;
@@ -1547,7 +1641,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/decoration/pc/page/lists": {
+    "/adminapi/v1/decoration/decoration-page/pc-lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -1563,7 +1657,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/decoration/pc/page/detail": {
+    "/adminapi/v1/decoration/decoration-page/pc-detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -1579,7 +1673,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/decoration/pc/page/save": {
+    "/adminapi/v1/decoration/decoration-page/pc-save": {
         parameters: {
             query?: never;
             header?: never;
@@ -1595,7 +1689,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/decoration/mobile/article": {
+    "/adminapi/v1/decoration/decoration-page/article-options": {
         parameters: {
             query?: never;
             header?: never;
@@ -1611,7 +1705,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/decoration/tabbar/detail": {
+    "/adminapi/v1/decoration/decoration-tabbar/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -1627,7 +1721,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/decoration/tabbar/save": {
+    "/adminapi/v1/decoration/decoration-tabbar/save": {
         parameters: {
             query?: never;
             header?: never;
@@ -1643,7 +1737,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/generator/source-tables": {
+    "/adminapi/v1/generator/generator/source-tables": {
         parameters: {
             query?: never;
             header?: never;
@@ -1659,7 +1753,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/generator/lists": {
+    "/adminapi/v1/generator/generator/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -1675,7 +1769,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/generator/detail": {
+    "/adminapi/v1/generator/generator/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -1691,7 +1785,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/generator/import": {
+    "/adminapi/v1/generator/generator/import": {
         parameters: {
             query?: never;
             header?: never;
@@ -1707,7 +1801,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/generator/sync": {
+    "/adminapi/v1/generator/generator/sync": {
         parameters: {
             query?: never;
             header?: never;
@@ -1723,7 +1817,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/generator/update": {
+    "/adminapi/v1/generator/generator/update": {
         parameters: {
             query?: never;
             header?: never;
@@ -1739,7 +1833,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/generator/delete": {
+    "/adminapi/v1/generator/generator/delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -1755,7 +1849,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/generator/preview": {
+    "/adminapi/v1/generator/generator/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -1771,7 +1865,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/generator/generate": {
+    "/adminapi/v1/generator/generator/generate": {
         parameters: {
             query?: never;
             header?: never;
@@ -1787,7 +1881,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/generator/download": {
+    "/adminapi/v1/generator/generator/download": {
         parameters: {
             query?: never;
             header?: never;
@@ -1803,7 +1897,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/generator/models": {
+    "/adminapi/v1/generator/generator/models": {
         parameters: {
             query?: never;
             header?: never;
@@ -1819,7 +1913,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/log/lists": {
+    "/adminapi/v1/log/operation-log/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -1835,7 +1929,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/log/clear": {
+    "/adminapi/v1/log/operation-log/clear": {
         parameters: {
             query?: never;
             header?: never;
@@ -1851,7 +1945,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/setting/hot-search/config": {
+    "/adminapi/v1/setting/hot-search/get-config": {
         parameters: {
             query?: never;
             header?: never;
@@ -1867,7 +1961,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/setting/hot-search/save": {
+    "/adminapi/v1/setting/hot-search/set-config": {
         parameters: {
             query?: never;
             header?: never;
@@ -1883,7 +1977,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/system/info": {
+    "/adminapi/v1/system/system/info": {
         parameters: {
             query?: never;
             header?: never;
@@ -1899,7 +1993,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/system/clearCache": {
+    "/adminapi/v1/system/system/clear-cache": {
         parameters: {
             query?: never;
             header?: never;
@@ -1908,6 +2002,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Refreshes reconstructible application caches for the authenticated tenant. */
         post: operations["clearSystemCache"];
         delete?: never;
         options?: never;
@@ -1915,7 +2010,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/workbench/index": {
+    "/adminapi/v1/workbench/index": {
         parameters: {
             query?: never;
             header?: never;
@@ -1931,7 +2026,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/core.tenant.license": {
+    "/adminapi/v1/auth/tenant-license/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -1947,7 +2042,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/session/login": {
+    "/platformapi/v1/session/login": {
         parameters: {
             query?: never;
             header?: never;
@@ -1963,7 +2058,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/session/refresh": {
+    "/platformapi/v1/session/refresh": {
         parameters: {
             query?: never;
             header?: never;
@@ -1979,7 +2074,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/session/logout": {
+    "/platformapi/v1/session/logout": {
         parameters: {
             query?: never;
             header?: never;
@@ -1995,7 +2090,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/session/info": {
+    "/platformapi/v1/session/info": {
         parameters: {
             query?: never;
             header?: never;
@@ -2011,7 +2106,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/tenants/capabilities": {
+    "/platformapi/v1/platform-system/clear-cache": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Refreshes reconstructible application caches for the current instance. */
+        post: operations["clearPlatformSystemCache"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-tenant-boundary/capabilities": {
         parameters: {
             query?: never;
             header?: never;
@@ -2027,7 +2139,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/tenants": {
+    "/platformapi/v1/platform-tenant/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -2043,7 +2155,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/tenants/detail": {
+    "/platformapi/v1/platform-tenant/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -2059,7 +2171,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/tenants/activate": {
+    "/platformapi/v1/platform-tenant/update-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updatePlatformTenantProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-tenant/activate": {
         parameters: {
             query?: never;
             header?: never;
@@ -2075,7 +2203,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/tenants/suspend": {
+    "/platformapi/v1/platform-tenant/suspend": {
         parameters: {
             query?: never;
             header?: never;
@@ -2091,7 +2219,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/tenants/close": {
+    "/platformapi/v1/platform-tenant/close": {
         parameters: {
             query?: never;
             header?: never;
@@ -2107,7 +2235,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/operators": {
+    "/platformapi/v1/platform-control-plane-query/operators": {
         parameters: {
             query?: never;
             header?: never;
@@ -2123,7 +2251,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/roles": {
+    "/platformapi/v1/platform-control-plane-query/roles": {
         parameters: {
             query?: never;
             header?: never;
@@ -2139,7 +2267,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/permissions": {
+    "/platformapi/v1/platform-control-plane-query/permissions": {
         parameters: {
             query?: never;
             header?: never;
@@ -2155,7 +2283,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/audit": {
+    "/platformapi/v1/platform-control-plane-query/audit": {
         parameters: {
             query?: never;
             header?: never;
@@ -2171,7 +2299,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/tenants/modules": {
+    "/platformapi/v1/platform-control-plane-query/module-states": {
         parameters: {
             query?: never;
             header?: never;
@@ -2187,7 +2315,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/tenants/owner": {
+    "/platformapi/v1/platform-control-plane-query/owner": {
         parameters: {
             query?: never;
             header?: never;
@@ -2203,7 +2331,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/operators/create": {
+    "/platformapi/v1/platform-access/create-operator": {
         parameters: {
             query?: never;
             header?: never;
@@ -2219,7 +2347,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/operators/update": {
+    "/platformapi/v1/platform-access/update-operator": {
         parameters: {
             query?: never;
             header?: never;
@@ -2235,7 +2363,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/operators/roles/replace": {
+    "/platformapi/v1/platform-access/replace-operator-roles": {
         parameters: {
             query?: never;
             header?: never;
@@ -2251,7 +2379,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/operators/activate": {
+    "/platformapi/v1/platform-access/activate-operator": {
         parameters: {
             query?: never;
             header?: never;
@@ -2267,7 +2395,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/operators/suspend": {
+    "/platformapi/v1/platform-access/suspend-operator": {
         parameters: {
             query?: never;
             header?: never;
@@ -2283,7 +2411,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/operators/close": {
+    "/platformapi/v1/platform-access/close-operator": {
         parameters: {
             query?: never;
             header?: never;
@@ -2299,7 +2427,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/roles/create": {
+    "/platformapi/v1/platform-access/create-role": {
         parameters: {
             query?: never;
             header?: never;
@@ -2315,7 +2443,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/roles/update": {
+    "/platformapi/v1/platform-access/update-role": {
         parameters: {
             query?: never;
             header?: never;
@@ -2331,7 +2459,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/roles/archive": {
+    "/platformapi/v1/platform-access/archive-role": {
         parameters: {
             query?: never;
             header?: never;
@@ -2347,7 +2475,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/roles/permissions/replace": {
+    "/platformapi/v1/platform-access/replace-role-permissions": {
         parameters: {
             query?: never;
             header?: never;
@@ -2363,7 +2491,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/roles/permissions/preview": {
+    "/platformapi/v1/platform-role-node-write/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preparePlatformRoleNodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-role-node-write/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["savePlatformRoleNodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-role-node-write/role-nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPlatformRoleNodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-role-authorization/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPlatformRoleAuthorizationRows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-role-authorization/tenant-nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPlatformTenantRoleNodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-role-authorization/public-member-nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPlatformPublicMemberRoleNodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-role-authorization/replace-public-member-nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["replacePlatformPublicMemberRoleNodes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-control-plane-query/preview-role-permissions": {
         parameters: {
             query?: never;
             header?: never;
@@ -2379,7 +2619,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/roles/permissions/catalog-audit": {
+    "/platformapi/v1/platform-control-plane-query/audit-role-catalog": {
         parameters: {
             query?: never;
             header?: never;
@@ -2395,7 +2635,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/tenants/provision": {
+    "/platformapi/v1/platform-tenant-invitation/provision": {
         parameters: {
             query?: never;
             header?: never;
@@ -2411,14 +2651,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/tenants/invitations": {
+    "/platformapi/v1/platform-tenant-invitation/invite": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["listPlatformTenantInvitations"];
+        get?: never;
         put?: never;
         post: operations["invitePlatformTenantOwner"];
         delete?: never;
@@ -2427,7 +2667,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/tenants/invitations/resend": {
+    "/platformapi/v1/platform-tenant-invitation/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPlatformTenantInvitations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-tenant-invitation/resend": {
         parameters: {
             query?: never;
             header?: never;
@@ -2443,7 +2699,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/tenants/invitations/revoke": {
+    "/platformapi/v1/platform-tenant-invitation/revoke": {
         parameters: {
             query?: never;
             header?: never;
@@ -2459,7 +2715,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/tenant-entry-bindings": {
+    "/platformapi/v1/platform-tenant-entry-binding/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -2475,7 +2731,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/tenant-entry-bindings/enable": {
+    "/platformapi/v1/platform-tenant-entry-binding/enable": {
         parameters: {
             query?: never;
             header?: never;
@@ -2491,7 +2747,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/tenant-entry-bindings/disable": {
+    "/platformapi/v1/platform-tenant-entry-binding/disable": {
         parameters: {
             query?: never;
             header?: never;
@@ -2507,14 +2763,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/instance-tools/modules/updates": {
+    "/platformapi/v1/platform-module-lifecycle/updates": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** @description 只读发现官方候选和源码锁版本。需要平台模块读取权限及开发实例工具权限。 */
+        /** @description 在有限等待时间内只读发现官方候选和源码锁版本。需要平台模块读取权限及开发实例工具权限。 */
         get: operations["checkOfficialModuleUpdates"];
         put?: never;
         post?: never;
@@ -2524,7 +2780,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/instance-tools/modules/official-install": {
+    "/platformapi/v1/platform-module-lifecycle/official-install": {
         parameters: {
             query?: never;
             header?: never;
@@ -2541,7 +2797,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/instance-tools/modules/official-update": {
+    "/platformapi/v1/platform-module-lifecycle/official-update": {
         parameters: {
             query?: never;
             header?: never;
@@ -2558,7 +2814,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/instance-tools/modules": {
+    "/platformapi/v1/platform-module-lifecycle/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -2574,7 +2830,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/instance-tools/modules/install": {
+    "/platformapi/v1/platform-module-lifecycle/install": {
         parameters: {
             query?: never;
             header?: never;
@@ -2590,7 +2846,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/instance-tools/modules/update": {
+    "/platformapi/v1/platform-module-lifecycle/update": {
         parameters: {
             query?: never;
             header?: never;
@@ -2606,7 +2862,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/instance-tools/modules/tasks/{task_key}": {
+    "/platformapi/v1/platform-module-lifecycle/task/{task_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2622,7 +2878,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/instance-tools/modules/create": {
+    "/platformapi/v1/platform-module-lifecycle/create": {
         parameters: {
             query?: never;
             header?: never;
@@ -2638,7 +2894,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/instance-tools/modules/disable": {
+    "/platformapi/v1/platform-module-lifecycle/disable": {
         parameters: {
             query?: never;
             header?: never;
@@ -2654,7 +2910,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/instance-tools/modules/sync": {
+    "/platformapi/v1/platform-module-lifecycle/sync": {
         parameters: {
             query?: never;
             header?: never;
@@ -2670,7 +2926,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/instance-tools/modules/uninstall": {
+    "/platformapi/v1/platform-module-lifecycle/uninstall": {
         parameters: {
             query?: never;
             header?: never;
@@ -2687,13 +2943,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/developer-center/catalog": {
+    "/platformapi/v1/platform-developer-center/catalog": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** @description 默认返回模块开发目录，打包预览未计算。指定 module_key 时返回该模块及打包预览。section=cache 时返回开发环境的只读缓存目录。 */
         get: operations["getPlatformDeveloperCatalog"];
         put?: never;
         post?: never;
@@ -2703,7 +2960,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/v1/ops/status": {
+    "/platformapi/v1/platform-ops/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -2719,7 +2976,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/v1/ops/logs": {
+    "/platformapi/v1/platform-ops/logs": {
         parameters: {
             query?: never;
             header?: never;
@@ -2735,7 +2992,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/v1/ops/diagnostics": {
+    "/platformapi/v1/platform-ops/diagnostics": {
         parameters: {
             query?: never;
             header?: never;
@@ -2751,7 +3008,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/plans": {
+    "/platformapi/v1/plan-license/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -2759,7 +3016,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listTenantPlans"];
-        put: operations["updateTenantPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/plan-license/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         post: operations["createTenantPlan"];
         delete?: never;
         options?: never;
@@ -2767,7 +3040,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/tenants/license": {
+    "/platformapi/v1/plan-license/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateTenantPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/plan-license/license": {
         parameters: {
             query?: never;
             header?: never;
@@ -2775,6 +3064,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getTenantLicense"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/plan-license/update-license": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put: operations["updateTenantLicense"];
         post?: never;
         delete?: never;
@@ -2783,7 +3088,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/permission/bundles": {
+    "/platformapi/v1/permission-api/bundles": {
         parameters: {
             query?: never;
             header?: never;
@@ -2791,15 +3096,15 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listPermissionBundles"];
-        put: operations["updatePermissionBundle"];
-        post: operations["createPermissionBundle"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/platformapi/permission/menus": {
+    "/platformapi/v1/permission-api/menus": {
         parameters: {
             query?: never;
             header?: never;
@@ -2815,7 +3120,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/permission/menus/binding": {
+    "/platformapi/v1/permission-api/replace-menu-binding": {
         parameters: {
             query?: never;
             header?: never;
@@ -2831,7 +3136,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/permission/apis": {
+    "/platformapi/v1/permission-api/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createPermissionBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/permission-api/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updatePermissionBundle"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/permission-api/apis": {
         parameters: {
             query?: never;
             header?: never;
@@ -2847,7 +3184,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/permission/apis/bindings": {
+    "/platformapi/v1/permission-api/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -2855,6 +3192,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getPermissionApiBindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/permission-api/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put: operations["replacePermissionApiBindings"];
         post?: never;
         delete?: never;
@@ -2863,7 +3216,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/permission/bundles/apis": {
+    "/adminapi/v1/auth/role-permission/apis": {
         parameters: {
             query?: never;
             header?: never;
@@ -2879,7 +3232,177 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/installapi/page": {
+    "/platformapi/v1/platform-menu-api-binding/tenant-tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 查看租户后台的默认菜单，或预览指定租户的菜单配置。 */
+        get: operations["getPlatformTenantMenuTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-menu-api-binding/save-tenant-navigation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description 保存租户后台的实例默认菜单展示配置。 */
+        put: operations["savePlatformTenantNavigationMenu"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-menu-api-binding/tenant-detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 查看租户后台指定菜单的实例默认 API 绑定。 */
+        get: operations["getPlatformTenantMenuApiBinding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-menu-api-binding/replace-tenant-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description 替换租户后台指定菜单的实例默认 API 绑定。 */
+        put: operations["replacePlatformTenantMenuApiBinding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-menu-api-binding/tenant-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 查询可绑定到租户后台默认菜单的租户 API。 */
+        get: operations["getPlatformTenantMenuApiChoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-menu-api-binding/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 读取平台后台的菜单、按钮和操作目录。 */
+        get: operations["getPlatformMenuApiTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-menu-api-binding/save-navigation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description 保存平台后台菜单的展示配置，或创建平台链接。 */
+        put: operations["savePlatformNavigationMenu"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-menu-api-binding/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 查看平台后台指定菜单的 API 绑定。 */
+        get: operations["getPlatformMenuApiBinding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-menu-api-binding/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description 替换平台后台指定菜单的 API 绑定。 */
+        put: operations["replacePlatformMenuApiBinding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platformapi/v1/platform-menu-api-binding/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 查询可为指定平台菜单绑定的平台 API。 */
+        get: operations["getPlatformMenuApiChoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/installapi/v1/installation/page": {
         parameters: {
             query?: never;
             header?: never;
@@ -2896,7 +3419,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/installapi/environment": {
+    "/installapi/v1/installation/environment": {
         parameters: {
             query?: never;
             header?: never;
@@ -2913,7 +3436,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/installapi/database-check": {
+    "/installapi/v1/installation/database-check": {
         parameters: {
             query?: never;
             header?: never;
@@ -2930,7 +3453,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/installapi/password-policy": {
+    "/installapi/v1/installation/password-policy": {
         parameters: {
             query?: never;
             header?: never;
@@ -2947,7 +3470,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/installapi/configuration": {
+    "/installapi/v1/installation/configuration": {
         parameters: {
             query?: never;
             header?: never;
@@ -2964,7 +3487,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/installapi/configure": {
+    "/installapi/v1/installation/configure": {
         parameters: {
             query?: never;
             header?: never;
@@ -2981,7 +3504,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/installapi/status": {
+    "/installapi/v1/installation/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -2998,7 +3521,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/installapi/entry-status": {
+    "/installapi/v1/installation/entry-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -3015,7 +3538,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/installapi/execute": {
+    "/installapi/v1/installation/execute": {
         parameters: {
             query?: never;
             header?: never;
@@ -3457,7 +3980,177 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.hello": {
+    "/adminapi/v1/ai/catalog/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 分页读取当前租户成员的 AI 任务及关联作业状态。列表省略生成内容及请求参数。 */
+        get: operations["peanutAiTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/task-thumbnails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 读取当前成员已完成图片任务的 PNG 缩略图，每次最多四个任务。 */
+        get: operations["peanutAiTaskThumbnails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/run-task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 请求执行当前成员已有、尚未尝试的 AI 作业。受理后由原生 Worker 领取原作业，执行结果请查询原任务。 */
+        post: operations["peanutAiRunTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 读取租户 AI 目录。令牌内容始终省略。维护人员可查看自己的可用订阅账户。 */
+        get: operations["peanutAiCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 新增或更新租户服务商、凭据、模型厂商、模型定义、接入项和默认模型。凭据的令牌字段只写。 */
+        post: operations["peanutAiSave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 使用已启用的 API Key 或已授权订阅账户发现服务商模型。 */
+        post: operations["peanutAiDiscover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 异步提交文字、PNG 或 Wan 视频任务。租户和成员内相同请求标识与参数返回同一任务。 */
+        post: operations["peanutAiGenerate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/generate-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 等待并返回完整文字。同一租户成员使用相同请求标识及参数，可读取已保存的完整结果。 */
+        post: operations["peanutAiGenerateText"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/stream-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description POST SSE。delta 携带 JSON {text}，done 携带除 result 外的完整回执，error 携带 JSON {message}。重复请求返回 409，可使用原 request_key 查询结果。 */
+        post: operations["peanutAiStreamText"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/request-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 按 task_id 或 request_key 查询当前成员的任务。两个标识都提供时须匹配同一任务。 */
+        get: operations["peanutAiRequestStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/article/hello/index": {
         parameters: {
             query?: never;
             header?: never;
@@ -3474,7 +4167,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.document.html-preview": {
+    "/adminapi/v1/article/document/html-preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -3491,7 +4184,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.document.html-migrate": {
+    "/adminapi/v1/article/document/html-migrate": {
         parameters: {
             query?: never;
             header?: never;
@@ -3508,7 +4201,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.document.editor": {
+    "/adminapi/v1/article/document/editor": {
         parameters: {
             query?: never;
             header?: never;
@@ -3525,7 +4218,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.document.transport": {
+    "/adminapi/v1/article/document/transport": {
         parameters: {
             query?: never;
             header?: never;
@@ -3542,7 +4235,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.document.save": {
+    "/adminapi/v1/article/document/save": {
         parameters: {
             query?: never;
             header?: never;
@@ -3559,7 +4252,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.document.operation": {
+    "/adminapi/v1/article/document/save-operation": {
         parameters: {
             query?: never;
             header?: never;
@@ -3576,7 +4269,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.document": {
+    "/adminapi/v1/article/document/ensure": {
         parameters: {
             query?: never;
             header?: never;
@@ -3592,7 +4285,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.category.list": {
+    "/adminapi/v1/article/article-cate/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -3609,7 +4302,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.category.all": {
+    "/adminapi/v1/article/article-cate/all": {
         parameters: {
             query?: never;
             header?: never;
@@ -3626,7 +4319,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.category.detail": {
+    "/adminapi/v1/article/article-cate/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -3643,7 +4336,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.category.add": {
+    "/adminapi/v1/article/article-cate/add": {
         parameters: {
             query?: never;
             header?: never;
@@ -3660,7 +4353,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.category.edit": {
+    "/adminapi/v1/article/article-cate/edit": {
         parameters: {
             query?: never;
             header?: never;
@@ -3677,7 +4370,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.category.delete": {
+    "/adminapi/v1/article/article-cate/delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -3694,7 +4387,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.category.update-status": {
+    "/adminapi/v1/article/article-cate/update-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -3711,7 +4404,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.category.recycle.list": {
+    "/adminapi/v1/article/article-cate/recycle-lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -3728,7 +4421,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.category.recycle.detail": {
+    "/adminapi/v1/article/article-cate/recycle-detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -3745,7 +4438,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.category.restore": {
+    "/adminapi/v1/article/article-cate/restore": {
         parameters: {
             query?: never;
             header?: never;
@@ -3762,7 +4455,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.category.force-delete": {
+    "/adminapi/v1/article/article-cate/force-delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -3779,7 +4472,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.list": {
+    "/adminapi/v1/article/article/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -3796,7 +4489,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.detail": {
+    "/adminapi/v1/article/article/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -3813,7 +4506,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.add": {
+    "/adminapi/v1/article/article/add": {
         parameters: {
             query?: never;
             header?: never;
@@ -3830,7 +4523,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.edit": {
+    "/adminapi/v1/article/article/edit": {
         parameters: {
             query?: never;
             header?: never;
@@ -3847,7 +4540,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.delete": {
+    "/adminapi/v1/article/article/delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -3864,7 +4557,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.update-status": {
+    "/adminapi/v1/article/article/update-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -3881,7 +4574,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.recycle.list": {
+    "/adminapi/v1/article/article/recycle-lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -3898,7 +4591,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.recycle.detail": {
+    "/adminapi/v1/article/article/recycle-detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -3915,7 +4608,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.restore": {
+    "/adminapi/v1/article/article/restore": {
         parameters: {
             query?: never;
             header?: never;
@@ -3932,7 +4625,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.article.force-delete": {
+    "/adminapi/v1/article/article/force-delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -3949,7 +4642,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/article/lists": {
+    "/api/v1/article/consumer-article/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -3965,7 +4658,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/article/detail": {
+    "/api/v1/article/consumer-article/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -3981,7 +4674,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/index/index": {
+    "/api/v1/article/consumer-article/mobile-index": {
         parameters: {
             query?: never;
             header?: never;
@@ -3997,7 +4690,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/article/cate": {
+    "/api/v1/article/consumer-article/cate": {
         parameters: {
             query?: never;
             header?: never;
@@ -4013,7 +4706,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/pc/index": {
+    "/api/v1/article/consumer-article/pc-index": {
         parameters: {
             query?: never;
             header?: never;
@@ -4029,7 +4722,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/pc/infoCenter": {
+    "/api/v1/article/consumer-article/info-center": {
         parameters: {
             query?: never;
             header?: never;
@@ -4045,7 +4738,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/pc/articleDetail": {
+    "/api/v1/article/consumer-article/pc-detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -4061,7 +4754,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/article/addCollect": {
+    "/api/v1/article/consumer-article/add-collect": {
         parameters: {
             query?: never;
             header?: never;
@@ -4077,7 +4770,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/article/cancelCollect": {
+    "/api/v1/article/consumer-article/cancel-collect": {
         parameters: {
             query?: never;
             header?: never;
@@ -4093,7 +4786,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/article/collect": {
+    "/api/v1/article/consumer-article/collect": {
         parameters: {
             query?: never;
             header?: never;
@@ -4109,7 +4802,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.collaboration.transport": {
+    "/adminapi/v1/collaboration/transport/resolve": {
         parameters: {
             query?: never;
             header?: never;
@@ -4125,7 +4818,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/internal/collaboration/v1/authorize": {
+    "/adminapi/v1/internal/collaboration/v1/authorize": {
         parameters: {
             query?: never;
             header?: never;
@@ -4142,7 +4835,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/internal/collaboration/v1/check": {
+    "/adminapi/v1/internal/collaboration/v1/check": {
         parameters: {
             query?: never;
             header?: never;
@@ -4159,7 +4852,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/internal/collaboration/v1/load": {
+    "/adminapi/v1/internal/collaboration/v1/load": {
         parameters: {
             query?: never;
             header?: never;
@@ -4176,7 +4869,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/internal/collaboration/v1/store": {
+    "/adminapi/v1/internal/collaboration/v1/store": {
         parameters: {
             query?: never;
             header?: never;
@@ -4193,7 +4886,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/internal/collaboration/v1/receipt": {
+    "/adminapi/v1/internal/collaboration/v1/receipt": {
         parameters: {
             query?: never;
             header?: never;
@@ -4210,7 +4903,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/internal/collaboration/v1/references": {
+    "/adminapi/v1/internal/collaboration/v1/references": {
         parameters: {
             query?: never;
             header?: never;
@@ -4227,7 +4920,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/internal/collaboration/v1/target/prepare": {
+    "/adminapi/v1/internal/collaboration/v1/target/prepare": {
         parameters: {
             query?: never;
             header?: never;
@@ -4244,7 +4937,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/internal/collaboration/v1/target": {
+    "/adminapi/v1/internal/collaboration/v1/target": {
         parameters: {
             query?: never;
             header?: never;
@@ -4261,7 +4954,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/internal/collaboration/v1/recovery": {
+    "/adminapi/v1/internal/collaboration/v1/recovery": {
         parameters: {
             query?: never;
             header?: never;
@@ -4278,7 +4971,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/internal/collaboration/v1/revoke": {
+    "/adminapi/v1/internal/collaboration/v1/revoke": {
         parameters: {
             query?: never;
             header?: never;
@@ -4295,7 +4988,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.target": {
+    "/adminapi/v1/document/document/target": {
         parameters: {
             query?: never;
             header?: never;
@@ -4311,7 +5004,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.target.cancel": {
+    "/adminapi/v1/document/document/cancel-target": {
         parameters: {
             query?: never;
             header?: never;
@@ -4327,7 +5020,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.operation": {
+    "/adminapi/v1/document/document/operation": {
         parameters: {
             query?: never;
             header?: never;
@@ -4343,7 +5036,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.detail": {
+    "/adminapi/v1/document/document/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -4359,7 +5052,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.versions": {
+    "/adminapi/v1/document/document/versions": {
         parameters: {
             query?: never;
             header?: never;
@@ -4375,7 +5068,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.capabilities": {
+    "/adminapi/v1/document/document/capabilities": {
         parameters: {
             query?: never;
             header?: never;
@@ -4391,7 +5084,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.solo.save": {
+    "/adminapi/v1/document/document/solo-save": {
         parameters: {
             query?: never;
             header?: never;
@@ -4407,7 +5100,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.resource.bind": {
+    "/adminapi/v1/document/document/bind-resource": {
         parameters: {
             query?: never;
             header?: never;
@@ -4423,7 +5116,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.version.create": {
+    "/adminapi/v1/document/document/create-version": {
         parameters: {
             query?: never;
             header?: never;
@@ -4439,7 +5132,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.version.restore": {
+    "/adminapi/v1/document/document/restore-version": {
         parameters: {
             query?: never;
             header?: never;
@@ -4455,7 +5148,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.archive": {
+    "/adminapi/v1/document/document/archive": {
         parameters: {
             query?: never;
             header?: never;
@@ -4471,7 +5164,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.restore": {
+    "/adminapi/v1/document/document/restore": {
         parameters: {
             query?: never;
             header?: never;
@@ -4487,7 +5180,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.comments": {
+    "/adminapi/v1/document/document-revision-comment/threads": {
         parameters: {
             query?: never;
             header?: never;
@@ -4503,7 +5196,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.comment.thread": {
+    "/adminapi/v1/document/document-revision-comment/thread": {
         parameters: {
             query?: never;
             header?: never;
@@ -4519,7 +5212,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.comment.create": {
+    "/adminapi/v1/document/document-revision-comment/create-thread": {
         parameters: {
             query?: never;
             header?: never;
@@ -4535,7 +5228,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.comment.reply": {
+    "/adminapi/v1/document/document-revision-comment/reply": {
         parameters: {
             query?: never;
             header?: never;
@@ -4551,7 +5244,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.comment.resolve": {
+    "/adminapi/v1/document/document-revision-comment/resolve": {
         parameters: {
             query?: never;
             header?: never;
@@ -4567,7 +5260,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.comment.reopen": {
+    "/adminapi/v1/document/document-revision-comment/reopen": {
         parameters: {
             query?: never;
             header?: never;
@@ -4583,7 +5276,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.suggestion.create": {
+    "/adminapi/v1/document/document-revision-suggestion/create-suggestion": {
         parameters: {
             query?: never;
             header?: never;
@@ -4599,7 +5292,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.suggestion.accept": {
+    "/adminapi/v1/document/document-revision-suggestion/accept-suggestion": {
         parameters: {
             query?: never;
             header?: never;
@@ -4615,7 +5308,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.suggestion.reject": {
+    "/adminapi/v1/document/document-revision-suggestion/reject-suggestion": {
         parameters: {
             query?: never;
             header?: never;
@@ -4631,7 +5324,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.document.changes": {
+    "/adminapi/v1/document/document/changes": {
         parameters: {
             query?: never;
             header?: never;
@@ -4647,7 +5340,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/infrastructure/storage": {
+    "/platformapi/v1/file/platform-storage/snapshot": {
         parameters: {
             query?: never;
             header?: never;
@@ -4664,7 +5357,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/infrastructure/storage/account": {
+    "/platformapi/v1/file/platform-storage/create-account": {
         parameters: {
             query?: never;
             header?: never;
@@ -4681,7 +5374,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/infrastructure/storage/account/update": {
+    "/platformapi/v1/file/platform-storage/update-account": {
         parameters: {
             query?: never;
             header?: never;
@@ -4698,7 +5391,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/infrastructure/storage/space": {
+    "/platformapi/v1/file/platform-storage/create-space": {
         parameters: {
             query?: never;
             header?: never;
@@ -4715,7 +5408,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/infrastructure/storage/space/update": {
+    "/platformapi/v1/file/platform-storage/update-space": {
         parameters: {
             query?: never;
             header?: never;
@@ -4732,7 +5425,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/infrastructure/storage/route": {
+    "/platformapi/v1/file/platform-storage/set-route": {
         parameters: {
             query?: never;
             header?: never;
@@ -4749,7 +5442,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/infrastructure/storage/accounts": {
+    "/platformapi/v1/file/platform-storage/accounts": {
         parameters: {
             query?: never;
             header?: never;
@@ -4766,7 +5459,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/infrastructure/storage/spaces": {
+    "/platformapi/v1/file/platform-storage/spaces": {
         parameters: {
             query?: never;
             header?: never;
@@ -4783,7 +5476,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/infrastructure/storage/routes": {
+    "/platformapi/v1/file/platform-storage/routes": {
         parameters: {
             query?: never;
             header?: never;
@@ -4800,7 +5493,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/files/visibility/preview": {
+    "/adminapi/v1/file/file-visibility/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -4817,14 +5510,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/files/visibility/batches": {
+    "/adminapi/v1/file/file-visibility/submit": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["recentFileVisibilityBatches"];
+        get?: never;
         put?: never;
         /** @description Accept all objects atomically, then persist each nontransactional storage step. Duplicate requests return the original batch. Unknown HTTP outcomes require querying that batch. */
         post: operations["submitFileVisibility"];
@@ -4834,7 +5527,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/files/visibility/batches/{batchKey}": {
+    "/adminapi/v1/file/file-visibility/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["recentFileVisibilityBatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/file/file-visibility/status/{batchKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4850,7 +5559,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/files/visibility/batches/{batchKey}/resume": {
+    "/adminapi/v1/file/file-visibility/resume/{batchKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4867,7 +5576,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.file.snapshot.pending": {
+    "/adminapi/v1/file/file/pending-snapshots": {
         parameters: {
             query?: never;
             header?: never;
@@ -4883,7 +5592,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.file.snapshot.recover": {
+    "/adminapi/v1/file/file/recover-snapshot": {
         parameters: {
             query?: never;
             header?: never;
@@ -4899,7 +5608,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/files/resolve": {
+    "/adminapi/v1/file/file/resolve": {
         parameters: {
             query?: never;
             header?: never;
@@ -4915,7 +5624,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/files/assets": {
+    "/adminapi/v1/file/file/assets": {
         parameters: {
             query?: never;
             header?: never;
@@ -4931,7 +5640,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.file.upload.image": {
+    "/adminapi/v1/file/upload/image": {
         parameters: {
             query?: never;
             header?: never;
@@ -4947,7 +5656,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.file.upload.video": {
+    "/adminapi/v1/file/upload/video": {
         parameters: {
             query?: never;
             header?: never;
@@ -4963,7 +5672,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/upload/image": {
+    "/api/v1/file/upload/image": {
         parameters: {
             query?: never;
             header?: never;
@@ -4979,7 +5688,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.file.move": {
+    "/adminapi/v1/file/file/move": {
         parameters: {
             query?: never;
             header?: never;
@@ -4995,7 +5704,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.file.rename": {
+    "/adminapi/v1/file/file/rename": {
         parameters: {
             query?: never;
             header?: never;
@@ -5011,7 +5720,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.file.delete": {
+    "/adminapi/v1/file/file/delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -5027,7 +5736,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.file.category.list": {
+    "/adminapi/v1/file/file/list-cate": {
         parameters: {
             query?: never;
             header?: never;
@@ -5043,7 +5752,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.file.category.add": {
+    "/adminapi/v1/file/file/add-cate": {
         parameters: {
             query?: never;
             header?: never;
@@ -5059,7 +5768,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.file.category.edit": {
+    "/adminapi/v1/file/file/edit-cate": {
         parameters: {
             query?: never;
             header?: never;
@@ -5075,7 +5784,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.file.category.delete": {
+    "/adminapi/v1/file/file/del-cate": {
         parameters: {
             query?: never;
             header?: never;
@@ -5091,7 +5800,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/identity/device-credentials": {
+    "/adminapi/v1/identity/device-credential/enroll": {
         parameters: {
             query?: never;
             header?: never;
@@ -5108,7 +5817,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/identity/device-credentials/{key}/revoke": {
+    "/adminapi/v1/identity/device-credential/revoke/{key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -5125,7 +5834,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.import-export.operation-log.export": {
+    "/adminapi/v1/import-export/operation-log-export/export": {
         parameters: {
             query?: never;
             header?: never;
@@ -5141,7 +5850,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.import-export.operation.status": {
+    "/adminapi/v1/import-export/operation-log-export/export-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -5157,7 +5866,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.import-export.result.download": {
+    "/adminapi/v1/import-export/operation-log-export/export-download": {
         parameters: {
             query?: never;
             header?: never;
@@ -5173,7 +5882,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/import-export/operations": {
+    "/adminapi/v1/import-export/import-export-operation/index": {
         parameters: {
             query?: never;
             header?: never;
@@ -5189,7 +5898,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/import-export/imports": {
+    "/adminapi/v1/import-export/import-export-operation/submit-import": {
         parameters: {
             query?: never;
             header?: never;
@@ -5205,7 +5914,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/import-export/exports": {
+    "/adminapi/v1/import-export/import-export-operation/submit-export": {
         parameters: {
             query?: never;
             header?: never;
@@ -5221,7 +5930,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/import-export/operations/{operationKey}/cancel": {
+    "/adminapi/v1/import-export/import-export-operation/cancel/{operationKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -5237,7 +5946,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/files/{fileKey}/content": {
+    "/adminapi/v1/import-export/import-export-operation/download/{fileKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -5253,7 +5962,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/integration-security/machine-identities": {
+    "/adminapi/v1/integration/machine-identity/index": {
         parameters: {
             query?: never;
             header?: never;
@@ -5262,6 +5971,22 @@ export interface paths {
         };
         get: operations["listIntegrationMachines"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/integration/machine-identity/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         post: operations["createIntegrationMachine"];
         delete?: never;
         options?: never;
@@ -5269,7 +5994,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/integration-security/machine-identities/{identityKey}/rotate": {
+    "/adminapi/v1/integration/machine-identity/rotate/{identityKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -5285,7 +6010,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/integration-security/machine-identities/{identityKey}": {
+    "/adminapi/v1/integration/machine-identity/revoke/{identityKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -5301,7 +6026,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/integration-security/webhooks": {
+    "/adminapi/v1/integration/webhook/index": {
         parameters: {
             query?: never;
             header?: never;
@@ -5310,6 +6035,22 @@ export interface paths {
         };
         get: operations["listIntegrationWebhooks"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/integration/webhook/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         post: operations["createIntegrationWebhook"];
         delete?: never;
         options?: never;
@@ -5317,7 +6058,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/integration-security/webhooks/{endpointKey}/rotate-secret": {
+    "/adminapi/v1/integration/webhook/rotate-secret/{endpointKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -5333,7 +6074,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/integration-security/webhooks/{endpointKey}": {
+    "/adminapi/v1/integration/webhook/disable/{endpointKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -5349,7 +6090,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/integration-security/deliveries": {
+    "/adminapi/v1/integration/webhook-delivery/index": {
         parameters: {
             query?: never;
             header?: never;
@@ -5365,7 +6106,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/integration-security/deliveries/{deliveryKey}/attempts": {
+    "/adminapi/v1/integration/webhook-delivery/attempts/{deliveryKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -5381,7 +6122,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/integration-security/sessions": {
+    "/adminapi/v1/integration/session-security/index": {
         parameters: {
             query?: never;
             header?: never;
@@ -5397,7 +6138,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/integration-security/sessions/{sessionKey}/revoke": {
+    "/adminapi/v1/integration/session-security/revoke/{sessionKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -5413,7 +6154,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.member.list": {
+    "/adminapi/v1/member/member/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -5430,7 +6171,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.member.detail": {
+    "/adminapi/v1/member/member/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -5447,7 +6188,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.member.add": {
+    "/adminapi/v1/member/member/add": {
         parameters: {
             query?: never;
             header?: never;
@@ -5464,7 +6205,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.member.edit": {
+    "/adminapi/v1/member/member/edit": {
         parameters: {
             query?: never;
             header?: never;
@@ -5481,7 +6222,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.member.update-status": {
+    "/adminapi/v1/member/member/update-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -5498,7 +6239,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.member.balance.adjust": {
+    "/adminapi/v1/member/member/adjust-money": {
         parameters: {
             query?: never;
             header?: never;
@@ -5515,7 +6256,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.member.tag.add": {
+    "/adminapi/v1/member/member-tag/add": {
         parameters: {
             query?: never;
             header?: never;
@@ -5532,7 +6273,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.member.tag.list": {
+    "/adminapi/v1/member/member-tag/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -5549,7 +6290,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.member.tag.edit": {
+    "/adminapi/v1/member/member-tag/edit": {
         parameters: {
             query?: never;
             header?: never;
@@ -5566,7 +6307,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.member.tag.delete": {
+    "/adminapi/v1/member/member-tag/delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -5583,7 +6324,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.member.account-log.list": {
+    "/adminapi/v1/member/account-log/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -5600,7 +6341,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.member.account-log.change-types": {
+    "/adminapi/v1/member/account-log/get-um-change-type": {
         parameters: {
             query?: never;
             header?: never;
@@ -5617,7 +6358,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/login/register": {
+    "/api/v1/member/member-login/register": {
         parameters: {
             query?: never;
             header?: never;
@@ -5634,7 +6375,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/login/account": {
+    "/api/v1/member/member-login/account": {
         parameters: {
             query?: never;
             header?: never;
@@ -5651,7 +6392,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/login/mobile": {
+    "/api/v1/member/member-login/mobile": {
         parameters: {
             query?: never;
             header?: never;
@@ -5668,7 +6409,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/login/resetPassword": {
+    "/api/v1/member/member-login/reset-password": {
         parameters: {
             query?: never;
             header?: never;
@@ -5685,7 +6426,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/user/center": {
+    "/api/v1/member/member-self/center": {
         parameters: {
             query?: never;
             header?: never;
@@ -5702,7 +6443,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/user/info": {
+    "/api/v1/member/member-self/info": {
         parameters: {
             query?: never;
             header?: never;
@@ -5719,7 +6460,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/user/setInfo": {
+    "/api/v1/member/member-self/set-info": {
         parameters: {
             query?: never;
             header?: never;
@@ -5736,7 +6477,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/user/changePassword": {
+    "/api/v1/member/member-self/change-password": {
         parameters: {
             query?: never;
             header?: never;
@@ -5753,7 +6494,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/user/bindMobile": {
+    "/api/v1/member/member-self/bind-mobile": {
         parameters: {
             query?: never;
             header?: never;
@@ -5770,7 +6511,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/account_log/lists": {
+    "/api/v1/member/member-account-log/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -5787,7 +6528,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sms/sendCode": {
+    "/api/v1/member/member-verification/send-code": {
         parameters: {
             query?: never;
             header?: never;
@@ -5803,7 +6544,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/login/logout": {
+    "/api/v1/member/member-login/logout": {
         parameters: {
             query?: never;
             header?: never;
@@ -5819,7 +6560,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.notification.channel.detail": {
+    "/adminapi/v1/notification/notice-channel/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -5835,7 +6576,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.notification.channel.save": {
+    "/adminapi/v1/notification/notice-channel/save": {
         parameters: {
             query?: never;
             header?: never;
@@ -5851,7 +6592,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.notification.scene.list": {
+    "/adminapi/v1/notification/notice-scene/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -5867,7 +6608,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.notification.scene.detail": {
+    "/adminapi/v1/notification/notice-scene/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -5883,7 +6624,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.notification.scene.save": {
+    "/adminapi/v1/notification/notice-scene/save": {
         parameters: {
             query?: never;
             header?: never;
@@ -5899,7 +6640,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.notification.log.list": {
+    "/adminapi/v1/notification/notice-log/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -5915,7 +6656,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.notification.log.detail": {
+    "/adminapi/v1/notification/notice-log/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -5931,7 +6672,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/notifications": {
+    "/adminapi/v1/notification/notification-inbox/index": {
         parameters: {
             query?: never;
             header?: never;
@@ -5947,7 +6688,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/notifications/{messageKey}/read": {
+    "/adminapi/v1/notification/notification-inbox/mark-read/{messageKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -5963,7 +6704,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/notifications/bulk": {
+    "/adminapi/v1/notification/notification-inbox/bulk": {
         parameters: {
             query?: never;
             header?: never;
@@ -5979,7 +6720,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.oauth.web-page.config": {
+    "/adminapi/v1/oauth/web-page/get-config": {
         parameters: {
             query?: never;
             header?: never;
@@ -5996,7 +6737,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.oauth.web-page.save": {
+    "/adminapi/v1/oauth/web-page/set-config": {
         parameters: {
             query?: never;
             header?: never;
@@ -6013,7 +6754,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.oauth.mini-program.config": {
+    "/adminapi/v1/oauth/mini-program/get-config": {
         parameters: {
             query?: never;
             header?: never;
@@ -6030,7 +6771,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.oauth.mini-program.save": {
+    "/adminapi/v1/oauth/mini-program/set-config": {
         parameters: {
             query?: never;
             header?: never;
@@ -6047,7 +6788,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.oauth.official-account.config": {
+    "/adminapi/v1/oauth/official-account/get-config": {
         parameters: {
             query?: never;
             header?: never;
@@ -6064,7 +6805,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.oauth.official-account.save": {
+    "/adminapi/v1/oauth/official-account/set-config": {
         parameters: {
             query?: never;
             header?: never;
@@ -6081,7 +6822,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.oauth.official-account.menu.detail": {
+    "/adminapi/v1/oauth/official-account-menu/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -6098,7 +6839,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.oauth.official-account.menu.save": {
+    "/adminapi/v1/oauth/official-account-menu/save": {
         parameters: {
             query?: never;
             header?: never;
@@ -6115,7 +6856,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.oauth.official-account.menu.publish": {
+    "/adminapi/v1/oauth/official-account-menu/save-and-publish": {
         parameters: {
             query?: never;
             header?: never;
@@ -6132,7 +6873,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.oauth.official-account.reply.list": {
+    "/adminapi/v1/oauth/official-account-reply/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -6149,7 +6890,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.oauth.official-account.reply.detail": {
+    "/adminapi/v1/oauth/official-account-reply/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -6166,7 +6907,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.oauth.official-account.reply.add": {
+    "/adminapi/v1/oauth/official-account-reply/add": {
         parameters: {
             query?: never;
             header?: never;
@@ -6183,7 +6924,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.oauth.official-account.reply.edit": {
+    "/adminapi/v1/oauth/official-account-reply/edit": {
         parameters: {
             query?: never;
             header?: never;
@@ -6200,7 +6941,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.oauth.official-account.reply.delete": {
+    "/adminapi/v1/oauth/official-account-reply/delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -6217,7 +6958,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.oauth.official-account.reply.update-status": {
+    "/adminapi/v1/oauth/official-account-reply/update-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -6234,7 +6975,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.oauth.open-platform.config": {
+    "/adminapi/v1/oauth/open-platform/get-config": {
         parameters: {
             query?: never;
             header?: never;
@@ -6251,7 +6992,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.oauth.open-platform.save": {
+    "/adminapi/v1/oauth/open-platform/set-config": {
         parameters: {
             query?: never;
             header?: never;
@@ -6268,7 +7009,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/oauth/wechat/begin": {
+    "/api/v1/oauth/member-o-auth/begin": {
         parameters: {
             query?: never;
             header?: never;
@@ -6285,7 +7026,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/oauth/wechat/callback": {
+    "/api/v1/oauth/wechat/callback": {
         parameters: {
             query?: never;
             header?: never;
@@ -6302,7 +7043,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/oauth/wechat/mini-program": {
+    "/api/v1/oauth/member-o-auth/mini-program": {
         parameters: {
             query?: never;
             header?: never;
@@ -6319,7 +7060,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/oauth/wechat/complete": {
+    "/api/v1/oauth/member-o-auth/complete": {
         parameters: {
             query?: never;
             header?: never;
@@ -6336,7 +7077,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/oauth/wechat/redirect/pc": {
+    "/api/v1/oauth/member-o-auth/redirect-pc": {
         parameters: {
             query?: never;
             header?: never;
@@ -6353,7 +7094,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/oauth/wechat/redirect/official-account": {
+    "/api/v1/oauth/member-o-auth/redirect-official-account": {
         parameters: {
             query?: never;
             header?: never;
@@ -6370,7 +7111,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/oauth/wechat/bind": {
+    "/api/v1/oauth/member-o-auth/bind": {
         parameters: {
             query?: never;
             header?: never;
@@ -6387,7 +7128,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/wechat/official-account/callback/{binding}": {
+    "/api/v1/wechat/official-account/callback/{binding}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6405,7 +7146,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.payment.settings.detail": {
+    "/adminapi/v1/payment/pay-config/get-config": {
         parameters: {
             query?: never;
             header?: never;
@@ -6422,7 +7163,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.payment.settings.save": {
+    "/adminapi/v1/payment/pay-config/set-config": {
         parameters: {
             query?: never;
             header?: never;
@@ -6439,7 +7180,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.payment.recharge-settings.detail": {
+    "/adminapi/v1/payment/recharge-setting/config": {
         parameters: {
             query?: never;
             header?: never;
@@ -6456,7 +7197,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.payment.recharge-settings.save": {
+    "/adminapi/v1/payment/recharge-setting/save": {
         parameters: {
             query?: never;
             header?: never;
@@ -6473,7 +7214,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.payment.recharge.list": {
+    "/adminapi/v1/payment/recharge/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -6490,7 +7231,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.payment.recharge.refund": {
+    "/adminapi/v1/payment/recharge/refund": {
         parameters: {
             query?: never;
             header?: never;
@@ -6510,7 +7251,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.payment.refund.retry": {
+    "/adminapi/v1/payment/recharge/refund-again": {
         parameters: {
             query?: never;
             header?: never;
@@ -6530,7 +7271,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.payment.refund.stat": {
+    "/adminapi/v1/payment/refund/stat": {
         parameters: {
             query?: never;
             header?: never;
@@ -6547,7 +7288,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.payment.refund.list": {
+    "/adminapi/v1/payment/refund/record": {
         parameters: {
             query?: never;
             header?: never;
@@ -6564,7 +7305,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.payment.refund.log": {
+    "/adminapi/v1/payment/refund/log": {
         parameters: {
             query?: never;
             header?: never;
@@ -6581,7 +7322,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/payment/notify/wechat/{binding}": {
+    "/api/v1/payment/notify/wechat/{binding}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6601,7 +7342,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/payment/notify/alipay/{binding}": {
+    "/api/v1/payment/notify/alipay/{binding}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6621,7 +7362,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/recharge/config": {
+    "/api/v1/payment/member-recharge/config": {
         parameters: {
             query?: never;
             header?: never;
@@ -6638,7 +7379,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/recharge/create": {
+    "/api/v1/payment/member-recharge/create": {
         parameters: {
             query?: never;
             header?: never;
@@ -6655,7 +7396,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/recharge/prepay": {
+    "/api/v1/payment/member-recharge/prepay": {
         parameters: {
             query?: never;
             header?: never;
@@ -6672,7 +7413,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/recharge/detail": {
+    "/api/v1/payment/member-recharge/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -6689,7 +7430,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/recharge/lists": {
+    "/api/v1/payment/member-recharge/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -6706,7 +7447,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/api/v1/dictionary-catalog": {
+    "/platformapi/v1/reference-codes/platform-dictionary/types": {
         parameters: {
             query?: never;
             header?: never;
@@ -6722,7 +7463,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/platformapi/api/v1/dictionary-catalog/{type}/tenant-mode": {
+    "/platformapi/v1/reference-codes/platform-dictionary/tenant-mode/{type}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6738,7 +7479,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/dictionary-catalog": {
+    "/adminapi/v1/reference-codes/dictionary-catalog/types": {
         parameters: {
             query?: never;
             header?: never;
@@ -6754,7 +7495,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/dictionary-catalog/{type}": {
+    "/adminapi/v1/reference-codes/dictionary-catalog/detail/{type}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6770,7 +7511,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/dictionary-catalog/{type}/mode": {
+    "/adminapi/v1/reference-codes/dictionary-catalog/mode/{type}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6786,7 +7527,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/dictionary-catalog/{type}/override": {
+    "/adminapi/v1/reference-codes/dictionary-catalog/override/{type}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6802,7 +7543,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/dictionary-catalog/{type}/override/clear": {
+    "/adminapi/v1/reference-codes/dictionary-catalog/clear-override/{type}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6818,7 +7559,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dict/type/lists": {
+    "/adminapi/v1/reference-codes/dict-type/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -6834,7 +7575,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dict/type/all": {
+    "/adminapi/v1/reference-codes/dict-type/all": {
         parameters: {
             query?: never;
             header?: never;
@@ -6850,7 +7591,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dict/type/detail": {
+    "/adminapi/v1/reference-codes/dict-type/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -6866,7 +7607,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dict/type/add": {
+    "/adminapi/v1/reference-codes/dict-type/add": {
         parameters: {
             query?: never;
             header?: never;
@@ -6882,7 +7623,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dict/type/edit": {
+    "/adminapi/v1/reference-codes/dict-type/edit": {
         parameters: {
             query?: never;
             header?: never;
@@ -6898,7 +7639,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dict/type/delete": {
+    "/adminapi/v1/reference-codes/dict-type/delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -6914,7 +7655,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dict/type/status": {
+    "/adminapi/v1/reference-codes/dict-type/update-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -6930,7 +7671,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dict/data/lists": {
+    "/adminapi/v1/reference-codes/dict-data/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -6946,7 +7687,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dict/data/byType": {
+    "/adminapi/v1/reference-codes/dict-data/by-type": {
         parameters: {
             query?: never;
             header?: never;
@@ -6962,7 +7703,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dict/data/detail": {
+    "/adminapi/v1/reference-codes/dict-data/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -6978,7 +7719,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dict/data/add": {
+    "/adminapi/v1/reference-codes/dict-data/add": {
         parameters: {
             query?: never;
             header?: never;
@@ -6994,7 +7735,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dict/data/edit": {
+    "/adminapi/v1/reference-codes/dict-data/edit": {
         parameters: {
             query?: never;
             header?: never;
@@ -7010,7 +7751,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dict/data/delete": {
+    "/adminapi/v1/reference-codes/dict-data/delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -7026,7 +7767,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/dict/data/status": {
+    "/adminapi/v1/reference-codes/dict-data/update-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -7042,7 +7783,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/settings": {
+    "/adminapi/v1/settings/settings/index": {
         parameters: {
             query?: never;
             header?: never;
@@ -7058,7 +7799,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/settings/{moduleKey}/{settingKey}": {
+    "/adminapi/v1/settings/settings/replace/{moduleKey}/{settingKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7069,13 +7810,29 @@ export interface paths {
         /** @description Create requires If-None-Match: *; replacement requires a strong If-Match. Exactly one precondition is accepted. */
         put: operations["replaceModuleSetting"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/settings/settings/unset/{moduleKey}/{settingKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
         delete: operations["unsetModuleSetting"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/tasks/jobs": {
+    "/adminapi/v1/task/task-job/index": {
         parameters: {
             query?: never;
             header?: never;
@@ -7091,7 +7848,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/tasks/jobs/{jobKey}/cancel": {
+    "/adminapi/v1/task/task-job/cancel/{jobKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7107,7 +7864,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/tasks/jobs/{jobKey}/retry": {
+    "/adminapi/v1/task/task-job/retry/{jobKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7123,7 +7880,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.task.expression": {
+    "/adminapi/v1/task/crontab/expression": {
         parameters: {
             query?: never;
             header?: never;
@@ -7139,7 +7896,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.task.list": {
+    "/adminapi/v1/task/crontab/lists": {
         parameters: {
             query?: never;
             header?: never;
@@ -7155,7 +7912,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.task.detail": {
+    "/adminapi/v1/task/crontab/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -7171,7 +7928,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.task.add": {
+    "/adminapi/v1/task/crontab/add": {
         parameters: {
             query?: never;
             header?: never;
@@ -7187,7 +7944,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.task.edit": {
+    "/adminapi/v1/task/crontab/edit": {
         parameters: {
             query?: never;
             header?: never;
@@ -7203,7 +7960,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.task.delete": {
+    "/adminapi/v1/task/crontab/delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -7219,7 +7976,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/peanut.task.operate": {
+    "/adminapi/v1/task/crontab/operate": {
         parameters: {
             query?: never;
             header?: never;
@@ -7235,7 +7992,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/definitions": {
+    "/adminapi/v1/workflow/workflow-definition/index": {
         parameters: {
             query?: never;
             header?: never;
@@ -7252,7 +8009,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/definitions/{moduleKey}/{workflowKey}": {
+    "/adminapi/v1/workflow/workflow-definition/detail/{moduleKey}/{workflowKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7268,7 +8025,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/definitions/{moduleKey}/{workflowKey}/scenario": {
+    "/adminapi/v1/workflow/workflow-definition/scenario/{moduleKey}/{workflowKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7284,7 +8041,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/definitions/{moduleKey}/{workflowKey}/draft": {
+    "/adminapi/v1/workflow/workflow-definition/save-draft/{moduleKey}/{workflowKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7300,7 +8057,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/definitions/validate": {
+    "/adminapi/v1/workflow/workflow-definition/validate-graph": {
         parameters: {
             query?: never;
             header?: never;
@@ -7316,7 +8073,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/definitions/preview": {
+    "/adminapi/v1/workflow/workflow-definition/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -7332,7 +8089,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/definitions/{moduleKey}/{workflowKey}/publish": {
+    "/adminapi/v1/workflow/workflow-definition/publish/{moduleKey}/{workflowKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7348,7 +8105,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/definitions/{moduleKey}/{workflowKey}/activate": {
+    "/adminapi/v1/workflow/workflow-definition/activate/{moduleKey}/{workflowKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7364,7 +8121,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/definitions/{moduleKey}/{workflowKey}/retire": {
+    "/adminapi/v1/workflow/workflow-definition/retire/{moduleKey}/{workflowKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7380,7 +8137,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/definitions/{moduleKey}/{workflowKey}/summary": {
+    "/adminapi/v1/workflow/workflow/summary/{moduleKey}/{workflowKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7396,7 +8153,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/instances": {
+    "/adminapi/v1/workflow/workflow/start": {
         parameters: {
             query?: never;
             header?: never;
@@ -7412,7 +8169,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/inbox": {
+    "/adminapi/v1/workflow/workflow/inbox": {
         parameters: {
             query?: never;
             header?: never;
@@ -7428,7 +8185,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/instances/{instanceKey}": {
+    "/adminapi/v1/workflow/workflow/instance/{instanceKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7444,7 +8201,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/tasks/{workItemKey}/claim": {
+    "/adminapi/v1/workflow/workflow/claim/{workItemKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7460,7 +8217,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/tasks/{workItemKey}/release": {
+    "/adminapi/v1/workflow/workflow/release/{workItemKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7476,7 +8233,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/tasks/{workItemKey}/decisions": {
+    "/adminapi/v1/workflow/workflow/decide/{workItemKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7492,7 +8249,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/tasks/{workItemKey}/completions": {
+    "/adminapi/v1/workflow/workflow/complete/{workItemKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7508,7 +8265,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/tasks/{workItemKey}/return": {
+    "/adminapi/v1/workflow/workflow/return-task/{workItemKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7524,7 +8281,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/tasks/{workItemKey}/resubmit": {
+    "/adminapi/v1/workflow/workflow/resubmit/{workItemKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7540,14 +8297,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/instances/{instanceKey}/diagnostics": {
+    "/adminapi/v1/workflow/workflow/diagnostics/{instanceKey}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** @description Current Workflow diagnostics.read plus current Task jobs.read authorization; optional Task jobs.manage only determines available recovery actions. */
+        /** @description Current Workflow diagnostics.read plus current Task jobs.read authorization; the Task retry endpoint grant determines available recovery actions. */
         get: operations["getWorkflowTaskDiagnostics"];
         put?: never;
         post?: never;
@@ -7557,7 +8314,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/instances/{instanceKey}/reconcile": {
+    "/adminapi/v1/workflow/workflow/reconcile/{instanceKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7566,7 +8323,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Requires current Workflow diagnostics.read, Task jobs.manage, terminal original Task and exact instance/node/job revisions; cannot infer Task state from UI. */
+        /** @description Requires current Workflow diagnostics.read, Task read access, terminal original Task and exact instance/node/job revisions; cannot infer Task state from UI. */
         post: operations["reconcileWorkflowServiceTask"];
         delete?: never;
         options?: never;
@@ -7574,7 +8331,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/instances/{instanceKey}/recover": {
+    "/adminapi/v1/workflow/workflow/recover/{instanceKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7583,7 +8340,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Requires current Workflow diagnostics.retry, Task jobs.manage and authorized current business effect; recovery of dead original job is bound to the same frozen effect identity. */
+        /** @description Requires current Workflow diagnostics.retry, Task retry access and authorized current business effect; recovery of dead original job is bound to the same frozen effect identity. */
         post: operations["recoverWorkflowServiceTask"];
         delete?: never;
         options?: never;
@@ -7591,7 +8348,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/instances/{instanceKey}/withdraw": {
+    "/adminapi/v1/workflow/workflow/withdraw/{instanceKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7608,7 +8365,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/instances/{instanceKey}/terminate": {
+    "/adminapi/v1/workflow/workflow/terminate/{instanceKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7617,7 +8374,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Requires Workflow instance.terminate. Outstanding Task effects require current Task jobs.manage, cancelled terminal evidence and matching original Task revision. */
+        /** @description Requires Workflow instance.terminate. Outstanding Task effects require current Task read access, cancelled terminal evidence and matching original Task revision. */
         post: operations["terminateWorkflowInstance"];
         delete?: never;
         options?: never;
@@ -7625,7 +8382,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/instances/{instanceKey}/retry": {
+    "/adminapi/v1/workflow/workflow/retry/{instanceKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7642,7 +8399,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/instances/{instanceKey}/reassign": {
+    "/adminapi/v1/workflow/workflow/reassign/{instanceKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7659,7 +8416,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/instances/{instanceKey}/materials": {
+    "/adminapi/v1/workflow/workflow/materials/{instanceKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7675,7 +8432,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/instances/{instanceKey}/events": {
+    "/adminapi/v1/workflow/workflow/events/{instanceKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7691,7 +8448,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/instances/{instanceKey}/notifications": {
+    "/adminapi/v1/workflow/workflow/notification-diagnostics/{instanceKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7707,7 +8464,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/api/v1/workflow/instances/{instanceKey}/notifications/recover": {
+    "/adminapi/v1/workflow/workflow/recover-notification/{instanceKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -8186,10 +8943,17 @@ export interface components {
             roles: components["schemas"]["StringList"];
             menu: components["schemas"]["AdminMenuNode"][];
             permissions: components["schemas"]["StringList"];
+            /** @enum {string} */
+            authorization_source?: "legacy" | "direct";
+            api_access?: {
+                method: string;
+                path: string;
+            }[];
             action_bindings: {
                 page_path: string;
                 action_key: string;
                 permission_key: string;
+                granted?: boolean;
             }[];
             tenantId: string;
             accountId: string;
@@ -8244,7 +9008,7 @@ export interface components {
             /** @description Effective UTF-8 byte bounds from getPasswordPolicy. */
             password?: string;
             password_confirm?: string;
-            role_id: components["schemas"]["IntegerList"];
+            role_id?: components["schemas"]["IntegerList"];
             role_ids?: components["schemas"]["IntegerList"];
             dept_id?: components["schemas"]["IntegerList"];
             jobs_id?: components["schemas"]["IntegerList"];
@@ -8261,6 +9025,11 @@ export interface components {
             password?: string;
             password_confirm?: string;
         };
+        /**
+         * @default route
+         * @enum {string}
+         */
+        AdminMenuNavigationMode: "route" | "internal" | "external" | "external-new-window" | "iframe";
         AdminMenuNode: {
             id: number;
             menu_key: string;
@@ -8272,6 +9041,7 @@ export interface components {
             sort?: number;
             perms?: string;
             paths?: string;
+            navigation_mode?: components["schemas"]["AdminMenuNavigationMode"];
             component?: string;
             /** @enum {integer} */
             is_cache?: 0 | 1;
@@ -8281,10 +9051,13 @@ export interface components {
             is_disable?: 0 | 1;
             module_key?: string;
             managed?: boolean;
+            /** @enum {string} */
+            node_type?: "group" | "page" | "action" | "operation" | "link";
             children?: components["schemas"]["AdminMenuNode"][];
         } & {
             [key: string]: components["schemas"]["ApplicationDynamicValue"];
         };
+        /** @description 多租户部署仅允许通过编辑入口维护本租户展示配置。只接受 menu_key、name、type、icon、sort 和 is_show，其中 type 为既有请求类型且不用于改写类型，icon 限 64 字符。 */
         AdminMenuWriteRequest: {
             menu_key?: string;
             name: string;
@@ -8295,6 +9068,7 @@ export interface components {
             sort?: number;
             perms?: string;
             paths?: string;
+            navigation_mode?: components["schemas"]["AdminMenuNavigationMode"];
             component?: string;
             /** @enum {integer} */
             is_cache?: 0 | 1;
@@ -8649,10 +9423,15 @@ export interface components {
             }[];
         };
         Workbench: {
+            commercial_components_available: boolean;
+            /** @enum {string} */
+            statistics_state: "demo" | "unavailable";
             version: {
                 [key: string]: components["schemas"]["ApplicationDynamicValue"];
             };
             today: {
+                time: string;
+            } & {
                 [key: string]: number;
             };
             menu: {
@@ -8711,6 +9490,40 @@ export interface components {
             role_id: number | string;
             expected_revision: number | string;
             permission_keys: string[];
+        };
+        AdminRoleGrantApi: {
+            id: string;
+            method: string;
+            path: string;
+            module_key: string;
+            assignable: boolean;
+        };
+        AdminRoleGrantNode: {
+            key: string;
+            parent_key: string | null;
+            /** @enum {string} */
+            type: "group" | "page" | "action" | "operation" | "link";
+            label: string;
+            api_ids: string[];
+            assignable: boolean;
+        };
+        AdminRoleNodeGrants: {
+            role_id: components["schemas"]["NumericStringId"];
+            key: string;
+            /** @enum {string} */
+            mode: "direct";
+            revision: components["schemas"]["NumericStringId"];
+            node_keys: string[];
+            nodes: components["schemas"]["AdminRoleGrantNode"][];
+            api_ids: string[];
+            api_options: components["schemas"]["AdminRoleGrantApi"][];
+        };
+        AdminRoleNodeGrantsReplaceRequest: {
+            role_id: number | string;
+            expected_revision: number | string;
+            node_keys: string[];
+            api_ids?: string[];
+            change_reason: string;
         };
         AdminRolePermissionCatalogPage: {
             items: {
@@ -8822,6 +9635,11 @@ export interface components {
                 selector_resource_key: string | null;
             }[];
         };
+        TenantAdminLicenseData: {
+            tenant_id: number;
+            license: components["schemas"]["TenantLicense"] | null;
+            licenses: components["schemas"]["TenantLicense"][];
+        };
         PlatformAuthentication: {
             /** @enum {string} */
             state: "authenticated";
@@ -8841,11 +9659,24 @@ export interface components {
             email: string;
             password: string;
         };
+        PlatformNavigationLink: {
+            key: string;
+            parent_key: string | null;
+            name: string;
+            icon: string;
+            route_path: string;
+            /** @enum {string} */
+            navigation_mode: "internal" | "external" | "external-new-window" | "iframe";
+        };
         PlatformSessionInfo: {
             /** @enum {string} */
             audience: "platform";
             account_id: string;
+            /** Format: email */
+            account_email?: string | null;
             platform_operator_id: string;
+            /** @enum {string} */
+            authorization_source: "legacy" | "direct";
             permissions: string[];
             /** @description Current instance API access for UI presentation; every request is authorized again on the server. */
             api_access: {
@@ -8854,6 +9685,17 @@ export interface components {
                 path: string;
             }[];
             navigation: string[];
+            /** @description Active Platform link nodes explicitly assigned to the current operator through an active role. */
+            navigation_links: components["schemas"]["PlatformNavigationLink"][];
+            /** @description Display settings for registered views. API access remains authoritative. */
+            menu_presentation?: {
+                key: string;
+                route_path: string | null;
+                name: string | null;
+                icon: string;
+                sort_order: number;
+                is_show: boolean;
+            }[];
         };
         PlatformTenant: {
             id: string;
@@ -8871,6 +9713,15 @@ export interface components {
             closed_at: string | null;
             created_at: string;
             updated_at: string;
+        };
+        PlatformTenantProfileRequest: {
+            tenant_id: number;
+            expected_revision: number;
+            name: string;
+            display_name: string;
+            locale: string;
+            timezone: string;
+            change_reason: string;
         };
         PlatformTenantTransitionRequest: {
             tenant_id: number;
@@ -9059,7 +9910,7 @@ export interface components {
             package_modules: string[];
             lifecycle_protected: boolean;
             status: string;
-            tenant_enabled_count: number;
+            plan_reference_count: number;
             blockers: string[];
             dependents: string[];
             tenant: {
@@ -9081,6 +9932,21 @@ export interface components {
             plan_digest?: string;
         } & {
             [key: string]: components["schemas"]["ApplicationDynamicValue"];
+        };
+        PlatformDeveloperCacheCatalog: {
+            default_store: string;
+            items: components["schemas"]["PlatformDeveloperCacheEntry"][];
+        };
+        PlatformDeveloperCacheEntry: {
+            key_template: string;
+            name: string;
+            owner: string;
+            scope: string;
+            storage: string;
+            ttl: string;
+            dependencies: string;
+            invalidation: string;
+            read_entry: string;
         };
         PlatformDeveloperCatalog: {
             /** @enum {integer} */
@@ -9364,6 +10230,41 @@ export interface components {
             selection_sha256: string;
         };
         PlatformOfficialPackageResult: components["schemas"]["PlatformOfficialPackagePreview"] | components["schemas"]["PlatformOpsTask"];
+        PlatformRoleNodePrepareRequest: {
+            role_id: number | string;
+            node_keys: string[];
+        };
+        PlatformRoleNodeSaveRequest: {
+            role_id: number | string;
+            node_keys: string[];
+            expected_revision: number | string;
+            expected_catalog_sha256: string;
+            change_reason: string;
+        };
+        PlatformRoleNodePrepared: {
+            role_id: string;
+            expected_revision: string;
+            node_keys: string[];
+            expected_catalog_sha256: string;
+            /** @enum {string} */
+            source_mode: "legacy" | "direct";
+        };
+        PlatformRoleNodeSaved: {
+            id: number | string;
+            key: string;
+            name: string;
+            description: string | null;
+            is_builtin: number | boolean;
+            status: string;
+            revision: number | string;
+            archived_at?: string | null;
+            created_at: string;
+            updated_at: string;
+            permission_count?: number;
+            permission_keys: string[];
+            node_keys: string[];
+            catalog_sha256: string;
+        };
         PlatformRoleAuthorizationCandidate: {
             operator_id: number | string;
             nodes: {
@@ -9377,6 +10278,60 @@ export interface components {
                 role_id: number | string;
                 node_keys: string[];
             }[];
+        };
+        PlatformRoleNodeSelection: {
+            role_id: number | string;
+            expected_revision: number | string;
+            node_keys: string[];
+            expected_catalog_sha256: string;
+            editable: boolean;
+            endpoints: {
+                id: string;
+                method: string;
+                path: string;
+            }[];
+            nodes: {
+                key: string;
+                label?: string;
+                parent_key: string | null;
+                /** @enum {string} */
+                type: "group" | "page" | "action" | "operation";
+                api_ids: string[];
+            }[];
+        };
+        PlatformRoleAuthorizationRow: {
+            id: components["schemas"]["NumericStringId"];
+            key: string;
+            name: string;
+            description: string | null;
+            /** @enum {string} */
+            status: "active" | "archived";
+            is_builtin: boolean;
+            /** @enum {string} */
+            scope: "platform" | "public" | "tenant";
+            tenant_id: string | null;
+            tenant_name: string | null;
+        };
+        PlatformRoleAuthorizationRows: {
+            items: components["schemas"]["PlatformRoleAuthorizationRow"][];
+            total: number;
+        };
+        PlatformPublicMemberRoleNodes: {
+            revision: string;
+            configured: boolean;
+            node_keys: string[];
+            nodes: {
+                key: string;
+                parent_key: string | null;
+                /** @enum {string} */
+                type: "group" | "page" | "action" | "operation" | "link";
+                label: string;
+            }[];
+        };
+        PlatformPublicMemberRoleNodesReplaceRequest: {
+            expected_revision: string;
+            node_keys: string[] | null;
+            change_reason: string;
         };
         PlatformRoleAuthorizationPreview: {
             operator_id: string;
@@ -9449,8 +10404,11 @@ export interface components {
             /** @enum {string} */
             status: "active" | "inactive";
             revision: number;
-            module_keys: string[];
-            permission_keys: string[];
+            menu_count?: number;
+        };
+        TenantPlanPage: {
+            lists: components["schemas"]["TenantPlan"][];
+            count: number;
         };
         TenantLicense: {
             id: number;
@@ -9471,13 +10429,34 @@ export interface components {
         };
         TenantLicenseData: {
             tenant_id: number;
+            licenses: components["schemas"]["TenantLicense"][];
+            menus: {
+                id: number;
+                key: string;
+                name: string;
+                parent_key: string | null;
+            }[];
+            plan_menu_ids: {
+                plan_id: number;
+                menu_ids: number[];
+            }[];
             license: components["schemas"]["TenantLicense"] | null;
+        };
+        TenantLicensePage: {
+            count: number;
+            lists: {
+                tenant_id: number;
+                tenant_name: string;
+                tenant_code: string;
+                license_count: number;
+                /** Format: date-time */
+                opened_at: string | null;
+                license: components["schemas"]["TenantLicense"] | null;
+            }[];
         };
         TenantPlanCreate: {
             code: string;
             name: string;
-            module_keys: string[];
-            permission_keys: string[];
             change_reason: string;
         };
         TenantPlanUpdate: {
@@ -9486,8 +10465,6 @@ export interface components {
             /** @enum {string} */
             status: "active" | "inactive";
             name: string;
-            module_keys: string[];
-            permission_keys: string[];
             change_reason: string;
         };
         TenantLicenseWrite: {
@@ -9500,6 +10477,29 @@ export interface components {
             /** Format: date-time */
             expires_at: string | null;
             expected_revision: number;
+            change_reason: string;
+            license_id?: number;
+            after_license_id?: number;
+        };
+        TenantPlanMenus: {
+            id: number;
+            revision: number;
+            menu_ids: number[];
+            menus: {
+                id: number;
+                key: string;
+                name: string;
+                parent_key: string | null;
+                type: string;
+                module_key: string;
+                assignable: boolean;
+                fixed?: boolean;
+            }[];
+        };
+        TenantPlanMenusWrite: {
+            id: number;
+            expected_revision: number;
+            menu_ids: number[];
             change_reason: string;
         };
         PermissionBundle: {
@@ -9520,6 +10520,10 @@ export interface components {
             id: string;
             method: string;
             path: string;
+            controller?: string | null;
+            action?: string | null;
+            summary?: string | null;
+            description?: string | null;
             /** @enum {string} */
             audience: "tenant" | "platform" | "member" | "installation";
             module_key: string;
@@ -9528,6 +10532,81 @@ export interface components {
             status: "active" | "retired";
             default_permission_keys: string[];
             prerequisite_permission_keys: string[];
+        };
+        MenuApiBinding: {
+            menu_key: string;
+            api_ids: string[];
+            revision: string;
+            /** @enum {string} */
+            origin: "unset" | "default" | "platform";
+            writable?: boolean;
+            staged?: boolean;
+            apis?: components["schemas"]["MenuApiChoice"][];
+        };
+        MenuApiBindingWrite: {
+            menu_key: string;
+            api_ids: string[];
+            expected_revision: string;
+            change_reason: string;
+        };
+        PlatformNavigationMenuConfig: {
+            menu_key: string;
+            parent_key: string | null;
+            name: string;
+            icon: string;
+            /** @enum {string} */
+            source: "system" | "module" | "custom";
+            module_key: string;
+            /** @enum {string} */
+            type: "group" | "page" | "action" | "operation" | "link";
+            /** @enum {string} */
+            navigation_mode: "route" | "internal" | "external" | "external-new-window" | "iframe";
+            route_path: string;
+            sort_order: number;
+            is_show: boolean;
+            is_disable: boolean;
+            revision: string;
+        };
+        PlatformNavigationMenuWrite: {
+            menu_key: string | null;
+            parent_key: string | null;
+            name: string;
+            /** @enum {string} */
+            type: "group" | "page" | "action" | "operation" | "link";
+            /** @enum {string} */
+            navigation_mode: "route" | "internal" | "external" | "external-new-window" | "iframe";
+            route_path: string;
+            sort_order: number;
+            is_show: boolean;
+            is_disable: boolean;
+            icon?: string;
+            expected_revision: string | null;
+            change_reason: string;
+        };
+        PlatformMenuApiNode: {
+            menu_key: string;
+            parent_key: string | null;
+            /** @enum {string} */
+            type: "group" | "page" | "action" | "operation" | "link";
+            name: string;
+            children?: components["schemas"]["PlatformMenuApiNode"][];
+            navigation_config?: components["schemas"]["PlatformNavigationMenuConfig"];
+            /** @description Registered link API selections, present on eligible Platform links only when requested by an API catalog reader. */
+            role_link_api_ids?: string[];
+        };
+        MenuApiChoice: {
+            id: string;
+            method: string;
+            path: string;
+            module_key?: string;
+            controller?: string | null;
+            action?: string | null;
+            summary?: string | null;
+            description?: string | null;
+        };
+        MenuApiChoices: {
+            items: components["schemas"]["MenuApiChoice"][];
+            total: number;
         };
         InstallationApplicationIdentity: {
             slug: string;
@@ -10073,8 +11152,7 @@ export interface components {
                 structured_content: components["schemas"]["DocumentStructuredContent"];
                 digest: string;
                 persisted_at: string;
-                /** @enum {boolean} */
-                can_edit: true;
+                can_edit: boolean;
                 /** @enum {boolean} */
                 can_download_original: false;
                 capabilities: components["schemas"]["DocumentContentCapabilities"];
@@ -15556,6 +16634,84 @@ export interface operations {
             422: components["responses"]["ErrorResponse"];
         };
     };
+    listSuperAdminRecoveryCandidates: {
+        parameters: {
+            query?: {
+                page_no?: number;
+                page_size?: number;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: {
+                            items: {
+                                id: number;
+                                name: string;
+                                revision: number;
+                            }[];
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+        };
+    };
+    recoverTenantSuperAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: number;
+                    expected_revision: number;
+                    change_reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["ApplicationDynamicValue"][];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            409: components["responses"]["ErrorResponse"];
+            412: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+        };
+    };
     createAdministrator: {
         parameters: {
             query?: never;
@@ -16163,13 +17319,14 @@ export interface operations {
                         /** @enum {integer} */
                         code: 20000;
                         msg: string;
-                        data: components["schemas"]["AdminRolePermissions"];
+                        data: components["schemas"]["AdminRolePermissions"] | components["schemas"]["AdminRoleNodeGrants"];
                     };
                 };
             };
             401: components["responses"]["ErrorResponse"];
             403: components["responses"]["ErrorResponse"];
             404: components["responses"]["ErrorResponse"];
+            409: components["responses"]["ErrorResponse"];
             422: components["responses"]["ErrorResponse"];
         };
     };
@@ -16182,7 +17339,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AdminRolePermissionsReplaceRequest"];
+                "application/json": components["schemas"]["AdminRolePermissionsReplaceRequest"] | components["schemas"]["AdminRoleNodeGrantsReplaceRequest"];
             };
         };
         responses: {
@@ -16196,7 +17353,7 @@ export interface operations {
                         /** @enum {integer} */
                         code: 20000;
                         msg: string;
-                        data: components["schemas"]["AdminRolePermissions"];
+                        data: components["schemas"]["AdminRolePermissions"] | components["schemas"]["AdminRoleNodeGrants"];
                     };
                 };
             };
@@ -18265,7 +19422,7 @@ export interface operations {
                         /** @enum {integer} */
                         code: 20000;
                         msg: string;
-                        data: components["schemas"]["TenantLicenseData"];
+                        data: components["schemas"]["TenantAdminLicenseData"];
                     };
                 };
             };
@@ -18387,6 +19544,33 @@ export interface operations {
             422: components["responses"]["ErrorResponse"];
         };
     };
+    clearPlatformSystemCache: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["ApplicationDynamicValue"][];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+        };
+    };
     getPlatformTenantCapabilities: {
         parameters: {
             query?: never;
@@ -18478,6 +19662,41 @@ export interface operations {
             };
             401: components["responses"]["ErrorResponse"];
             403: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+        };
+    };
+    updatePlatformTenantProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformTenantProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["PlatformTenant"];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            409: components["responses"]["ErrorResponse"];
+            412: components["responses"]["ErrorResponse"];
             422: components["responses"]["ErrorResponse"];
         };
     };
@@ -18690,6 +19909,10 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PlatformPage"];
                 page_size?: components["parameters"]["PlatformPageSize"];
+                keyword?: string;
+                outcome?: "success" | "non-success";
+                from?: string;
+                until?: string;
             };
             header?: never;
             path?: never;
@@ -19155,6 +20378,232 @@ export interface operations {
             422: components["responses"]["ErrorResponse"];
         };
     };
+    preparePlatformRoleNodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformRoleNodePrepareRequest"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["PlatformRoleNodePrepared"];
+                    };
+                };
+            };
+            400: components["responses"]["ErrorResponse"];
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            409: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+        };
+    };
+    savePlatformRoleNodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformRoleNodeSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["PlatformRoleNodeSaved"];
+                    };
+                };
+            };
+            400: components["responses"]["ErrorResponse"];
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            409: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+        };
+    };
+    getPlatformRoleNodes: {
+        parameters: {
+            query: {
+                role_id: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["PlatformRoleNodeSelection"];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            409: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+        };
+    };
+    listPlatformRoleAuthorizationRows: {
+        parameters: {
+            query?: {
+                scope?: "all" | "platform" | "public" | "tenant";
+                tenant_id?: components["schemas"]["NumericStringId"];
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["PlatformRoleAuthorizationRows"];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+        };
+    };
+    getPlatformTenantRoleNodes: {
+        parameters: {
+            query: {
+                tenant_id: components["schemas"]["NumericStringId"];
+                role_id: components["schemas"]["NumericStringId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["AdminRoleNodeGrants"];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            409: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+        };
+    };
+    getPlatformPublicMemberRoleNodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["PlatformPublicMemberRoleNodes"];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+        };
+    };
+    replacePlatformPublicMemberRoleNodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformPublicMemberRoleNodesReplaceRequest"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["PlatformPublicMemberRoleNodes"];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            412: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+        };
+    };
     previewPlatformRoleAuthorization: {
         parameters: {
             query?: never;
@@ -19261,43 +20710,6 @@ export interface operations {
             422: components["responses"]["ErrorResponse"];
         };
     };
-    listPlatformTenantInvitations: {
-        parameters: {
-            query: {
-                page?: components["parameters"]["PlatformPage"];
-                page_size?: components["parameters"]["PlatformPageSize"];
-                tenant_id: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 20000;
-                        msg: string;
-                        data: {
-                            lists: components["schemas"]["PlatformOwnerInvitation"][];
-                            count: number;
-                            pageNo: number;
-                            pageSize: number;
-                        };
-                    };
-                };
-            };
-            401: components["responses"]["ErrorResponse"];
-            403: components["responses"]["ErrorResponse"];
-            422: components["responses"]["ErrorResponse"];
-        };
-    };
     invitePlatformTenantOwner: {
         parameters: {
             query?: never;
@@ -19329,6 +20741,43 @@ export interface operations {
                         code: 20000;
                         msg: string;
                         data: components["schemas"]["PlatformOwnerInvitation"];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+        };
+    };
+    listPlatformTenantInvitations: {
+        parameters: {
+            query: {
+                page?: components["parameters"]["PlatformPage"];
+                page_size?: components["parameters"]["PlatformPageSize"];
+                tenant_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: {
+                            lists: components["schemas"]["PlatformOwnerInvitation"][];
+                            count: number;
+                            pageNo: number;
+                            pageSize: number;
+                        };
                     };
                 };
             };
@@ -19539,6 +20988,7 @@ export interface operations {
             403: components["responses"]["ErrorResponse"];
             422: components["responses"]["ErrorResponse"];
             500: components["responses"]["ErrorResponse"];
+            503: components["responses"]["ErrorResponse"];
         };
     };
     installOfficialInstanceModule: {
@@ -19921,6 +21371,7 @@ export interface operations {
         parameters: {
             query?: {
                 module_key?: string;
+                section?: "cache";
             };
             header?: never;
             path?: never;
@@ -19938,7 +21389,7 @@ export interface operations {
                         /** @enum {integer} */
                         code: 20000;
                         msg: string;
-                        data: components["schemas"]["PlatformDeveloperCatalog"];
+                        data: components["schemas"]["PlatformDeveloperCatalog"] | components["schemas"]["PlatformDeveloperCacheCatalog"];
                     };
                 };
             };
@@ -20043,6 +21494,7 @@ export interface operations {
     listTenantPlans: {
         parameters: {
             query?: {
+                menu_plan_id?: number;
                 page?: number;
                 page_size?: number;
             };
@@ -20062,42 +21514,7 @@ export interface operations {
                         /** @enum {integer} */
                         code: 20000;
                         msg: string;
-                        data: {
-                            lists: components["schemas"]["TenantPlan"][];
-                            count: number;
-                        };
-                    };
-                };
-            };
-            401: components["responses"]["ErrorResponse"];
-            403: components["responses"]["ErrorResponse"];
-            422: components["responses"]["ErrorResponse"];
-        };
-    };
-    updateTenantPlan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TenantPlanUpdate"];
-            };
-        };
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 20000;
-                        msg: string;
-                        data: components["schemas"]["TenantPlan"];
+                        data: components["schemas"]["TenantPlanPage"] | components["schemas"]["TenantPlanMenus"];
                     };
                 };
             };
@@ -20142,10 +21559,47 @@ export interface operations {
             422: components["responses"]["ErrorResponse"];
         };
     };
+    updateTenantPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantPlanUpdate"] | components["schemas"]["TenantPlanMenusWrite"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["TenantPlan"] | components["schemas"]["TenantPlanMenus"];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            409: components["responses"]["ErrorResponse"];
+            412: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+        };
+    };
     getTenantLicense: {
         parameters: {
-            query: {
-                tenant_id: number;
+            query?: {
+                tenant_id?: number;
+                page?: number;
+                page_size?: number;
             };
             header?: never;
             path?: never;
@@ -20163,7 +21617,7 @@ export interface operations {
                         /** @enum {integer} */
                         code: 20000;
                         msg: string;
-                        data: components["schemas"]["TenantLicenseData"];
+                        data: components["schemas"]["TenantLicenseData"] | components["schemas"]["TenantLicensePage"];
                     };
                 };
             };
@@ -20244,87 +21698,6 @@ export interface operations {
             401: components["responses"]["ErrorResponse"];
             403: components["responses"]["ErrorResponse"];
             404: components["responses"]["ErrorResponse"];
-            422: components["responses"]["ErrorResponse"];
-        };
-    };
-    updatePermissionBundle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    permission_key: string;
-                    name: string;
-                    /** @enum {string} */
-                    status: "active" | "retired";
-                    expected_revision: number | string;
-                };
-            };
-        };
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 20000;
-                        msg: string;
-                        data: components["schemas"]["PermissionBundle"];
-                    };
-                };
-            };
-            401: components["responses"]["ErrorResponse"];
-            403: components["responses"]["ErrorResponse"];
-            404: components["responses"]["ErrorResponse"];
-            409: components["responses"]["ErrorResponse"];
-            412: components["responses"]["ErrorResponse"];
-            422: components["responses"]["ErrorResponse"];
-            428: components["responses"]["ErrorResponse"];
-        };
-    };
-    createPermissionBundle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    key: string;
-                    name: string;
-                    /** @enum {string} */
-                    audience: "tenant" | "platform";
-                };
-            };
-        };
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 20000;
-                        msg: string;
-                        data: components["schemas"]["PermissionBundle"];
-                    };
-                };
-            };
-            401: components["responses"]["ErrorResponse"];
-            403: components["responses"]["ErrorResponse"];
-            404: components["responses"]["ErrorResponse"];
-            409: components["responses"]["ErrorResponse"];
             422: components["responses"]["ErrorResponse"];
         };
     };
@@ -20411,6 +21784,87 @@ export interface operations {
                             default_permission_key: string | null;
                             revision: string;
                         };
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            409: components["responses"]["ErrorResponse"];
+            412: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+            428: components["responses"]["ErrorResponse"];
+        };
+    };
+    createPermissionBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    key: string;
+                    name: string;
+                    /** @enum {string} */
+                    audience: "tenant" | "platform";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["PermissionBundle"];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            409: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+        };
+    };
+    updatePermissionBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    permission_key: string;
+                    name: string;
+                    /** @enum {string} */
+                    status: "active" | "retired";
+                    expected_revision: number | string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["PermissionBundle"];
                     };
                 };
             };
@@ -20563,6 +22017,348 @@ export interface operations {
             403: components["responses"]["ErrorResponse"];
             404: components["responses"]["ErrorResponse"];
             422: components["responses"]["ErrorResponse"];
+        };
+    };
+    getPlatformTenantMenuTree: {
+        parameters: {
+            query?: {
+                tenant_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["PlatformMenuApiNode"][];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+            503: components["responses"]["ErrorResponse"];
+        };
+    };
+    savePlatformTenantNavigationMenu: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformNavigationMenuWrite"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["PlatformNavigationMenuConfig"];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            412: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+            503: components["responses"]["ErrorResponse"];
+        };
+    };
+    getPlatformTenantMenuApiBinding: {
+        parameters: {
+            query: {
+                menu_key: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["MenuApiBinding"];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+            503: components["responses"]["ErrorResponse"];
+        };
+    };
+    replacePlatformTenantMenuApiBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MenuApiBindingWrite"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["MenuApiBinding"];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            409: components["responses"]["ErrorResponse"];
+            412: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+            428: components["responses"]["ErrorResponse"];
+            503: components["responses"]["ErrorResponse"];
+        };
+    };
+    getPlatformTenantMenuApiChoices: {
+        parameters: {
+            query: {
+                menu_key: string;
+                search?: string;
+                page_no?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["MenuApiChoices"];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+            503: components["responses"]["ErrorResponse"];
+        };
+    };
+    getPlatformMenuApiTree: {
+        parameters: {
+            query?: {
+                include_role_links?: "1";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["PlatformMenuApiNode"][];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+            503: components["responses"]["ErrorResponse"];
+        };
+    };
+    savePlatformNavigationMenu: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformNavigationMenuWrite"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["PlatformNavigationMenuConfig"];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            412: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+            503: components["responses"]["ErrorResponse"];
+        };
+    };
+    getPlatformMenuApiBinding: {
+        parameters: {
+            query: {
+                menu_key: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["MenuApiBinding"];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+            503: components["responses"]["ErrorResponse"];
+        };
+    };
+    replacePlatformMenuApiBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MenuApiBindingWrite"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["MenuApiBinding"];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            409: components["responses"]["ErrorResponse"];
+            412: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+            428: components["responses"]["ErrorResponse"];
+            503: components["responses"]["ErrorResponse"];
+        };
+    };
+    getPlatformMenuApiChoices: {
+        parameters: {
+            query: {
+                menu_key: string;
+                search?: string;
+                page_no?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: components["schemas"]["MenuApiChoices"];
+                    };
+                };
+            };
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            422: components["responses"]["ErrorResponse"];
+            503: components["responses"]["ErrorResponse"];
         };
     };
     getInstallPage: {
@@ -21762,6 +23558,474 @@ export interface operations {
             403: components["responses"]["ErrorResponse"];
             404: components["responses"]["ErrorResponse"];
             409: components["responses"]["ErrorResponse"];
+        };
+    };
+    peanutAiTasks: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description AI 任务列表 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            total: number;
+                            page_size: number;
+                            items: {
+                                task_id: number;
+                                request_key: string;
+                                /** @enum {string} */
+                                capability: "text" | "image" | "video";
+                                provider_key: string;
+                                model_key: string;
+                                credential_key: string;
+                                /** @enum {string} */
+                                status: "queued" | "running" | "succeeded" | "failed" | "unknown";
+                                error?: string;
+                                reconciling?: boolean;
+                                job_key?: string;
+                                /** @enum {string|null} */
+                                job_status: "queued" | "running" | "succeeded" | "dead" | "cancelled" | null;
+                                attempt_count: number | null;
+                                can_run: boolean;
+                                prompt_preview: string | null;
+                                has_image: boolean;
+                                queue_expires_at: number | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    peanutAiTaskThumbnails: {
+        parameters: {
+            query: {
+                task_ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PNG 缩略图 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            items: {
+                                task_id: number;
+                                /** Format: byte */
+                                image: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    peanutAiRunTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    task_id: number;
+                };
+            };
+        };
+        responses: {
+            /** @description 手动执行请求回执 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            accepted: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description 当前成员没有匹配任务 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    peanutAiCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description AI 接入目录 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            providers: Record<string, never>[];
+                            credentials: Record<string, never>[];
+                            models: {
+                                supports_streaming?: boolean;
+                            }[];
+                            authors: Record<string, never>[];
+                            definitions: Record<string, never>[];
+                            defaults: Record<string, never>[];
+                            can_configure: boolean;
+                            subscription_accounts?: Record<string, never>[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    peanutAiSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "provider" | "credential" | "author" | "definition" | "model" | "default";
+                    key: string;
+                    name: string;
+                    enabled: boolean;
+                    provider?: string;
+                    offering?: string;
+                    definition?: string;
+                    author?: string;
+                    capabilities?: ("text" | "image" | "video")[];
+                    origin?: string;
+                    api_prefix?: string;
+                    priority?: number;
+                    models?: string[];
+                    secret?: string;
+                    subscription_account?: string;
+                    remote_model?: string;
+                    first_credential?: {
+                        secret?: string;
+                        subscription_account?: string;
+                    };
+                    protocols?: {
+                        [key: string]: string;
+                    };
+                    input_limit_chars?: number;
+                    max_output_tokens?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description 已保存的配置 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: Record<string, never>;
+                    };
+                };
+            };
+        };
+    };
+    peanutAiDiscover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    provider: string;
+                    credential: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 远端模型候选 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            items: {
+                                id: string;
+                                owner: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    peanutAiGenerate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    capability: "text" | "image" | "video";
+                    prompt: string;
+                    request_key: string;
+                    provider?: string;
+                    model?: string;
+                    credential?: string;
+                    parameters?: {
+                        max_output_tokens?: number;
+                        size?: string;
+                        /** Format: uri */
+                        image_url?: string;
+                        /** @enum {string} */
+                        resolution?: "720P" | "1080P";
+                        duration?: number;
+                        prompt_extend?: boolean;
+                        watermark?: boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description 异步任务句柄 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            task_id: number;
+                        };
+                    };
+                };
+            };
+            /** @description 请求标识已用于不同参数或当前没有可用接入项 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    peanutAiGenerateText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    capability?: "text";
+                    prompt: string;
+                    request_key: string;
+                    provider?: string;
+                    model?: string;
+                    credential?: string;
+                    parameters?: {
+                        max_output_tokens?: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description 完整文字和生成回执 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            task_id: number;
+                            request_key: string;
+                            /** @enum {string} */
+                            capability: "text";
+                            provider_key: string;
+                            model_key: string;
+                            credential_key: string;
+                            /** @enum {string} */
+                            status: "succeeded";
+                            result: {
+                                text: string;
+                            };
+                            usage?: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description 请求标识冲突或已受理，接入仅支持后台任务，没有可用接入项，或未获得完整结果 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    peanutAiStreamText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    capability?: "text";
+                    prompt: string;
+                    request_key: string;
+                    provider?: string;
+                    model?: string;
+                    credential?: string;
+                    parameters?: {
+                        max_output_tokens?: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description 增量文字 SSE 流 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description 请求标识冲突或已受理，接入仅支持后台任务，没有可用接入项，或未获得完整结果 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    peanutAiRequestStatus: {
+        parameters: {
+            query?: {
+                task_id?: number;
+                request_key?: string;
+                /** @description 仅核对原始提示词时省略生成结果。 */
+                view?: "prompt";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 当前任务回执 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            task_id: number;
+                            request_key: string;
+                            /** @enum {string} */
+                            capability: "text" | "image" | "video";
+                            provider_key: string;
+                            model_key: string;
+                            credential_key: string;
+                            /** @enum {string} */
+                            status: "queued" | "running" | "succeeded" | "failed" | "unknown";
+                            result?: {
+                                text?: string;
+                                /** Format: byte */
+                                image?: string;
+                                /**
+                                 * Format: uri
+                                 * @description 服务商临时视频地址，Wan 链接有效期为 24 小时
+                                 */
+                                video?: string;
+                                mime_type?: string;
+                            };
+                            error?: string;
+                            usage?: Record<string, never>;
+                            reconciling?: boolean;
+                            /** @description 持久保留的原始提示词；未能恢复原文的历史任务省略此字段。 */
+                            original_prompt?: string;
+                            job_key?: string;
+                        };
+                    };
+                };
+            };
+            /** @description 当前成员没有匹配任务 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     getArticleHello: {
@@ -24536,38 +26800,6 @@ export interface operations {
             409: components["responses"]["ErrorResponse"];
         };
     };
-    recentFileVisibilityBatches: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Current durable visibility state; never a claim that downloaded third-party copies were recalled. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 20000;
-                        msg: string;
-                        data: {
-                            items: components["schemas"]["FileVisibilityBatchSummary"][];
-                        };
-                    };
-                };
-            };
-            400: components["responses"]["ErrorResponse"];
-            401: components["responses"]["ErrorResponse"];
-            403: components["responses"]["ErrorResponse"];
-            404: components["responses"]["ErrorResponse"];
-            409: components["responses"]["ErrorResponse"];
-        };
-    };
     submitFileVisibility: {
         parameters: {
             query?: never;
@@ -24599,6 +26831,38 @@ export interface operations {
                         code: 20000;
                         msg: string;
                         data: components["schemas"]["FileVisibilityBatch"];
+                    };
+                };
+            };
+            400: components["responses"]["ErrorResponse"];
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
+            404: components["responses"]["ErrorResponse"];
+            409: components["responses"]["ErrorResponse"];
+        };
+    };
+    recentFileVisibilityBatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current durable visibility state; never a claim that downloaded third-party copies were recalled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 20000;
+                        msg: string;
+                        data: {
+                            items: components["schemas"]["FileVisibilityBatchSummary"][];
+                        };
                     };
                 };
             };

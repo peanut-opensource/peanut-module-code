@@ -148,6 +148,7 @@ final class CoreMenuCatalog
             'core.role.list' => [['GET', '/adminapi/v1/auth/role/lists']],
             'core.job.list' => [['GET', '/adminapi/v1/dept/jobs/lists']],
             'core.audit.list' => [['GET', '/adminapi/v1/log/operation-log/lists']],
+            'peanut.article.articles.detail' => [['GET', '/adminapi/v1/decoration/decoration-page/article-options']],
             'peanut.settings.website' => [['GET', '/adminapi/v1/config/config/get-website']],
             'peanut.settings.user' => [['GET', '/adminapi/v1/config/config/get-user'], ['GET', '/adminapi/v1/config/config/get-login']],
             'peanut.settings.hot-search' => [['GET', '/adminapi/v1/setting/hot-search/get-config']],

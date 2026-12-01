@@ -1,8 +1,8 @@
 # Peanut Module Code Third-Party Notices
 
-Generated for Peanut Module Code 1.0.0 on 2026-11-23.
+Prepared for Peanut Module Code 1.0.0; release date not declared.
 
-Application source: https://github.com/peanut-opensource/peanut-module-code. See the application's LICENSE and NOTICE for its own terms and attribution. Third-party components remain governed by their own licenses.
+Application source repository: not declared (local application source). See the application's LICENSE and NOTICE for its own terms and attribution. Third-party components remain governed by their own licenses.
 
 ## Distribution boundary
 
@@ -12,7 +12,7 @@ Application source: https://github.com/peanut-opensource/peanut-module-code. See
 
 | Dependency graph | Lock entries |
 |---|---:|
-| composer | 115 |
+| composer | 116 |
 | web | 858 |
 | platform | 147 |
 | pc | 803 |
@@ -28,8 +28,8 @@ Application source: https://github.com/peanut-opensource/peanut-module-code. See
 | Arco Design Pro Vue | MIT | The initial management client used Arco Design Pro Vue material; applicable upstream MIT attribution is retained. Source: https://github.com/arco-design/arco-design-pro-vue |
 | LikeAdmin 1.9.4 | MIT | Used as the documented behavioral parity reference. This notice does not claim the application is a clean-room implementation. Source: https://github.com/likeadmin-likeshop/likeadmin_php |
 | ThinkPHP 8 | Apache-2.0 | Backend framework. Its upstream notice is also retained at `server/LICENSE.txt`. Source: https://github.com/top-think/framework |
-| `peanut-admin/core` | Apache-2.0 | Composer core package locked at 5.1.3-rc.23 (cf56b4adc42f021444e42c1a8be3ec66b06a665d). Source: https://github.com/peanut-business/peanut-admin-core-php |
-| Peanut Admin Core Web | Apache-2.0 | npm core packages locked as @peanut-admin/client@5.1.3-rc.24, @peanut-admin/vue@5.1.3-rc.24, @peanut-admin/ui-vue@5.1.3-rc.24, @peanut-admin/nuxt@5.1.3-rc.24, @peanut-admin/uniapp@5.1.3-rc.24, @peanut-admin/testing@5.1.3-rc.24. Source: https://github.com/peanut-business/peanut-admin-core-web |
+| `peanut-admin/core` | Apache-2.0 | Composer core package locked at v5.1.3 (f90f2df738ec6a9303e137d8f965d22a056ebbf7). Source: https://github.com/peanut-business/peanut-admin-core-php |
+| Peanut Admin Core Web | Apache-2.0 | npm core packages locked as @peanut-admin/client@5.1.3, @peanut-admin/vue@5.1.3, @peanut-admin/ui-vue@5.1.3, @peanut-admin/nuxt@5.1.3, @peanut-admin/uniapp@5.1.3, @peanut-admin/testing@5.1.3. Source: https://github.com/peanut-business/peanut-admin-core-web |
 
 ## License handling
 
@@ -41,7 +41,7 @@ Application source: https://github.com/peanut-opensource/peanut-module-code. See
 
 | Ecosystem | Declared license | Lock entries |
 |---|---|---:|
-| composer | `Apache-2.0` | 40 |
+| composer | `Apache-2.0` | 41 |
 | composer | `BSD-3-Clause` | 24 |
 | composer | `MIT` | 51 |
 | pc | `0BSD` | 1 |
@@ -101,7 +101,7 @@ Application source: https://github.com/peanut-opensource/peanut-module-code. See
 
 ## Composer production packages
 
-The application Composer lock lists 87 production packages. Development dependencies are reported separately in the SBOM.
+The application Composer lock lists 88 production packages. Development dependencies are reported separately in the SBOM.
 
 | Package | Version | License | Source |
 |---|---|---|---|
@@ -109,7 +109,7 @@ The application Composer lock lists 87 production packages. Development dependen
 | `aws/aws-crt-php` | `v1.2.7` | `Apache-2.0` | https://github.com/awslabs/aws-crt-php.git |
 | `aws/aws-sdk-php` | `3.401.5` | `Apache-2.0` | https://github.com/aws/aws-sdk-php.git |
 | `composer/semver` | `3.4.4` | `MIT` | https://github.com/composer/semver.git |
-| `custom/custom-ai-access` | `1.0.1-rc.3` | `Apache-2.0` | NOASSERTION |
+| `custom/custom-ai-access` | `1.0.1-rc.4` | `Apache-2.0` | NOASSERTION |
 | `custom/custom-ai-assistant` | `1.2.5-rc.2` | `Apache-2.0` | NOASSERTION |
 | `dragonmantank/cron-expression` | `v3.6.0` | `MIT` | https://github.com/dragonmantank/cron-expression.git |
 | `firebase/php-jwt` | `v7.1.0` | `BSD-3-Clause` | https://github.com/googleapis/php-jwt.git |
@@ -128,37 +128,38 @@ The application Composer lock lists 87 production packages. Development dependen
 | `league/flysystem` | `3.35.3` | `MIT` | https://github.com/thephpleague/flysystem.git |
 | `league/flysystem-local` | `3.31.0` | `MIT` | https://github.com/thephpleague/flysystem-local.git |
 | `league/mime-type-detection` | `1.17.0` | `MIT` | https://github.com/thephpleague/mime-type-detection.git |
-| `league/uri` | `7.8.1` | `MIT` | https://github.com/thephpleague/uri.git |
-| `league/uri-interfaces` | `7.8.1` | `MIT` | https://github.com/thephpleague/uri-interfaces.git |
-| `masterminds/html5` | `2.11.0` | `MIT` | https://github.com/Masterminds/html5-php.git |
+| `league/uri` | `7.10.1` | `MIT` | https://github.com/thephpleague/uri.git |
+| `league/uri-interfaces` | `7.10.1` | `MIT` | https://github.com/thephpleague/uri-interfaces.git |
+| `masterminds/html5` | `2.12.0` | `MIT` | https://github.com/Masterminds/html5-php.git |
 | `mtdowling/jmespath.php` | `2.9.2` | `MIT` | https://github.com/jmespath/jmespath.php.git |
 | `openspout/openspout` | `v4.33.0` | `MIT` | https://github.com/openspout/openspout.git |
 | `opis/json-schema` | `2.6.0` | `Apache-2.0` | https://github.com/opis/json-schema.git |
 | `opis/string` | `2.1.0` | `Apache-2.0` | https://github.com/opis/string.git |
 | `opis/uri` | `1.1.0` | `Apache-2.0` | https://github.com/opis/uri.git |
-| `peanut-admin/core` | `5.1.3-rc.23` | `Apache-2.0` | https://github.com/peanut-business/peanut-admin-core-php.git |
-| `peanut-business/artifact-revision` | `4.0.0` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/entitlement-quota` | `4.0.0` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-article` | `1.0.21-rc.18` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-chart` | `1.0.3` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-chart-examples` | `1.0.5-rc.1` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-collaboration` | `1.0.21-rc.3` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-content-tools` | `1.0.4-rc.1` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-document` | `1.0.28-rc.10` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-file` | `1.0.50-rc.20` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-identity` | `4.0.1-rc.16` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-import-export` | `1.0.37-rc.7` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-integration` | `1.0.31-rc.2` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-member` | `1.0.28-rc.7` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-notification` | `1.0.33-rc.2` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-oauth` | `1.0.13-rc.4` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-ops` | `1.0.35-rc.6` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-payment` | `1.0.30-rc.3` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-reference-codes` | `1.0.29-rc.4` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-rich-text` | `1.0.19-rc.1` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-settings` | `1.0.30-rc.1` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-task` | `1.0.36-rc.7` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/workflow` | `4.0.2-rc.7` | `Apache-2.0` | NOASSERTION |
+| `peanut-admin/core` | `v5.1.3` | `Apache-2.0` | https://github.com/peanut-business/peanut-admin-core-php.git |
+| `peanut-business/artifact-revision` | `4.0.1-rc.1` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/entitlement-quota` | `4.0.1-rc.1` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-ai` | `1.0.1-rc.10` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-article` | `1.0.21-rc.23` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-chart` | `1.0.4-rc.1` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-chart-examples` | `1.0.5-rc.7` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-collaboration` | `1.0.21-rc.5` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-content-tools` | `1.0.4-rc.5` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-document` | `1.0.28-rc.13` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-file` | `1.0.50-rc.26` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-identity` | `4.0.1-rc.23` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-import-export` | `1.0.37-rc.12` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-integration` | `1.0.31-rc.7` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-member` | `1.0.28-rc.9` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-notification` | `1.0.33-rc.5` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-oauth` | `1.0.13-rc.6` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-ops` | `1.0.35-rc.8` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-payment` | `1.0.30-rc.5` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-reference-codes` | `1.0.29-rc.7` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-rich-text` | `1.0.19-rc.5` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-settings` | `1.0.30-rc.3` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-task` | `1.0.36-rc.10` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/workflow` | `4.0.2-rc.12` | `Apache-2.0` | NOASSERTION |
 | `pimple/pimple` | `v3.6.2` | `MIT` | https://github.com/silexphp/Pimple.git |
 | `psr/container` | `2.0.2` | `MIT` | https://github.com/php-fig/container.git |
 | `psr/event-dispatcher` | `1.0.0` | `MIT` | https://github.com/php-fig/event-dispatcher.git |
@@ -174,13 +175,13 @@ The application Composer lock lists 87 production packages. Development dependen
 | `symfony/event-dispatcher` | `v7.4.17` | `MIT` | https://github.com/symfony/event-dispatcher.git |
 | `symfony/event-dispatcher-contracts` | `v3.8.1` | `MIT` | https://github.com/symfony/event-dispatcher-contracts.git |
 | `symfony/filesystem` | `v7.4.23` | `MIT` | https://github.com/symfony/filesystem.git |
-| `symfony/html-sanitizer` | `v7.4.23` | `MIT` | https://github.com/symfony/html-sanitizer.git |
-| `symfony/lock` | `v7.4.23` | `MIT` | https://github.com/symfony/lock.git |
+| `symfony/html-sanitizer` | `v7.4.25` | `MIT` | https://github.com/symfony/html-sanitizer.git |
+| `symfony/lock` | `v7.4.24` | `MIT` | https://github.com/symfony/lock.git |
 | `symfony/options-resolver` | `v7.4.22` | `MIT` | https://github.com/symfony/options-resolver.git |
 | `symfony/polyfill-ctype` | `v1.37.0` | `MIT` | https://github.com/symfony/polyfill-ctype.git |
 | `symfony/polyfill-mbstring` | `v1.38.2` | `MIT` | https://github.com/symfony/polyfill-mbstring.git |
 | `symfony/polyfill-php80` | `v1.43.0` | `MIT` | https://github.com/symfony/polyfill-php80.git |
-| `symfony/rate-limiter` | `v7.4.23` | `MIT` | https://github.com/symfony/rate-limiter.git |
+| `symfony/rate-limiter` | `v7.4.24` | `MIT` | https://github.com/symfony/rate-limiter.git |
 | `topthink/framework` | `v8.1.4` | `Apache-2.0` | https://github.com/top-think/framework.git |
 | `topthink/think-container` | `v3.0.2` | `Apache-2.0` | https://github.com/top-think/think-container.git |
 | `topthink/think-filesystem` | `v3.0.0` | `Apache-2.0` | https://github.com/top-think/think-filesystem.git |

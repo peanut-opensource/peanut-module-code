@@ -173,7 +173,6 @@ final class InstallationPreflightHost
             'Composer autoload' => $this->serverRoot . '/vendor/autoload.php',
             '初始表结构' => $this->serverRoot . '/database/schema/baseline-schema.sql',
             '原生初始 Seeder' => $this->serverRoot . '/database/seeds/InitialSeeder.php',
-            '初始数据' => $this->serverRoot . '/database/schema/baseline-data.sql',
             '品牌配置' => $this->serverRoot . '/config/brand.json',
             '发布身份' => $serverLayout
                 ? ($developmentRuntime ? $runtimeIdentity : $serverIdentity)
@@ -263,6 +262,7 @@ final class InstallationPreflightHost
             $localCoreLockPath = dirname($this->serverRoot) . '/.local/composer-core/composer.lock';
             $isLocalCoreDev = function_exists('env')
                 && env('APP_ENV', false) === 'development'
+                && is_link($this->serverRoot . '/vendor/peanut-admin/core')
                 && is_file($localCoreLockPath)
                 && !is_link($localCoreLockPath);
             $lock = $read($isLocalCoreDev ? $localCoreLockPath : $this->serverRoot . '/composer.lock');
