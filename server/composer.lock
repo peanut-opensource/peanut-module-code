@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b8fd07bededb3a123ca0ff071e9fb6b0",
+    "content-hash": "b9e0ba2aef5fb4e9ed615412c9c07e34",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
@@ -2618,19 +2618,19 @@
         },
         {
             "name": "peanut-business/peanut-file",
-            "version": "1.0.50",
+            "version": "1.0.51",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/file",
-                "reference": "a5282394f9e308e4da5f9a979f9cacd942673706"
+                "reference": "e14f407fd31f054cabffe5a825fe832c96975327"
             },
             "require": {
                 "aliyuncs/oss-sdk-php": "^2.4",
                 "aws/aws-sdk-php": "^3.0",
-                "peanut-admin/core": "^5.0.2",
+                "peanut-admin/core": "^5.1.4",
                 "peanut-admin/module-composition-host": "^1.1",
                 "peanut-business/peanut-content-tools": "^1.0.1",
-                "peanut-business/peanut-identity": "^4.0.0-rc.32",
+                "peanut-business/peanut-identity": "^4.0.2",
                 "php": "^8.3",
                 "qcloud/cos-sdk-v5": "^2.5",
                 "qiniu/php-sdk": "^7.4"
