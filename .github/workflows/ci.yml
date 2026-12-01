@@ -100,11 +100,15 @@ jobs:
           PHP_DEPLOYMENT_MODE: multi-tenant
         run: printf '%s\n' '{"operation":"compile","arguments":[]}' | php server/module
       - name: Verify native first installation
+        env:
+          PHP_ENV_NAME: ci-fresh
         run: |
           php scripts/run-php-test "--env-file=$GITHUB_WORKSPACE/server/.env.ci-fresh" \
             server/tests/Modules/Official/Identity/Database/IdentityLicenseMigrationMysqlTest.php -- fresh
       - name: Verify native forward migration
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        env:
+          PHP_ENV_NAME: ci-upgrade
         run: |
           php scripts/run-php-test "--env-file=$GITHUB_WORKSPACE/server/.env.ci-upgrade" \
             server/tests/Modules/Official/Identity/Database/IdentityLicenseMigrationMysqlTest.php -- upgrade
