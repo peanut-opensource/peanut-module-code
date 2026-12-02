@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2052d352bb298a6efe48c183b626cfab",
+    "content-hash": "b4751bfea35b3d2e90aa8ebebfbcee34",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
@@ -3110,16 +3110,16 @@
         },
         {
             "name": "peanut-business/workflow",
-            "version": "4.0.2",
+            "version": "4.0.3",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/workflow",
-                "reference": "bf3e73a4d6092f45ed77fd648518b7aac6d4248d"
+                "reference": "06cf79bc340124fac565c21f0cb49250c96b2530"
             },
             "require": {
-                "peanut-admin/core": "^5.0.2",
+                "peanut-admin/core": "^5.1.4",
                 "peanut-admin/module-composition-host": "^1.0",
-                "peanut-business/peanut-identity": "^4.0.0-rc.32",
+                "peanut-business/peanut-identity": "^4.0.2",
                 "php": "^8.3"
             },
             "type": "peanut-admin-module",

@@ -55,7 +55,7 @@
     }
   },
   "legal_files": {
-    "RELEASE_SBOM.spdx.json": "1afe94faf860dcf64fa296c939f57e35c4c2c20ac80aec704f7ed4a19dc1916c",
-    "THIRD_PARTY_NOTICES.md": "229041daf59fd3ffd2ef1cd4718cb8503a9dfd30a61e68935f1593944deb8427"
+    "RELEASE_SBOM.spdx.json": "c2064de87afdc48c83dd178d3ba728579d2ee60cb011459ebfa6b59b76ba67a3",
+    "THIRD_PARTY_NOTICES.md": "dd6f5a38fb1f6f7134f90e9334383c9a99ad3f5a409a114f3322efab45fc8753"
   }
 }
