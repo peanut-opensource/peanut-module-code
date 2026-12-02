@@ -205,7 +205,7 @@ final readonly class ApplicationRuntimeStatusProvider implements RuntimeStatusPr
         return [
             'commit' => $this->commit((string) $release['commit']),
             'tree' => $this->commit((string) $release['tree']),
-            'release_key' => $receipt['overlay'] === null ? (string) $release['tag'] : null,
+            'release_key' => $receipt['overlay'] === null ? $release['tag'] : null,
             'built_at' => $this->builtAt($this->deploymentReceiptPath()),
             'repository_clean' => $receipt['overlay'] === null,
         ];
@@ -233,6 +233,25 @@ final readonly class ApplicationRuntimeStatusProvider implements RuntimeStatusPr
     {
         $raw = file_get_contents($this->deploymentReceiptPath());
         $receipt = is_string($raw) ? json_decode($raw, true, 512, JSON_THROW_ON_ERROR) : null;
+        if (is_array($receipt) && ($receipt['protocol'] ?? null) === 'peanut.product-git-deployment.v1') {
+            $path = $this->deploymentReceiptPath();
+            if (!in_array(realpath($this->projectRoot), ['/', '/run/peanut-owner'], true)
+                || fileowner($path) !== 0 || (fileperms($path) & 0777) !== 0444
+                || array_keys($receipt) !== ['protocol', 'target', 'application', 'edition', 'compose_project', 'release']
+                || $receipt['target'] !== 'production'
+                || !is_string($receipt['application']) || $receipt['application'] !== ($metadata['application_identity'] ?? null)
+                || !in_array($receipt['edition'], ['multi-tenant', 'standalone'], true)
+                || $receipt['edition'] !== Config::get('deployment.mode')
+                || !is_string($receipt['compose_project']) || preg_match('/^[a-z0-9][a-z0-9_-]{0,62}$/D', $receipt['compose_project']) !== 1
+                || !is_array($receipt['release']) || array_keys($receipt['release']) !== ['tag', 'commit', 'tree']
+                || !is_string($metadata['instance_version'] ?? null)
+                || ($receipt['release']['tag'] !== null && ($receipt['release']['tag'] !== 'v' . $metadata['instance_version']
+                    || $receipt['release']['tag'] !== $this->releaseKey($metadata)))
+                || !is_string($receipt['release']['commit']) || !is_string($receipt['release']['tree'])) {
+                throw new \RuntimeException('OPS_RELEASE_IDENTITY_UNAVAILABLE');
+            }
+            return $receipt + ['overlay' => null];
+        }
         if (is_array($receipt) && ($receipt['protocol'] ?? null) === 'peanut.product-upgrade-runtime-receipt.v1') {
             if (!$this->validProductUpgradeReceipt($receipt)) {
                 throw new \RuntimeException('OPS_RELEASE_IDENTITY_UNAVAILABLE');
