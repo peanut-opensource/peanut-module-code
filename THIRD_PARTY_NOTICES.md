@@ -147,7 +147,7 @@ The application Composer lock lists 88 production packages. Development dependen
 | `peanut-business/peanut-content-tools` | `1.0.4` | `Apache-2.0` | NOASSERTION |
 | `peanut-business/peanut-document` | `1.0.28` | `Apache-2.0` | NOASSERTION |
 | `peanut-business/peanut-file` | `1.0.52` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-identity` | `4.0.3` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-identity` | `4.0.4` | `Apache-2.0` | NOASSERTION |
 | `peanut-business/peanut-import-export` | `1.0.37` | `Apache-2.0` | NOASSERTION |
 | `peanut-business/peanut-integration` | `1.0.31` | `Apache-2.0` | NOASSERTION |
 | `peanut-business/peanut-member` | `1.0.28` | `Apache-2.0` | NOASSERTION |
