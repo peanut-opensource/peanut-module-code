@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       identity_mysql:
-        description: Verify Identity authorization and native migrations on isolated databases
+        description: Verify authorization and Identity migrations on isolated databases
         type: boolean
         default: false
 
@@ -35,7 +35,7 @@ jobs:
 
   identity-mysql:
     if: inputs.identity_mysql
-    name: Identity authorization and native migrations
+    name: Authorization and Identity migrations
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -66,6 +66,8 @@ jobs:
           scripts/project-composer --working-dir=server install --no-interaction --no-progress --prefer-dist --no-scripts
       - name: Verify native precise data-policy authorization
         run: php scripts/run-php-test --fail-on-skipped server/tests/Modules/Official/Identity/Auth/PreciseDataPolicySaveTest.php
+      - name: Verify File evidence authorization and storage behavior
+        run: php scripts/run-php-test --fail-on-skipped server/tests/Modules/PeanutFile/BusinessEvidenceTest.php
       - name: Configure two empty job-local schemas
         env:
           CI_MYSQL_PORT: ${{ job.services.mysql.ports[3306] }}
