@@ -110,7 +110,8 @@ final class CoreMenuCatalog
             self::operation('core.role.data-policy.view', 'core.role.list', 'action', '查看角色数据权限', 'core.role.data-policy.read', [
                 ['GET', '/adminapi/v1/auth/data-policy/detail'], ['GET', '/adminapi/v1/auth/data-policy/catalog'],
             ]),
-            self::operation('core.role.data-policy.save', 'core.role.list', 'action', '保存角色数据权限', 'core.role.data-policy.manage', [['PUT', '/adminapi/v1/auth/data-policy/replace']]),
+            self::operation('core.role.data-policy.save', 'core.role.list', 'action', '保存角色数据权限', 'core.role.data-policy.manage',
+                [['PUT', '/adminapi/v1/auth/data-policy/replace']], capabilities: ['core.role.data-policy.manage']),
 
             self::operation('core.department.create', 'core.department.list', 'action', '新增部门', 'core.department.create', [['POST', '/adminapi/v1/dept/dept/add']]),
             self::operation('core.department.update', 'core.department.list', 'action', '编辑部门', 'core.department.update', [

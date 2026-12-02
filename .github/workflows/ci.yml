@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       identity_mysql:
-        description: Verify Identity fresh installation and forward migration on isolated MySQL
+        description: Verify Identity authorization and native migrations on isolated databases
         type: boolean
         default: false
 
@@ -35,7 +35,7 @@ jobs:
 
   identity-mysql:
     if: inputs.identity_mysql
-    name: Identity fresh and forward migration / MySQL 8.4
+    name: Identity authorization and native migrations
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -58,12 +58,14 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3.24'
-          extensions: bcmath, ctype, curl, dom, fileinfo, filter, hash, iconv, json, mbstring, openssl, pdo, pdo_mysql, sodium, tokenizer, zip
+          extensions: bcmath, ctype, curl, dom, fileinfo, filter, hash, iconv, json, mbstring, openssl, pdo, pdo_mysql, pdo_sqlite, sodium, tokenizer, zip
           coverage: none
       - name: Install locked backend dependencies
         run: |
           scripts/project-composer prepare
           scripts/project-composer --working-dir=server install --no-interaction --no-progress --prefer-dist --no-scripts
+      - name: Verify native precise data-policy authorization
+        run: php scripts/run-php-test --fail-on-skipped server/tests/Modules/Official/Identity/Auth/PreciseDataPolicySaveTest.php
       - name: Configure two empty job-local schemas
         env:
           CI_MYSQL_PORT: ${{ job.services.mysql.ports[3306] }}

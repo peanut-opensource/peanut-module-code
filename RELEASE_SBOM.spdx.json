@@ -3,9 +3,9 @@
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
   "name": "Peanut Module Code 1.0.0 dependency SBOM",
-  "documentNamespace": "https://spdx.org/spdxdocs/897d6ecb80fac266eaf0893fc250a525dd549dd59b19efecd372aba38b6f1d18",
+  "documentNamespace": "https://spdx.org/spdxdocs/d38227aaa52e6297e84f0dba6d23e1993043760595b9033ae9dd801d49a14daf",
   "creationInfo": {
-    "created": "2026-12-01T20:00:15Z",
+    "created": "2026-12-02T03:20:19Z",
     "creators": [
       "Organization: 花生科技",
       "Tool: scripts/generate-release-legal.mjs"
@@ -879,8 +879,8 @@
     },
     {
       "name": "peanut-business/peanut-identity",
-      "SPDXID": "SPDXRef-Package-composer-0c3d65aa04df30a4c82d",
-      "versionInfo": "4.0.2",
+      "SPDXID": "SPDXRef-Package-composer-cec78340f22618cbcaad",
+      "versionInfo": "4.0.3",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -892,7 +892,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/peanut-identity@4.0.2"
+          "referenceLocator": "pkg:composer/peanut-business/peanut-identity@4.0.3"
         }
       ]
     },
@@ -55942,7 +55942,7 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-0c3d65aa04df30a4c82d",
+      "relatedSpdxElement": "SPDXRef-Package-composer-cec78340f22618cbcaad",
       "comment": "composer; runtime"
     },
     {
