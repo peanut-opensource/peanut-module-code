@@ -62,8 +62,8 @@ jobs:
       - name: Verify Workflow designer grants and lifecycle
         run: |
           set -o pipefail
-          corepack pnpm --dir web install --frozen-lockfile --ignore-scripts --package-import-method=copy
-          corepack pnpm --dir tools/quality install --frozen-lockfile --ignore-scripts --package-import-method=copy
+          corepack pnpm@9.15.6 --dir web install --frozen-lockfile --ignore-scripts --package-import-method=copy
+          corepack pnpm@10.15.0 --dir tools/quality install --frozen-lockfile --ignore-scripts --package-import-method=copy
           node --test web/tests/Modules/PeanutWorkflow/lifecycle-isolation.test.mjs | tee "$RUNNER_TEMP/workflow-designer.log"
           grep -Fxq '# skipped 0' "$RUNNER_TEMP/workflow-designer.log"
 
