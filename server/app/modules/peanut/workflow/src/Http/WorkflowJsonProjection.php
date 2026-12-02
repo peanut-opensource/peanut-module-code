@@ -31,7 +31,10 @@ final class WorkflowJsonProjection
 
     public static function scenario(array $scenario): array
     {
-        $scenario['fields'] = (object) $scenario['fields'];
+        $scenario['fields'] = (object) array_map(
+            static fn (array $field): array => $field + ['nullable' => false],
+            $scenario['fields'],
+        );
         foreach ($scenario['actions'] as &$action) {
             $action['input_schema'] = self::schema($action['input_schema']);
         }

@@ -159,7 +159,7 @@ The application Composer lock lists 88 production packages. Development dependen
 | `peanut-business/peanut-rich-text` | `1.0.19` | `Apache-2.0` | NOASSERTION |
 | `peanut-business/peanut-settings` | `1.0.30` | `Apache-2.0` | NOASSERTION |
 | `peanut-business/peanut-task` | `1.0.36` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/workflow` | `4.0.4` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/workflow` | `4.0.5` | `Apache-2.0` | NOASSERTION |
 | `pimple/pimple` | `v3.6.2` | `MIT` | https://github.com/silexphp/Pimple.git |
 | `psr/container` | `2.0.2` | `MIT` | https://github.com/php-fig/container.git |
 | `psr/event-dispatcher` | `1.0.0` | `MIT` | https://github.com/php-fig/event-dispatcher.git |
