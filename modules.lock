@@ -241,7 +241,7 @@
         },
         {
             "key": "peanut.article",
-            "version": "1.0.21",
+            "version": "1.0.22",
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
@@ -296,24 +296,24 @@
             "composer": [
                 {
                     "name": "peanut-business/peanut-article",
-                    "version": "1.0.21",
+                    "version": "1.0.22",
                     "sha256": "72f06a2018bd218c2b57e7fe17de6b3782187f4196df201dc2d9b1f7d72947b7"
                 }
             ],
             "npm": [
                 {
                     "name": "@peanut-admin/peanut-article",
-                    "version": "1.0.21",
+                    "version": "1.0.22",
                     "integrity": "sha256-kXIKda8y7yhAyCIW/nP2LPicmwU3g3kCr7dHdw9pPkQ="
                 },
                 {
                     "name": "@peanut-admin/peanut-article-pc",
-                    "version": "1.0.21",
+                    "version": "1.0.22",
                     "integrity": "sha256-VaWQkGwX5LHjSbM4/+TCqlQrWhhiLQTpKubjxCjmmjI="
                 },
                 {
                     "name": "@peanut-admin/peanut-article-uniapp",
-                    "version": "1.0.21",
+                    "version": "1.0.22",
                     "integrity": "sha256-gpnYrYC54auXtz5QFV+/7tUp1vVTERANEqOb7F8Rlok="
                 }
             ],
@@ -321,21 +321,21 @@
                 {
                     "client_key": "pc-web",
                     "package": "@peanut-admin/peanut-article-pc",
-                    "version": "1.0.21",
+                    "version": "1.0.22",
                     "entry": "pc/modules/peanut-article/contribution.ts",
                     "sha256": "29f8b7624301a3531a579a60207a71055a50b68b021dec331724227318a51cf4"
                 },
                 {
                     "client_key": "uniapp",
                     "package": "@peanut-admin/peanut-article-uniapp",
-                    "version": "1.0.21",
+                    "version": "1.0.22",
                     "entry": "uniapp/src/modules/peanut-article/contribution.ts",
                     "sha256": "c0c06f27b613665a6858f2869ee8c2698c94b4defe3324edb070dcbd7c986ec2"
                 },
                 {
                     "client_key": "admin-web",
                     "package": "@peanut-admin/peanut-article",
-                    "version": "1.0.21",
+                    "version": "1.0.22",
                     "entry": "web/src/modules/peanut-article/contribution.ts",
                     "sha256": "3bdf14814908ce2861f3f917f687426604fc01b2b625d05853eabf06d6a5d820"
                 }
