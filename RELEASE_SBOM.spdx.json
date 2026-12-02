@@ -3,9 +3,9 @@
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
   "name": "Peanut Module Code 1.0.0 dependency SBOM",
-  "documentNamespace": "https://spdx.org/spdxdocs/f488ec1826d3fd792d6126c63bf80efff58ed7d56b9e3642557a37e44f69f343",
+  "documentNamespace": "https://spdx.org/spdxdocs/f8f9dcb936f580b231ef016e9b7cb586b7bec7cd72cc0da5f3fc6cce752487bd",
   "creationInfo": {
-    "created": "2026-12-02T03:31:27Z",
+    "created": "2026-12-02T04:18:45Z",
     "creators": [
       "Organization: 花生科技",
       "Tool: scripts/generate-release-legal.mjs"
@@ -1107,8 +1107,8 @@
     },
     {
       "name": "peanut-business/workflow",
-      "SPDXID": "SPDXRef-Package-composer-b58b5355f91ec634232e",
-      "versionInfo": "4.0.2",
+      "SPDXID": "SPDXRef-Package-composer-62968085dd4c2b709364",
+      "versionInfo": "4.0.3",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -1120,7 +1120,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-business/workflow@4.0.2"
+          "referenceLocator": "pkg:composer/peanut-business/workflow@4.0.3"
         }
       ]
     },
@@ -56014,7 +56014,7 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-b58b5355f91ec634232e",
+      "relatedSpdxElement": "SPDXRef-Package-composer-62968085dd4c2b709364",
       "comment": "composer; runtime"
     },
     {
