@@ -112,7 +112,7 @@
               {{ $t('article.results.export') }}
             </el-dropdown-item>
             <el-dropdown-item
-              v-if="!recycled && can('peanut.article.recycle.list')"
+              v-if="!recycled && canReadRecycleList"
               :disabled="articleAction.loading.value"
               @click="switchList"
             >
@@ -435,7 +435,7 @@
   import { useRoute, useRouter } from 'vue-router';
   import TableActionsMenu from '@/components/crud/TableActionsMenu.vue';
   import TableResultsToolbar from '@/components/crud/TableResultsToolbar.vue';
-  import { hasPermission } from '@/hooks/permission';
+  import { hasApiAccess, hasPermission } from '@/hooks/permission';
   import { useI18n } from 'vue-i18n';
   import { ElMessage, ElMessageBox } from 'element-plus';
   import { Plus, Refresh, Search } from '@element-plus/icons-vue';
@@ -469,12 +469,28 @@
   const narrow = useMediaQuery('(max-width: 768px)');
   const leftFixed = computed(() => (narrow.value ? false : ('left' as const)));
   const recycled = ref(false);
-  const listPermission = computed(() =>
-    recycled.value ? 'peanut.article.recycle.list' : 'peanut.article.list'
+  const canReadList = computed(() =>
+    hasApiAccess(
+      'GET',
+      '/adminapi/v1/article/article/lists',
+      'peanut.article.list',
+      route.path
+    )
+  );
+  const canReadRecycleList = computed(() =>
+    hasApiAccess(
+      'GET',
+      '/adminapi/v1/article/article/recycle-lists',
+      'peanut.article.recycle.list',
+      route.path
+    )
+  );
+  const canReadCurrentList = computed(() =>
+    recycled.value ? canReadRecycleList.value : canReadList.value
   );
   const canExport = computed(
     () =>
-      can(listPermission.value) &&
+      canReadCurrentList.value &&
       hasPermission(
         'peanut.file.download-original',
         route.path,
@@ -541,7 +557,7 @@
     exportVisible.value = false;
   };
   const switchList = () => {
-    if (!recycled.value && !can('peanut.article.recycle.list')) return;
+    if (!recycled.value && !canReadRecycleList.value) return;
     recycled.value = !recycled.value;
     renderData.value = [];
     selected.value = [];
@@ -606,6 +622,9 @@
       user.tenantName,
       user.role,
       user.permissions,
+      user.authorization_source === 'direct'
+        ? [canReadList.value, canReadRecycleList.value]
+        : null,
     ])
   );
   let disposed = false;
@@ -752,7 +771,7 @@
     listError.value = '';
     selected.value = [];
     try {
-      if (!can(listPermission.value)) {
+      if (!canReadCurrentList.value) {
         renderData.value = [];
         pagination.total = 0;
         return;
