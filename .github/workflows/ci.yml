@@ -123,6 +123,12 @@ jobs:
             server/tests/Modules/Official/Identity/Auth/DeviceCredentialAuthorizationTest.php \
             | tee "$RUNNER_TEMP/identity-device-authorization.log"
           grep -Fxq 'Identity device credential authorization PASS on isolated MySQL 8.4' "$RUNNER_TEMP/identity-device-authorization.log"
+      - name: Verify independent Workflow runtime grants
+        env:
+          PHP_ENV_NAME: ci-fresh
+        run: |
+          php scripts/run-php-test --fail-on-skipped "--env-file=$GITHUB_WORKSPACE/server/.env.ci-fresh" \
+            server/tests/Modules/Peanut/Workflow/Integration/Application/WorkflowNodeCapabilityGrantTest.php
       - name: Verify native forward migration
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         env:
