@@ -94,7 +94,7 @@ def history_check(index, resume_draft=False):
         if release["tag_name"] == index["tag"]:
             if not resume_draft or existing_draft is not None:
                 raise RuntimeError("MODULE_RELEASE_TAG_ALREADY_EXISTS: " + index["tag"])
-            existing_draft = api(f"{API}/releases/{release['id']}")
+            existing_draft = release
             continue
         assets = list(pages(f"{API}/releases/{release['id']}/assets"))
         matches = [a for a in assets if a["name"] == INDEX]
@@ -122,6 +122,85 @@ def history_check(index, resume_draft=False):
     if policy is not None and not set(policy) <= historical_versions | current.keys():
         raise RuntimeError("MODULE_RELEASE_POLICY_UNKNOWN_VERSION")
     return existing_draft
+
+
+def release_id(value):
+    if type(value) is not int or value < 1:
+        raise RuntimeError("MODULE_RELEASE_ID_INVALID")
+    return value
+
+
+def read_release(identifier, tag, draft):
+    release = api(f"{API}/releases/{release_id(identifier)}")
+    if (release_id(release.get("id")) != identifier or release.get("tag_name") != tag
+            or release.get("draft") is not draft
+            or release.get("prerelease") is not ("-rc." in tag)
+            or (draft and (release.get("published_at") is not None or release.get("immutable") is not False))):
+        raise RuntimeError("MODULE_RELEASE_IDENTITY_MISMATCH")
+    return release
+
+
+def find_release(tag, listed):
+    # REST listing can omit drafts even when they are accessible by ID.
+    owner, name = REPO.split("/")
+    query = """
+        query($owner: String!, $name: String!, $endCursor: String) {
+          repository(owner: $owner, name: $name) {
+            nameWithOwner
+            releases(first: 100, after: $endCursor, orderBy: {field: CREATED_AT, direction: DESC}) {
+              nodes { databaseId tagName isDraft }
+              pageInfo { hasNextPage endCursor }
+            }
+          }
+        }
+    """
+    results = json.loads(gh("api", "graphql", "--paginate", "--slurp",
+                            "-f", "query=" + query, "-f", "owner=" + owner, "-f", "name=" + name))
+    if not isinstance(results, list) or not results:
+        raise RuntimeError("MODULE_RELEASE_DISCOVERY_INVALID")
+    candidates = {}
+
+    def remember(identifier, draft):
+        identifier = release_id(identifier)
+        if type(draft) is not bool or candidates.get(identifier, draft) is not draft:
+            raise RuntimeError("MODULE_RELEASE_DISCOVERY_INVALID")
+        candidates[identifier] = draft
+
+    if listed is not None:
+        remember(listed.get("id"), listed.get("draft"))
+    for offset, result in enumerate(results):
+        repository = (result.get("data") or {}).get("repository")
+        if result.get("errors") or not repository or repository.get("nameWithOwner") != REPO:
+            raise RuntimeError("MODULE_RELEASE_DISCOVERY_INVALID")
+        connection = repository["releases"]
+        if (not isinstance(connection["nodes"], list)
+                or connection["pageInfo"]["hasNextPage"] is not (offset < len(results) - 1)):
+            raise RuntimeError("MODULE_RELEASE_DISCOVERY_INVALID")
+        for release in connection["nodes"]:
+            if release["tagName"] == tag:
+                remember(release.get("databaseId"), release.get("isDraft"))
+    if len(candidates) > 1:
+        raise RuntimeError("MODULE_RELEASE_DUPLICATE_DRAFT_OR_RELEASE: " + tag)
+    if not candidates:
+        return None
+    identifier, draft = next(iter(candidates.items()))
+    return read_release(identifier, tag, draft)
+
+
+def draft_source_note(source, run_id):
+    return f"Fixed source {source}; native check/pack CI run {run_id}."
+
+
+def create_draft(index, run_id):
+    tag, source = index["tag"], index["commit"]
+    notes = (draft_source_note(source, run_id) +
+             " Module versions are independent. Unchanged archives reference their immutable original release. "
+             "This release does not assert business E2E qualification.")
+    created = json.loads(gh("api", "--method", "POST", f"{API}/releases",
+                            "-f", "tag_name=" + tag, "-f", "target_commitish=" + source,
+                            "-f", "name=Official modules " + tag, "-f", "body=" + notes,
+                            "-F", "draft=true", "-F", f"prerelease={'true' if '-rc.' in tag else 'false'}"))
+    return read_release(created.get("id"), tag, True)
 
 
 def verify_remote(release, index, files, draft):
@@ -184,11 +263,13 @@ def verify_main_source(source):
     return main
 
 
-def ensure_source_tag(index, main):
+def ensure_source_tag(index, main, *, allow_create):
     tag, source = index['tag'], index['commit']
     git = lambda *args: subprocess.check_output(['git', *args], text=True).strip()
     live = git('ls-remote', 'origin', 'refs/tags/' + tag)
     if not live:
+        if not allow_create:
+            raise RuntimeError('MODULE_RELEASE_TAG_REQUIRED_FOR_EXISTING_RELEASE')
         created = json.loads(gh('api', '--method', 'POST', f'{API}/git/tags', '-f', 'tag=' + tag,
                                 '-f', 'message=Qualified official Module catalog ' + tag + ' source ' + source,
                                 '-f', 'object=' + source, '-f', 'type=commit'))
@@ -244,37 +325,31 @@ def main():
             or receipt.get('built_modules') != built or receipt.get('reused_modules') != reused
             or not re.fullmatch(r'[a-f0-9]{64}', receipt.get('plan_sha256', ''))):
         raise RuntimeError("MODULE_RELEASE_CI_ORIGINALS_REQUIRED")
-    main = verify_main_source(index['commit'])
-    ensure_source_tag(index, main)
-    if existing_draft is not None and existing_draft.get('draft') is False:
-        verify_remote(existing_draft, index, files, False)
+    main = verify_main_source(index["commit"])
+    release = find_release(index["tag"], existing_draft)
+    ensure_source_tag(index, main, allow_create=release is None)
+    if release is not None and release["draft"] is False:
+        verify_remote(release, index, files, False)
         print(f"PUBLIC_RELEASE_ALREADY_VERIFIED {index['tag']} assets={len(files)} commit={index['commit']}")
         return
-    flags = ["--prerelease"] if "-rc." in index["tag"] else []
-    if existing_draft is None:
-        gh("release", "create", index["tag"], "--repo", REPO, "--verify-tag", "--draft", *flags,
-           "--title", "Official modules " + index["tag"], "--notes",
-           f"Fixed source {index['commit']}; native check/pack CI run {args.run_id}. "
-           "Module versions are independent. Unchanged archives reference their immutable original release. "
-           "This release does not assert business E2E qualification.")
-        # GET releases/tags/{tag} returns 404 for drafts. Resolve the real release ID.
-        same_tag = [r for r in pages(f"{API}/releases") if r.get("tag_name") == index["tag"]]
-        if len(same_tag) != 1 or same_tag[0].get("draft") is not True:
-            raise RuntimeError("MODULE_RELEASE_DRAFT_ID_UNAVAILABLE")
-        release = api(f"{API}/releases/{same_tag[0]['id']}")
-    else:
-        # Missing uploads are resumed only after checking every already-visible byte.
-        release = existing_draft
+    if release is None:
+        release = create_draft(index, args.run_id)
+    if not (release.get("body") or "").startswith(draft_source_note(index["commit"], args.run_id)):
+        raise RuntimeError("MODULE_RELEASE_DRAFT_SOURCE_MISMATCH")
     missing = verify_partial_draft(release, files)
-    if missing:
-        gh('release', 'upload', index['tag'], '--repo', REPO, *[str(directory / name) for name in missing])
+    for name in missing:
+        # Continue with the verified REST ID even if tag-based draft discovery is delayed.
+        gh("api", "--method", "POST",
+           f"https://uploads.github.com/{API}/releases/{release['id']}/assets",
+           "-f", "name=" + name, "-H", "Content-Type: application/octet-stream",
+           "--input", str(directory / name))
     # A failure leaves the exact draft/run handle; never delete, clobber or repackage.
     verify_remote(release, index, files, True)
     if verify_main_source(index['commit']) != main:
         raise RuntimeError('MODULE_RELEASE_MAIN_MOVED')
     gh("api", "--method", "PATCH", f"{API}/releases/{release['id']}",
-       "-F", "draft=false", "-F", f"prerelease={'true' if flags else 'false'}")
-    release = api(f"{API}/releases/{release['id']}")
+       "-F", "draft=false", "-F", f"prerelease={'true' if '-rc.' in index['tag'] else 'false'}")
+    release = read_release(release["id"], index["tag"], False)
     verify_remote(release, index, files, False)
     print(f"PUBLIC_RELEASE_VERIFIED {index['tag']} assets={len(files)} commit={index['commit']}")
 
