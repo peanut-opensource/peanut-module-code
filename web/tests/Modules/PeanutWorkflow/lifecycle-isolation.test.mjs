@@ -32,10 +32,15 @@ if (dependencyRoot !== root) {
 const webRequire = createRequire(path.join(dependencyRoot, 'web/package.json'));
 const vue = webRequire('vue');
 const compiler = webRequire('vue/compiler-sfc');
+const { evaluateRequiredPermissions, permissionEvaluatorSlot } = webRequire(
+  path.join(dependencyRoot, 'web/node_modules/@peanut-admin/vue/dist/index.js')
+);
 const ts = webRequire(
   path.join(dependencyRoot, 'tools/quality/node_modules/typescript')
 );
 const workflow = path.join(root, 'web/src/modules/peanut-workflow');
+const designerPath = path.join(workflow, 'designer/WorkflowDesignerPage.vue');
+const designerReadPermission = 'peanut.workflow.definition.read';
 
 // Execute the current production scripts with real Vue effects/component hooks.
 // Browser storage/events, tenant registration, host UI and network are explicit
@@ -84,7 +89,18 @@ function fixture() {
   const sessionStorage = storage();
   localStorage.setItem('token', 'synthetic-token');
   localStorage.setItem('peanut-admin-session', 'synthetic-session');
-  const user = vue.reactive({ id: '1', tenantName: 'tenant-a' });
+  const user = vue.reactive({
+    id: '1',
+    tenantName: 'tenant-a',
+    authorization_source: 'legacy',
+    permissions: [
+      designerReadPermission,
+      'peanut.workflow.definition.write',
+      'peanut.workflow.definition.publish',
+    ],
+    api_access: [],
+    action_bindings: [],
+  });
   const disposers = new Map();
   const timers = new Map();
   const cache = new Map();
@@ -142,7 +158,10 @@ function fixture() {
           if (name === '@/utils/auth')
             return load(path.join(root, 'web/src/utils/auth.ts'));
           if (name === '@/hooks/permission')
-            return { hasPermission: () => true, hasMenuAction: () => true };
+            return load(path.join(root, 'web/src/hooks/permission.ts'));
+          if (name === '@/core/runtime')
+            return { permissionEvaluator: permissionEvaluatorSlot.defaultValue };
+          if (name.startsWith('@/router/')) return {};
           if (name === '@/api/tenant-session-fetch')
             return { tenantSessionFetch: () => {
               throw new Error('Workflow source fixture must not call live HTTP');
@@ -169,12 +188,14 @@ function fixture() {
             };
           if (name === '@peanut-admin/vue')
             return {
+              evaluateRequiredPermissions,
               registerTenantDisposer(key, close) {
                 assert.equal(disposers.has(key), false);
                 disposers.set(key, close);
                 return () => disposers.delete(key);
               },
             };
+          if (name === '@peanut-admin/ui-vue') return {};
           if (name === 'vue-router')
             return {
               onBeforeRouteLeave() {},
@@ -363,6 +384,100 @@ test('unmount cleans subscriptions even when the owning page cleanup throws', ()
     assert.equal(f.disposers.size, 0);
     assert.equal(f.window.count('storage'), 0);
     assert.equal(app.state.valid(), false);
+  } finally {
+    app.unmount();
+  }
+});
+
+test('designer reads only with both exact GET grants in direct mode or its legacy read permission', async () => {
+  const f = fixture();
+  const detail =
+    '/adminapi/v1/workflow/workflow-definition/detail/{moduleKey}/{workflowKey}';
+  const scenario =
+    '/adminapi/v1/workflow/workflow-definition/scenario/{moduleKey}/{workflowKey}';
+  // The session API returns registered templates in lowercase.
+  const detailGrant = { method: 'GET', path: detail.toLowerCase() };
+  const scenarioGrant = { method: 'GET', path: scenario.toLowerCase() };
+  const instanceDetailGrant = {
+    method: 'GET',
+    path: detail.replace('{moduleKey}/{workflowKey}', 'peanut.sample/approval'),
+  };
+  const app = mount(() => f.load(designerPath, [
+    'allowedRead',
+    'allowedWrite',
+    'canRelease',
+    'definition',
+    'error',
+    'load',
+    'revision',
+    'selectedModuleKey',
+    'selectedWorkflowKey',
+    'state',
+    'supportsReviewNotification',
+  ]).__state);
+  const s = app.state;
+  const calls = [];
+  s.selectedModuleKey.value = 'peanut.sample';
+  s.selectedWorkflowKey.value = 'approval';
+  const { graph, layout } = s.state.value;
+  const definition = { graph, layout, draft_revision: 7 };
+  f.api.definition = async (moduleKey, workflowKey) => {
+    calls.push(['detail', moduleKey, workflowKey]);
+    return definition;
+  };
+  f.api.scenario = async (moduleKey, workflowKey) => {
+    calls.push(['scenario', moduleKey, workflowKey]);
+    return { capabilities: ['workflow.notification'] };
+  };
+  try {
+    f.user.authorization_source = 'direct';
+    f.user.permissions = [designerReadPermission];
+    for (const apiAccess of [
+      [],
+      [detailGrant],
+      [scenarioGrant],
+      [detailGrant, { method: 'POST', path: scenario }],
+      [scenarioGrant, instanceDetailGrant],
+    ]) {
+      f.user.api_access = apiAccess;
+      assert.equal(s.allowedRead.value, false, JSON.stringify(apiAccess));
+      await s.load();
+      assert.equal(calls.length, 0);
+      assert.equal(s.definition.value, null);
+    }
+
+    f.user.permissions = [];
+    f.user.api_access = [detailGrant, scenarioGrant];
+    assert.equal(s.allowedRead.value, true);
+    assert.equal(s.allowedWrite.value, false);
+    assert.equal(s.canRelease('publish'), false);
+    assert.equal(s.canRelease('activate'), false);
+    f.user.action_bindings = ['draft', 'publish'].map((action) => ({
+      page_path: '/workflow/designer',
+      action_key: `peanut.workflow.designer.${action}`,
+      granted: true,
+    }));
+    assert.equal(s.allowedWrite.value, true);
+    assert.equal(s.canRelease('publish'), true);
+    assert.equal(s.canRelease('activate'), false);
+    await s.load();
+    assert.deepEqual(calls, [
+      ['detail', 'peanut.sample', 'approval'],
+      ['scenario', 'peanut.sample', 'approval'],
+    ]);
+    assert.equal(s.error.value, '');
+    assert.equal(s.definition.value, definition);
+    assert.equal(s.revision.value, 7);
+    assert.equal(s.supportsReviewNotification.value, true);
+
+    f.user.authorization_source = 'legacy';
+    assert.equal(s.allowedRead.value, false);
+    f.user.api_access = [];
+    f.user.permissions = [designerReadPermission];
+    assert.equal(s.allowedRead.value, true);
+    await s.load();
+    assert.equal(calls.length, 4);
+    assert.equal(s.error.value, '');
   } finally {
     app.unmount();
   }
