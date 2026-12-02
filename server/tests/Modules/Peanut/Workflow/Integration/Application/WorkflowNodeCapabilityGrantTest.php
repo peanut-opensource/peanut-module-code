@@ -48,6 +48,9 @@ final class WorkflowNodeCapabilityGrantTest extends TestCase
         self::assertSame($server . '/.env.ci-fresh', getenv('PEANUT_SERVER_ENV_FILE'));
         require_once $server . '/database/install.php';
         $app = \ensureThinkPhpApplication($server);
+        // ThinkPHP initialization installs console handlers. Keep PHPUnit's handlers for this test.
+        restore_error_handler();
+        restore_exception_handler();
         $connection = Db::connect();
         self::assertSame('pa_', $connection->getConfig('prefix'));
         self::assertSame('mysql', $connection->getConfig('type'));
