@@ -1,0 +1,4 @@
+[
+  {"key":"peanut.identity.device-credential.enroll","parent_key":"core.member.list","scope":"tenant","type":"action","name":"登记设备凭据","required_permission":"peanut.identity.device-credential.enroll","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/identity/device-credential/enroll"]],"capabilities":["peanut.identity.device-credential.enroll"]},
+  {"key":"peanut.identity.device-credential.revoke","parent_key":"core.member.list","scope":"tenant","type":"action","name":"撤销设备凭据","required_permission":"peanut.identity.device-credential.revoke","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/identity/device-credential/revoke/{key}"]],"capabilities":["peanut.identity.device-credential.revoke"]}
+]
