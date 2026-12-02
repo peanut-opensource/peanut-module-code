@@ -153,13 +153,13 @@ The application Composer lock lists 88 production packages. Development dependen
 | `peanut-business/peanut-member` | `1.0.28` | `Apache-2.0` | NOASSERTION |
 | `peanut-business/peanut-notification` | `1.0.33` | `Apache-2.0` | NOASSERTION |
 | `peanut-business/peanut-oauth` | `1.0.13` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/peanut-ops` | `1.0.35` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/peanut-ops` | `1.0.36` | `Apache-2.0` | NOASSERTION |
 | `peanut-business/peanut-payment` | `1.0.30` | `Apache-2.0` | NOASSERTION |
 | `peanut-business/peanut-reference-codes` | `1.0.29` | `Apache-2.0` | NOASSERTION |
 | `peanut-business/peanut-rich-text` | `1.0.19` | `Apache-2.0` | NOASSERTION |
 | `peanut-business/peanut-settings` | `1.0.30` | `Apache-2.0` | NOASSERTION |
 | `peanut-business/peanut-task` | `1.0.36` | `Apache-2.0` | NOASSERTION |
-| `peanut-business/workflow` | `4.0.3` | `Apache-2.0` | NOASSERTION |
+| `peanut-business/workflow` | `4.0.4` | `Apache-2.0` | NOASSERTION |
 | `pimple/pimple` | `v3.6.2` | `MIT` | https://github.com/silexphp/Pimple.git |
 | `psr/container` | `2.0.2` | `MIT` | https://github.com/php-fig/container.git |
 | `psr/event-dispatcher` | `1.0.0` | `MIT` | https://github.com/php-fig/event-dispatcher.git |

@@ -4,7 +4,7 @@
     "inputs": [
         {
             "path": "modules.lock",
-            "sha256": "b793c37c2196d8025d0fa69cbadf7ceb8c846ab92648cfce77011eafb2114af5"
+            "sha256": "274ad85dba523103b0667252b724f0b220842f5bda34c46133a3e5d1ef94d833"
         },
         {
             "path": "release-versions.json",

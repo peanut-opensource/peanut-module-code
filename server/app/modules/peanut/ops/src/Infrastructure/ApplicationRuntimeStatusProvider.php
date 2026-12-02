@@ -177,8 +177,28 @@ final readonly class ApplicationRuntimeStatusProvider implements RuntimeStatusPr
             ];
         }
 
+        $gitPath = $this->projectRoot . '/.git';
+        $hasGit = file_exists($gitPath) || is_link($gitPath);
+        $receiptPath = $this->projectRoot . '/DEPLOYMENT_RECEIPT.json';
+        if (!$hasGit && !file_exists($receiptPath) && !is_link($receiptPath)) {
+            $lockPath = $this->projectRoot . '/server/composer.lock';
+            if (!is_file($lockPath)) {
+                throw new \RuntimeException('OPS_RELEASE_IDENTITY_UNAVAILABLE');
+            }
+            return [
+                'commit' => null,
+                'tree' => null,
+                'release_key' => null,
+                'built_at' => $this->builtAt($lockPath),
+                'repository_clean' => null,
+            ];
+        }
+
         $metadata = $this->releaseMetadata();
-        if (file_exists($this->projectRoot . '/.git')) {
+        if ($hasGit) {
+            if (!is_readable($gitPath) || $this->git(['rev-parse', '--show-toplevel']) !== realpath($this->projectRoot)) {
+                throw new \RuntimeException('OPS_RELEASE_IDENTITY_UNAVAILABLE');
+            }
             $commit = $this->git(['rev-parse', 'HEAD']);
             $tree = $this->git(['rev-parse', 'HEAD^{tree}']);
             // The fixed deployment-staged target is operational evidence, not
@@ -337,7 +357,11 @@ final readonly class ApplicationRuntimeStatusProvider implements RuntimeStatusPr
 
     private function serverReleaseAvailable(): bool
     {
-        $path = $this->projectRoot . '/server/.peanut/release-identity.json';
+        $directory = $this->projectRoot . '/server/.peanut';
+        if ((file_exists($directory) || is_link($directory)) && (!is_dir($directory) || !is_executable($directory))) {
+            throw new \RuntimeException('OPS_RELEASE_IDENTITY_UNAVAILABLE');
+        }
+        $path = $directory . '/release-identity.json';
         return file_exists($path) || is_link($path);
     }
 

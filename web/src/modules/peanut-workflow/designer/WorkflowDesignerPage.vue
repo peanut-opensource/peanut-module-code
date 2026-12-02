@@ -3,7 +3,7 @@
   import { onBeforeRouteLeave, useRoute } from 'vue-router';
   import { ElMessageBox } from 'element-plus';
   import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
-  import { hasMenuAction, hasPermission } from '@/hooks/permission';
+  import { hasApiAccess, hasMenuAction } from '@/hooks/permission';
   import { useUserStore } from '@/store';
   import { getSessionSnapshot, SESSION_KEY } from '@/utils/auth';
   import { readGraph, readLayout } from '../api';
@@ -123,8 +123,21 @@
   const selected = computed(() =>
     state.value.graph.nodes.find((node) => node.key === selectedKey.value)
   );
-  const allowedRead = computed(() =>
-    hasPermission('peanut.workflow.definition.read', route.path)
+  const readPermission = 'peanut.workflow.definition.read';
+  const allowedRead = computed(
+    () =>
+      hasApiAccess(
+        'GET',
+        '/adminapi/v1/workflow/workflow-definition/detail/{moduleKey}/{workflowKey}',
+        readPermission,
+        route.path
+      ) &&
+      hasApiAccess(
+        'GET',
+        '/adminapi/v1/workflow/workflow-definition/scenario/{moduleKey}/{workflowKey}',
+        readPermission,
+        route.path
+      )
   );
   const canWrite = (action: 'draft' | 'preview' | 'validate') =>
     hasMenuAction(
