@@ -15,14 +15,14 @@ export function beginSession(token: string) {
   replaceToken(token)
 }
 
-export function captureSession() {
+export function captureSession(request?: Parameters<typeof createPeanutClient>[1]) {
   const current = generation
   const client = createPeanutClient({
     accessToken: () => current === generation ? token.value : null,
     clear: (expected) => {
       if (current === generation && token.value === expected) replaceToken(null)
     },
-  })
+  }, request)
   return {
     client,
     isCurrent: () => current === generation,

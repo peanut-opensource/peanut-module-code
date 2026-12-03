@@ -11,7 +11,15 @@ const decodePeanutResponse: ClientDecoder = (response) => {
   }
 
   const { status, body } = response
-  const envelope = isRecord(body) ? body : null
+  let payload: unknown = body
+  if (typeof body === 'string') {
+    try {
+      payload = JSON.parse(body)
+    } catch {
+      // Some HTTP error pages return text. The status still applies.
+    }
+  }
+  const envelope = isRecord(payload) ? payload : null
   const message = typeof envelope?.msg === 'string' ? envelope.msg : undefined
   if (status === 401 || (status >= 200 && status < 300 && envelope?.code === 40100)) {
     return { kind: 'unauthorized', code: 'AUTH_REQUIRED', message: message ?? '请先登录' }
@@ -40,8 +48,8 @@ function apiOrigin(): string {
   // #endif
 }
 
-export function createPeanutClient(session: ClientSession) {
-  return createMobileClient(apiOrigin(), decodePeanutResponse, session)
+export function createPeanutClient(session: ClientSession, request?: Parameters<typeof createMobileClient>[3]) {
+  return createMobileClient(apiOrigin(), decodePeanutResponse, session, request)
 }
 
 export function createPublicPeanutClient() {

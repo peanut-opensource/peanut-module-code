@@ -1,7 +1,10 @@
 <template>
   <view class="account">
     <view v-if="hasSession" class="section">
+      <image v-if="avatar" :src="avatar" class="avatar" mode="aspectFill" />
       <text class="label">{{ nickname }}</text>
+      <button :disabled="busy" @click="chooseAvatar">更换头像</button>
+      <text v-if="avatarSaved">头像已更新</text>
       <button :disabled="busy" @click="leave">退出登录</button>
     </view>
     <view v-else class="section">
@@ -15,14 +18,16 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { hasSession } from '../../../../network/session'
-import { loadMemberProfile, loginMember, logoutMember } from '../account'
+import { captureSession, hasSession } from '../../../../network/session'
+import { loadMemberProfile, loginMember, logoutMember, updateAvatar } from '../account'
 
 const account = ref('')
 const password = ref('')
 const nickname = ref('')
+const avatar = ref('')
 const busy = ref(false)
 const error = ref('')
+const avatarSaved = ref(false)
 
 async function run(action: () => Promise<void>) {
   if (busy.value) return
@@ -48,14 +53,41 @@ function leave() {
   return run(logoutMember)
 }
 
+function chooseAvatar() {
+  const session = captureSession()
+  avatarSaved.value = false
+  uni.chooseImage({
+    count: 1,
+    success: ({ tempFilePaths }) => {
+      const filePath = tempFilePaths[0]
+      if (!filePath || !session.isCurrent()) return
+      void run(async () => {
+        const imageUrl = await updateAvatar(filePath)
+        if (imageUrl) {
+          avatar.value = imageUrl
+          avatarSaved.value = true
+        }
+      })
+    },
+    fail: (cause) => {
+      if (cause.errCode !== 1101001) error.value = '未能选择图片'
+    },
+  })
+}
+
 watch(hasSession, async (active, _, invalidate) => {
   nickname.value = ''
+  avatar.value = ''
+  avatarSaved.value = false
   if (!active) return
   let stale = false
   invalidate(() => { stale = true })
   try {
-    const name = await loadMemberProfile()
-    if (!stale) nickname.value = name
+    const profile = await loadMemberProfile()
+    if (!stale) {
+      nickname.value = profile.nickname
+      avatar.value = profile.avatar
+    }
   } catch (cause) {
     if (!stale) error.value = cause instanceof Error ? cause.message : '个人资料载入失败'
   }
@@ -66,5 +98,6 @@ watch(hasSession, async (active, _, invalidate) => {
 .account { padding: 24px; }
 .field { margin-bottom: 12px; padding: 12px; border-width: 1px; border-color: #a2adbf; }
 .label { margin-bottom: 12px; font-size: 20px; }
+.avatar { width: 72px; height: 72px; margin-bottom: 12px; border-radius: 36px; }
 .error { margin-top: 16px; color: #a82020; }
 </style>
