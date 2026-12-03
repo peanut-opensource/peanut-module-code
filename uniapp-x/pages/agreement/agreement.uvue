@@ -1,0 +1,33 @@
+<template>
+  <view class="policy">
+    <text v-if="error">{{ error }}</text>
+    <rich-text v-if="content" :nodes="content" />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { getSitePolicy } from '../../api/site'
+
+const content = ref('')
+const error = ref('')
+
+onLoad(async (options) => {
+  const type = options.type
+  if (type !== 'privacy' && type !== 'service') {
+    error.value = '协议类型无效'
+    return
+  }
+  try {
+    const policy = await getSitePolicy(type)
+    uni.setNavigationBarTitle({ title: policy.title })
+    content.value = policy.content
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '协议载入失败'
+  }
+})
+</script>
+
+<style>
+.policy { padding: 20px; }
+</style>

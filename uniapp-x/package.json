@@ -1,0 +1,8 @@
+{
+  "name": "peanut-mobile",
+  "private": true,
+  "dependencies": {
+    "@peanut-admin/client": "5.1.3",
+    "@peanut-admin/uniapp": "5.1.3"
+  }
+}

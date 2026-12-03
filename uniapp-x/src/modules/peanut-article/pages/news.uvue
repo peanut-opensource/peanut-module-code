@@ -1,0 +1,60 @@
+<template>
+  <view class="news">
+    <input v-model="search" class="field" placeholder="搜索资讯" confirm-type="search" @confirm="searchNews" />
+    <button :disabled="loading" @click="searchNews">搜索</button>
+    <text v-if="error" class="error">{{ error }}</text>
+    <text v-if="!loading && !error && !articles.length">暂无资讯</text>
+    <navigator v-for="article in articles" :key="article.id" :url="`/src/modules/peanut-article/pages/detail?id=${article.id}`" class="article">
+      <text class="title">{{ article.title }}</text>
+      <text>{{ article.desc }}</text>
+    </navigator>
+    <button v-if="articles.length < total" :disabled="loading" @click="loadNews(page + 1)">加载更多</button>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { getArticles } from '../news'
+
+const search = ref('')
+const error = ref('')
+const loading = ref(false)
+const page = ref(1)
+const total = ref(0)
+const articles = ref<Awaited<ReturnType<typeof getArticles>>['lists']>([])
+let keyword = ''
+
+async function loadNews(nextPage: number) {
+  if (loading.value) return
+  loading.value = true
+  error.value = ''
+  try {
+    const data = await getArticles(nextPage, keyword)
+    articles.value = nextPage === 1 ? data.lists : [...articles.value, ...data.lists]
+    total.value = data.count
+    page.value = nextPage
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '资讯载入失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+function searchNews() {
+  if (loading.value) return
+  keyword = search.value.trim()
+  articles.value = []
+  total.value = 0
+  return loadNews(1)
+}
+
+onMounted(searchNews)
+</script>
+
+<style>
+.news { padding: 20px; }
+.field { margin-bottom: 12px; padding: 12px; border-width: 1px; border-color: #a2adbf; }
+.article { padding: 12px; }
+.title { margin-bottom: 6px; font-size: 18px; font-weight: 700; }
+.error { margin-top: 12px; color: #a82020; }
+</style>

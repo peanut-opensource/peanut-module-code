@@ -1,0 +1,34 @@
+<template>
+  <view class="detail">
+    <text v-if="error" class="error">{{ error }}</text>
+    <text v-if="article" class="title">{{ article.title }}</text>
+    <rich-text v-if="article" :nodes="article.content" />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { getArticle } from '../news'
+
+const article = ref<Awaited<ReturnType<typeof getArticle>> | null>(null)
+const error = ref('')
+
+onLoad(async (options) => {
+  const id = Number(options.id)
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    error.value = '资讯编号无效'
+    return
+  }
+  try {
+    article.value = await getArticle(id)
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '资讯载入失败'
+  }
+})
+</script>
+
+<style>
+.detail { padding: 20px; }
+.title { margin-bottom: 12px; font-size: 24px; font-weight: 700; }
+.error { color: #a82020; }
+</style>

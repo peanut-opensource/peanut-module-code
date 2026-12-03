@@ -1,0 +1,70 @@
+<template>
+  <view class="account">
+    <view v-if="hasSession" class="section">
+      <text class="label">{{ nickname }}</text>
+      <button :disabled="busy" @click="leave">退出登录</button>
+    </view>
+    <view v-else class="section">
+      <input v-model="account" class="field" placeholder="账号" />
+      <input v-model="password" class="field" placeholder="密码" password />
+      <button :disabled="busy || !account.trim() || !password" @click="signIn">登录</button>
+    </view>
+    <text v-if="error" class="error">{{ error }}</text>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { hasSession } from '../../../../network/session'
+import { loadMemberProfile, loginMember, logoutMember } from '../account'
+
+const account = ref('')
+const password = ref('')
+const nickname = ref('')
+const busy = ref(false)
+const error = ref('')
+
+async function run(action: () => Promise<void>) {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    await action()
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '请求失败，请重试'
+  } finally {
+    busy.value = false
+  }
+}
+
+function signIn() {
+  return run(async () => {
+    await loginMember(account.value.trim(), password.value)
+    password.value = ''
+  })
+}
+
+function leave() {
+  return run(logoutMember)
+}
+
+watch(hasSession, async (active, _, invalidate) => {
+  nickname.value = ''
+  if (!active) return
+  let stale = false
+  invalidate(() => { stale = true })
+  try {
+    const name = await loadMemberProfile()
+    if (!stale) nickname.value = name
+  } catch (cause) {
+    if (!stale) error.value = cause instanceof Error ? cause.message : '个人资料载入失败'
+  }
+}, { immediate: true })
+</script>
+
+<style>
+.account { padding: 24px; }
+.field { margin-bottom: 12px; padding: 12px; border-width: 1px; border-color: #a2adbf; }
+.label { margin-bottom: 12px; font-size: 20px; }
+.error { margin-top: 16px; color: #a82020; }
+</style>

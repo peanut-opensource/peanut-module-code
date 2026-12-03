@@ -1,0 +1,36 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@peanut-admin/client':
+        specifier: 5.1.3
+        version: 5.1.3
+      '@peanut-admin/uniapp':
+        specifier: 5.1.3
+        version: 5.1.3(@peanut-admin/client@5.1.3)
+
+packages:
+
+  '@peanut-admin/client@5.1.3':
+    resolution: {integrity: sha512-GRlV2xfHMx4ybjO9riI5lcDrrk831hHo5tS/Z64CBWJXWNbO+XiYpz3QSGQIPzLyPfZK3+yNimG13kkQ5/GiRQ==}
+    engines: {node: '>=22.12.0 <23'}
+
+  '@peanut-admin/uniapp@5.1.3':
+    resolution: {integrity: sha512-UWE3fFB1gJX65gXmk2ULU1tgC9S5f8QW2IDt/PmsGao5hic5NsuQFqklpchxT3y2h0r6jzvx6B57hYI2PB0S5Q==}
+    engines: {node: '>=22.12.0 <23'}
+    peerDependencies:
+      '@peanut-admin/client': 5.1.3
+
+snapshots:
+
+  '@peanut-admin/client@5.1.3': {}
+
+  '@peanut-admin/uniapp@5.1.3(@peanut-admin/client@5.1.3)':
+    dependencies:
+      '@peanut-admin/client': 5.1.3
