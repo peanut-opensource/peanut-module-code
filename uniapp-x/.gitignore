@@ -1,5 +1,6 @@
 /.hbuilderx/
 /unpackage/
+/dist/
 /.env
 /.env.local
 /.env.*.local
