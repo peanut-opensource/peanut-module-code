@@ -4,11 +4,11 @@ import type { components } from '../../../../web/src/generated/openapi'
 
 type Schemas = components['schemas']
 
-export function getArticles(page: number, keyword: string) {
+export function getArticles(page: number, keyword: string, category: number | null) {
   return createPublicPeanutClient().request<Schemas['ApplicationArticleListResponse']['data']>({
     path: '/api/v1/article/consumer-article/lists',
     auth: false,
-    data: { page_no: page, ...(keyword ? { keyword } : {}) },
+    data: { page_no: page, ...(keyword ? { keyword } : {}), ...(category ? { cid: category } : {}) },
   })
 }
 
@@ -36,5 +36,20 @@ export function setArticleCollected(id: number, collected: boolean) {
       : '/api/v1/article/consumer-article/cancel-collect',
     method: 'POST',
     data,
+  })
+}
+
+
+export function getArticleCategories() {
+  return createPublicPeanutClient().request<Schemas['ApplicationArticleCategory'][]>({
+    path: '/api/v1/article/consumer-article/cate',
+    auth: false,
+  })
+}
+
+export function getHotSearch() {
+  return createPublicPeanutClient().request<Schemas['ApplicationHotSearchData']>({
+    path: '/api/v1/search/hot-lists',
+    auth: false,
   })
 }
