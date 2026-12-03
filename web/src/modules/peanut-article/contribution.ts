@@ -66,6 +66,11 @@ const contribution: ModuleFrontendContribution = {
             ignoreCache: true,
             tenantModuleKey: 'peanut.article',
             requiredPermissions: 'peanut.article.edit',
+            requiredMenuActions: [
+              'peanut.article.articles.edit',
+              'peanut.article.articles.detail',
+              'peanut.article.articles.categories',
+            ],
           },
         },
       ],
