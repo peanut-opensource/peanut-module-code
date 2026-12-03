@@ -3,15 +3,36 @@
     <text v-if="error" class="error">{{ error }}</text>
     <text v-if="article" class="title">{{ article.title }}</text>
     <rich-text v-if="article" :nodes="article.content" />
+    <button v-if="article && hasSession" :disabled="saving" @click="toggleCollection">
+      {{ article.collect ? '取消收藏' : '收藏' }}
+    </button>
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { getArticle } from '../news'
+import { captureSession, hasSession } from '@/network/session'
+import { getArticle, setArticleCollected } from '@/src/modules/peanut-article/news'
 
 const article = ref<Awaited<ReturnType<typeof getArticle>> | null>(null)
 const error = ref('')
+const saving = ref(false)
+
+async function toggleCollection() {
+  const current = article.value
+  if (!current || saving.value || !hasSession.value) return
+  const session = captureSession()
+  saving.value = true
+  error.value = ''
+  try {
+    await setArticleCollected(current.id, !current.collect)
+    if (session.isCurrent()) current.collect = !current.collect
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '收藏操作失败'
+  } finally {
+    saving.value = false
+  }
+}
 
 onLoad(async (options) => {
   const id = Number(options.id)

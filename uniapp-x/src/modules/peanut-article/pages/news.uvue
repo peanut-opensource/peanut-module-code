@@ -2,9 +2,10 @@
   <view class="news">
     <input v-model="search" class="field" placeholder="搜索资讯" confirm-type="search" @confirm="searchNews" />
     <button :disabled="loading" @click="searchNews">搜索</button>
+    <navigator v-if="hasSession" class="article" url="/pages/collection/collection"><text>我的收藏</text></navigator>
     <text v-if="error" class="error">{{ error }}</text>
     <text v-if="!loading && !error && !articles.length">暂无资讯</text>
-    <navigator v-for="article in articles" :key="article.id" :url="`/src/modules/peanut-article/pages/detail?id=${article.id}`" class="article">
+    <navigator v-for="article in articles" :key="article.id" :url="`/pages/news_detail/news_detail?id=${article.id}`" class="article">
       <text class="title">{{ article.title }}</text>
       <text>{{ article.desc }}</text>
     </navigator>
@@ -14,7 +15,8 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { getArticles } from '../news'
+import { hasSession } from '@/network/session'
+import { getArticles } from '@/src/modules/peanut-article/news'
 
 const search = ref('')
 const error = ref('')

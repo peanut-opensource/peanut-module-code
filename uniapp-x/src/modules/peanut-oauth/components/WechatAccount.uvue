@@ -1,0 +1,51 @@
+<template>
+  <view v-if="available">
+    <button :disabled="busy" @click="authorize">{{ label }}</button>
+    <text v-if="error">{{ error }}</text>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { captureSession, hasSession } from '@/network/session'
+import { bindMiniProgram, exchangeMiniProgramCode, finishOAuth, readMiniProgramCode, startWechat } from '../oauth'
+
+const platform = uni.getAppBaseInfo().uniPlatform
+const available = computed(() => platform === 'mp-weixin' || (platform === 'web' && !hasSession.value))
+const label = computed(() => hasSession.value ? '绑定微信小程序' : '微信登录')
+const busy = ref(false)
+const error = ref('')
+
+async function authorize() {
+  if (busy.value) return
+  const session = captureSession()
+  busy.value = true
+  error.value = ''
+  try {
+    // #ifdef MP-WEIXIN
+    const code = await readMiniProgramCode()
+    if (!session.isCurrent()) return
+    if (hasSession.value) {
+      await bindMiniProgram(code)
+      if (session.isCurrent()) uni.showToast({ title: '微信绑定成功' })
+    } else {
+      const result = await exchangeMiniProgramCode(code)
+      if (session.isCurrent()) finishOAuth(result)
+    }
+    // #endif
+    // #ifdef WEB
+    const result = await startWechat()
+    if (!session.isCurrent()) return
+    const url = new URL(result.authorization_url)
+    if (url.protocol !== 'https:' || url.hostname !== 'open.weixin.qq.com') {
+      throw new Error('微信授权地址无效')
+    }
+    globalThis.location.assign(url.href)
+    // #endif
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '微信授权失败'
+  } finally {
+    busy.value = false
+  }
+}
+</script>

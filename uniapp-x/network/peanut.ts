@@ -37,7 +37,7 @@ const decodePeanutResponse: ClientDecoder = (response) => {
   return { kind: 'business', code: 'INVALID_RESPONSE', message: '响应格式无效' }
 }
 
-function apiOrigin(): string {
+export function apiOrigin(): string {
   const configured = String(import.meta.env.VITE_APP_BASE_URL ?? '').trim()
   if (configured) return configured
   // #ifdef WEB

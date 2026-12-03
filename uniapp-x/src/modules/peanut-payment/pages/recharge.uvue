@@ -1,0 +1,137 @@
+<template>
+  <scroll-view class="page" scroll-y>
+    <view class="body">
+      <text v-if="loading">正在读取充值配置</text>
+      <text v-if="config && config.status !== 1">充值功能暂未开启</text>
+      <text v-else-if="config && !config.channels.length">当前终端暂无可用支付方式</text>
+      <view v-else-if="config">
+        <text>当前余额 {{ config.balance }} 元</text>
+        <input v-model="amount" class="field" type="digit" :placeholder="'最低充值 ' + config.min_amount + ' 元'" />
+        <button v-for="channel in config.channels" :key="channel.pay_way" :disabled="busy"
+          @click="payWay = channel.pay_way">
+          {{ payWay === channel.pay_way ? '✓ ' : '' }}{{ channel.name }}
+        </button>
+        <button class="action" :disabled="busy || !payWay" @click="checkout">确认充值</button>
+      </view>
+
+      <view v-if="order" class="status">
+        <text>订单 {{ order.sn }}</text>
+        <text>{{ order.order_amount }} 元 · {{ order.pay_status_text }}</text>
+        <button :disabled="busy" @click="refreshOrder">刷新支付状态</button>
+      </view>
+      <view v-if="paymentLink">
+        <text selectable>{{ paymentLink }}</text>
+        <button @click="copyLink">复制支付链接</button>
+      </view>
+      <text v-if="error" class="status">{{ error }}</text>
+      <button v-if="!loading && !config" @click="loadConfig">重试</button>
+    </view>
+  </scroll-view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { captureSession, hasSession } from '@/network/session'
+import {
+  createRecharge, getRechargeConfig, getRechargeDetail, openPayment, prepayRecharge, rechargeTerminal,
+  type RechargeOrder,
+} from '@/src/modules/peanut-payment/recharge'
+
+const config = ref<Awaited<ReturnType<typeof getRechargeConfig>> | null>(null)
+const order = ref<RechargeOrder | null>(null)
+const amount = ref('')
+const payWay = ref<2 | 3 | null>(null)
+const paymentLink = ref('')
+const error = ref('')
+const loading = ref(false)
+const busy = ref(false)
+const terminal = rechargeTerminal()
+let orderAmount = ''
+
+async function loadConfig() {
+  if (loading.value) return
+  if (!hasSession.value) {
+    error.value = '请登录后充值'
+    return
+  }
+  const session = captureSession()
+  loading.value = true
+  error.value = ''
+  try {
+    const result = await getRechargeConfig(terminal)
+    if (!session.isCurrent()) return
+    config.value = result
+    payWay.value = result.channels.find((channel) => channel.is_default === 1)?.pay_way ?? result.channels[0]?.pay_way ?? null
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '充值配置载入失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+function refreshOrder() {
+  const current = order.value
+  if (!current) return
+  return run(async () => {
+    const session = captureSession()
+    const result = await getRechargeDetail(current.id)
+    if (session.isCurrent()) order.value = result
+  })
+}
+
+async function run(action: () => Promise<void>) {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    await action()
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '充值操作失败'
+  } finally {
+    busy.value = false
+  }
+}
+
+function checkout() {
+  const settings = config.value
+  const method = payWay.value
+  const value = amount.value.trim()
+  if (!settings || settings.status !== 1 || !method || !hasSession.value) return
+  if (!/^(?:0|[1-9]\d{0,5})(?:\.\d{1,2})?$/.test(value) || Number(value) <= 0 || Number(value) < Number(settings.min_amount)) {
+    error.value = `请输入有效的充值金额，最低 ${settings.min_amount} 元`
+    return
+  }
+  return run(async () => {
+    const session = captureSession()
+    paymentLink.value = ''
+    const previous = order.value
+    const current = previous && previous.pay_status === 0 && orderAmount === value
+      ? previous
+      : await createRecharge({ amount: value, terminal })
+    if (!session.isCurrent()) return
+    order.value = current
+    orderAmount = value
+    const prepared = await prepayRecharge(current.id, method)
+    if (!session.isCurrent()) return
+    order.value = prepared.order
+    const link = await openPayment(prepared.payment)
+    if (!session.isCurrent()) return
+    paymentLink.value = link
+    const result = await getRechargeDetail(current.id)
+    if (session.isCurrent()) order.value = result
+  })
+}
+
+function copyLink() {
+  if (paymentLink.value) uni.setClipboardData({ data: paymentLink.value })
+}
+
+onLoad(loadConfig)
+</script>
+
+<style>
+.page { flex: 1; }
+.body { padding: 24px; }
+.field { margin: 12px 0; padding: 12px; border-width: 1px; border-color: #a2adbf; }
+.action, .status { margin-top: 16px; }
+</style>

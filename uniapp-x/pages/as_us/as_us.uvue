@@ -1,6 +1,6 @@
 <template>
   <view class="about">
-    <text class="title">{{ site?.website.name ?? 'Peanut Admin' }}</text>
+    <text class="title">{{ site?.website.name ?? brand.website.name }}</text>
     <text v-if="site?.version">版本 {{ site.version }}</text>
     <text v-if="site?.website.slogan">{{ site.website.slogan }}</text>
     <text v-if="error">{{ error }}</text>
@@ -11,6 +11,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import brand from '@/src/generated/brand.json'
 import { getSiteConfig } from '../../api/site'
 
 const site = ref<Awaited<ReturnType<typeof getSiteConfig>> | null>(null)

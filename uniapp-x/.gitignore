@@ -4,3 +4,7 @@
 /.env
 /.env.local
 /.env.*.local
+/node_modules/
+/pages.json
+/src/generated/ModuleSlot.uvue
+/src/generated/module-pages.ts

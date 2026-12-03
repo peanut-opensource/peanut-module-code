@@ -56,3 +56,49 @@ export async function logoutMember() {
     session.end()
   }
 }
+
+export function registerMember(data: Schemas['MemberRegistrationRequest']) {
+  return captureSession().client.request({
+    path: '/api/v1/member/member-login/register', method: 'POST', data, auth: false,
+  })
+}
+
+export function resetMemberPassword(data: Schemas['MemberPasswordResetRequest']) {
+  return captureSession().client.request({
+    path: '/api/v1/member/member-login/reset-password', method: 'POST', data, auth: false,
+  })
+}
+
+export function changeMemberPassword(data: Schemas['MemberPasswordChangeRequest']) {
+  return captureSession().client.request({
+    path: '/api/v1/member/member-self/change-password', method: 'POST', data,
+  })
+}
+
+export function bindMemberMobile(data: Schemas['MemberMobileCodeRequest']) {
+  return captureSession().client.request({
+    path: '/api/v1/member/member-self/bind-mobile', method: 'POST', data,
+  })
+}
+
+export function sendMemberCode(mobile: string, scene: 'reset_password' | 'bind_mobile') {
+  return captureSession().client.request({
+    path: '/api/v1/member/member-verification/send-code',
+    method: 'POST',
+    data: { mobile, scene },
+    auth: scene === 'bind_mobile',
+  })
+}
+
+export function updateMemberField(data: Schemas['MemberSelfFieldRequest']) {
+  return captureSession().client.request({
+    path: '/api/v1/member/member-self/set-info', method: 'POST', data,
+  })
+}
+
+export function loadMemberAccountLogs(page: number) {
+  return captureSession().client.request<Schemas['MemberSelfBalanceLogPage']>({
+    path: '/api/v1/member/member-account-log/lists',
+    data: { page_no: page },
+  })
+}

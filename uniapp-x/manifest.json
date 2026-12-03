@@ -11,5 +11,11 @@
     "router": {
       "base": "/mobile/"
     }
+  },
+  "mp-weixin": {
+    "appid": "",
+    "setting": {
+      "urlCheck": true
+    }
   }
 }
