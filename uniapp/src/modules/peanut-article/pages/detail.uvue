@@ -1,0 +1,62 @@
+<template>
+  <view class="detail">
+    <text v-if="loading">正在载入资讯</text>
+    <text v-if="error" class="error">{{ error }}</text>
+    <text v-if="article" class="title">{{ article.title }}</text>
+    <rich-text v-if="article" :nodes="article.content" />
+    <button v-if="article && hasSession" :disabled="saving" @click="toggleCollection">
+      {{ article.collect ? '取消收藏' : '收藏' }}
+    </button>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { positivePageId } from '@/api/page-input'
+import { captureSession, hasSession } from '@/network/session'
+import { getArticle, setArticleCollected } from '@/src/modules/peanut-article/news'
+
+const article = ref<Awaited<ReturnType<typeof getArticle>> | null>(null)
+const error = ref('')
+const saving = ref(false)
+const loading = ref(false)
+let active = true
+onUnload(() => { active = false })
+
+async function toggleCollection() {
+  const current = article.value
+  if (!current || saving.value || !hasSession.value) return
+  const session = captureSession()
+  saving.value = true
+  error.value = ''
+  try {
+    await setArticleCollected(current.id, !current.collect)
+    if (active && session.isCurrent()) current.collect = !current.collect
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '收藏操作失败'
+  } finally {
+    saving.value = false
+  }
+}
+
+onLoad(async (options) => {
+  loading.value = true
+  try {
+    const detail = await getArticle(positivePageId(options.id))
+    if (active) article.value = detail
+  } catch (cause) {
+    if (!active) return
+    error.value = cause instanceof Error && cause.message === 'PAGE_ID_INVALID'
+      ? '资讯编号无效'
+      : cause instanceof Error ? cause.message : '资讯载入失败'
+  } finally {
+    if (active) loading.value = false
+  }
+})
+</script>
+
+<style>
+.detail { padding: 20px; }
+.title { margin-bottom: 12px; font-size: 24px; font-weight: 700; }
+.error { color: #a82020; }
+</style>

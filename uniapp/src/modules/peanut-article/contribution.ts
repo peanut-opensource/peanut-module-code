@@ -1,44 +1,36 @@
 export default {
-  moduleKey: 'peanut.article',
-  pages: [
+  "moduleKey": "peanut.article",
+  "pages": [
     {
-      path: 'pages/news/news',
-      style: {
-        navigationBarTitleText: '资讯',
-        navigationBarBackgroundColor: '#ffffff',
-        navigationBarTextStyle: 'black',
-      },
-      component: './pages/news/news.vue',
+      "path": "pages/news/news",
+      "component": "./pages/news.uvue",
+      "style": {
+        "navigationBarTitleText": "资讯"
+      }
     },
     {
-      path: 'pages/news_detail/news_detail',
-      style: {
-        navigationBarTitleText: '文章详情',
-        navigationBarBackgroundColor: '#ffffff',
-        navigationBarTextStyle: 'black',
-      },
-      component: './pages/news_detail/news_detail.vue',
+      "path": "pages/news_detail/news_detail",
+      "component": "./pages/detail.uvue",
+      "style": {
+        "navigationBarTitleText": "文章详情"
+      }
     },
     {
-      path: 'pages/search/search',
-      style: {
-        navigationBarTitleText: '搜索',
-        navigationBarBackgroundColor: '#ffffff',
-        navigationBarTextStyle: 'black',
-      },
-      component: './pages/search/search.vue',
+      "path": "pages/search/search",
+      "component": "./pages/news.uvue",
+      "style": {
+        "navigationBarTitleText": "搜索"
+      }
     },
     {
-      path: 'pages/collection/collection',
-      style: {
-        navigationBarTitleText: '我的收藏',
-        navigationBarBackgroundColor: '#ffffff',
-        navigationBarTextStyle: 'black',
-      },
-      component: './pages/collection/collection.vue',
-    },
+      "path": "pages/collection/collection",
+      "component": "./pages/collection.uvue",
+      "style": {
+        "navigationBarTitleText": "我的收藏"
+      }
+    }
   ],
-  slots: {
-    home: './components/HomeContent.vue',
-  },
-};
+  "slots": {
+    "home": "./components/HomeContent.uvue"
+  }
+}
