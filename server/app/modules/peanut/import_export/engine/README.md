@@ -6,7 +6,7 @@
 `ColumnDefinition`, `ExportBatch` and `RowIssue`. The existing ModuleProvider
 constructs its internal `DataProviderRegistry` with actual provider instances;
 it is not an HTTP plugin loader. Its current provider is
-`app\common\infrastructure\export\OperationLogExportProvider`, key `app.operation-log`.
+`PeanutAdmin\Modules\ImportExport\Infrastructure\Export\OperationLogExportProvider`, key `app.operation-log`.
 
 That provider's `schema()` returns revision `1` and export-only columns, e.g.
 `new ColumnDefinition('id', 'ID', false, true, false, 20)`. `SchemaDefinition`
