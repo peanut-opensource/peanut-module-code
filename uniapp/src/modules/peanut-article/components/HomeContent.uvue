@@ -1,0 +1,80 @@
+<template>
+  <view>
+    <text v-if="error">{{ error }}</text>
+    <button v-if="error" @click="load">重新加载</button>
+    <image v-if="titleImage" :src="titleImage" class="title" mode="heightFix" />
+    <view v-for="block in blocks" :key="block.name">
+      <navigator v-if="block.name === 'search'" url="/pages/search/search"><text class="link">搜索资讯</text></navigator>
+      <swiper v-else-if="block.name === 'banner' || block.name === 'middle-banner'" class="banner" autoplay circular>
+        <swiper-item v-for="(item, index) in items(block)" :key="index">
+          <view @click="openDecorationLink(item.link)">
+            <image v-if="item.image" :src="item.image" class="banner" mode="aspectFill" />
+            <text v-if="item.name">{{ item.name }}</text>
+          </view>
+        </swiper-item>
+      </swiper>
+      <view v-else-if="block.name === 'nav'" class="grid">
+        <view v-for="(item, index) in items(block)" :key="index" class="grid-item" @click="openDecorationLink(item.link)">
+          <image v-if="item.image" :src="item.image" class="icon" mode="aspectFit" />
+          <text>{{ item.name }}</text>
+        </view>
+      </view>
+      <view v-else-if="block.name === 'news'">
+        <text class="heading">最新资讯</text>
+        <text v-if="!articles.length">暂未发布资讯</text>
+        <navigator v-for="article in articles" :key="article.id" :url="`/pages/news_detail/news_detail?id=${article.id}`" class="link">
+          <text>{{ article.title }}</text>
+        </navigator>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { applyDecorationNavigation, openDecorationLink, type DecorationComponent } from '@/api/decoration'
+import { createPublicPeanutClient } from '@/network/peanut'
+import type { components } from '../../../../../web/src/generated/openapi'
+
+type Home = components['schemas']['ApplicationHomeData']
+type Link = components['schemas']['ApplicationDecorationLink']
+type Item = { name?: string, image?: string, is_show?: number, link?: Link }
+
+const data = ref<Home | null>(null)
+const error = ref('')
+const blocks = computed(() => Array.isArray(data.value?.decorate.data)
+  ? data.value.decorate.data.filter((block) => block.disabled === 1 || Number(block.content.enabled ?? 1) === 1)
+  : [])
+const articles = computed(() => data.value?.article ?? [])
+const meta = computed(() => Array.isArray(data.value?.decorate.meta)
+  ? data.value.decorate.meta.find((entry) => entry.name === 'page-meta')?.content : undefined)
+const titleImage = computed(() => typeof meta.value?.title_img === 'string' ? meta.value.title_img : '')
+
+function items(block: DecorationComponent): Item[] {
+  return Array.isArray(block.content.data)
+    ? (block.content.data as Item[]).filter((item) => item && item.is_show !== 0)
+    : []
+}
+
+async function load() {
+  error.value = ''
+  try {
+    data.value = await createPublicPeanutClient().request<Home>({ path: '/api/v1/article/consumer-article/mobile-index', auth: false })
+    applyDecorationNavigation(meta.value)
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '首页内容载入失败'
+  }
+}
+
+onMounted(load)
+</script>
+
+<style>
+.title { height: 32px; }
+.banner { width: 100%; height: 160px; }
+.grid { flex-direction: row; flex-wrap: wrap; }
+.grid-item { width: 25%; align-items: center; padding: 10px; }
+.icon { width: 28px; height: 28px; margin-bottom: 6px; }
+.heading { font-size: 20px; margin: 12px 0; }
+.link { padding: 12px 0; }
+</style>

@@ -1,0 +1,59 @@
+<template>
+  <scroll-view class="page" scroll-y>
+    <view class="body">
+      <text v-if="error">{{ error }}</text>
+      <text v-if="!loading && !error && !orders.length">暂无充值记录</text>
+      <view v-for="order in orders" :key="order.id" class="order">
+        <text>{{ order.sn }}</text>
+        <text>{{ order.order_amount }} 元 · {{ order.pay_status_text }}</text>
+        <text>{{ order.create_time }}</text>
+      </view>
+      <button v-if="error || orders.length < count" :disabled="loading" @click="load(page + 1)">
+        {{ error ? '重试' : '加载更多' }}
+      </button>
+    </view>
+  </scroll-view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { captureSession, hasSession } from '@/network/session'
+import { getRechargeLists, type RechargeOrder } from '@/src/modules/peanut-payment/recharge'
+
+const orders = ref<RechargeOrder[]>([])
+const count = ref(0)
+const page = ref(0)
+const loading = ref(false)
+const error = ref('')
+
+async function load(nextPage: number) {
+  if (loading.value) return
+  if (!hasSession.value) {
+    orders.value = []
+    error.value = '请登录后查看充值记录'
+    return
+  }
+  const session = captureSession()
+  loading.value = true
+  error.value = ''
+  try {
+    const result = await getRechargeLists(nextPage)
+    if (!session.isCurrent()) return
+    orders.value = nextPage === 1 ? result.lists : [...orders.value, ...result.lists]
+    count.value = result.count
+    page.value = nextPage
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '充值记录载入失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+onShow(() => { void load(1) })
+</script>
+
+<style>
+.page { flex: 1; }
+.body { padding: 20px; }
+.order { margin-bottom: 16px; }
+</style>
