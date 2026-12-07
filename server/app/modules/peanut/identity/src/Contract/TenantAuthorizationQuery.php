@@ -9,6 +9,7 @@ use PeanutAdmin\Kernel\Module\CompiledModuleRegistry;
 use PeanutAdmin\Modules\Identity\Authorization\CorePermissionCatalog;
 use PeanutAdmin\Modules\Identity\Authorization\LegacyPlanMenuEntitlements;
 use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
+use PeanutAdmin\Modules\Identity\Contract\Dto\TenantMemberSummary;
 use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeAuthorization;
 use PeanutAdmin\Modules\Identity\Authorization\TenantBaseLicense;
 use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeGrantStore;
@@ -30,15 +31,35 @@ final readonly class TenantAuthorizationQuery
      */
     public function permissionGrants(TenantContext $context, array $permissionKeys): array
     {
+        $keys = $this->requestedKeys($permissionKeys);
+        return $keys === [] ? [] : $this->readPermissionGrants($context, $keys);
+    }
+
+    /**
+     * Read a recipient's own grants in the authenticated actor's tenant, without a recipient session.
+     * Null denotes an invalid actor or unavailable recipient. Missing keys have no grant.
+     * @param list<mixed> $permissionKeys
+     * @return array<string,array{key:string,module_key:string|null,status:string}>|null
+     */
+    public function memberPermissionGrants(TenantContext $actor, int $memberId, array $permissionKeys): ?array
+    {
+        $keys = $this->requestedKeys($permissionKeys);
+        $member = $this->members->activeMember($actor, $memberId);
+        if ($member === null) {
+            return null;
+        }
+        return $keys === [] ? [] : $this->readPermissionGrants($member, $keys);
+    }
+
+    /** @param list<mixed> $permissionKeys @return list<string> */
+    private function requestedKeys(array $permissionKeys): array
+    {
         foreach ($permissionKeys as $key) {
             if (!is_string($key) || $key === '') {
                 throw new \InvalidArgumentException('PERMISSION_KEY_INVALID');
             }
         }
-        if ($permissionKeys === []) {
-            return [];
-        }
-        return $this->readPermissionGrants($context, array_values(array_unique($permissionKeys)));
+        return array_values(array_unique($permissionKeys));
     }
 
     /** Current effective member grants for a versioned snapshot; never grants deployment admission.
@@ -50,7 +71,7 @@ final readonly class TenantAuthorizationQuery
     }
 
     /** @param null|list<string> $permissionKeys */
-    private function readPermissionGrants(TenantContext $context, ?array $permissionKeys): array
+    private function readPermissionGrants(TenantContext|TenantMemberSummary $context, ?array $permissionKeys): array
     {
         if ((new TenantRoleNodeGrantStore())->source($context->tenantId) === 'direct') {
             return app(TenantRoleNodeAuthorization::class)->operationGrants($context, $permissionKeys);

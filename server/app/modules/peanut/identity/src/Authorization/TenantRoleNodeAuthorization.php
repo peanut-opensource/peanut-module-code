@@ -7,6 +7,7 @@ namespace PeanutAdmin\Modules\Identity\Authorization;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
 use PeanutAdmin\Kernel\Module\ModuleAvailability;
+use PeanutAdmin\Modules\Identity\Contract\Dto\TenantMemberSummary;
 use PeanutAdmin\Modules\Identity\Menu\MenuAdministrationService;
 use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
 use PeanutAdmin\Modules\Identity\Platform\InstanceControlPlanePolicy;
@@ -124,25 +125,25 @@ final readonly class TenantRoleNodeAuthorization
      * @param list<string>|null $keys
      * @return array<string,array{key:string,module_key:string,status:string}>
      */
-    public function operationGrants(TenantContext|int $actor, ?array $keys): array
+    public function operationGrants(TenantContext|TenantMemberSummary|int $actor, ?array $keys): array
     {
         if ($keys === []) {
             return [];
         }
-        $tenantId = $actor instanceof TenantContext ? $actor->tenantId : $actor;
+        $tenantId = is_int($actor) ? $actor : $actor->tenantId;
         $licenses = $this->entitlements->licenses($tenantId, fresh: true);
         $planIds = TenantEntitlementService::effectivePlanIds($licenses);
         $legacyCore = TenantEntitlementService::hasEffectiveUnconfiguredPlan($licenses);
         return $this->operationGrantsWithPlans($actor, $keys, $planIds, $legacyCore);
     }
 
-    private function operationGrantsWithPlans(TenantContext|int $actor, ?array $keys, array $planIds, bool $legacyCore): array
+    private function operationGrantsWithPlans(TenantContext|TenantMemberSummary|int $actor, ?array $keys, array $planIds, bool $legacyCore): array
     {
-        $context = $actor instanceof TenantContext ? $actor : null;
+        $context = is_int($actor) ? null : $actor;
         if ($context !== null && !$this->activeMembership($context)) {
             return [];
         }
-        $tenantId = $actor instanceof TenantContext ? $actor->tenantId : $actor;
+        $tenantId = is_int($actor) ? $actor : $actor->tenantId;
         $base = $context === null ? [] : $this->baseOperations($context, $keys);
         if ($planIds === []) {
             return $base;
@@ -152,7 +153,7 @@ final readonly class TenantRoleNodeAuthorization
         }
         $memberNodes = [];
         $candidates = $this->capabilityNodeIds($keys);
-        if ($actor instanceof TenantContext) {
+        if (!is_int($actor)) {
             $owned = $this->ownedNodeIds($actor, includeDefaults: false, candidates: $candidates, planIds: $planIds);
             $member = $this->publicMemberNodes($actor, $candidates, $planIds);
             $memberNodes = array_column($member['nodes'], 'id');
@@ -216,7 +217,7 @@ final readonly class TenantRoleNodeAuthorization
     }
 
     /** @param list<string>|null $keys */
-    private function baseOperations(TenantContext $context, ?array $keys): array
+    private function baseOperations(TenantContext|TenantMemberSummary $context, ?array $keys): array
     {
         $grants = [];
         $base = [TenantBaseLicense::WORKBENCH_CAPABILITY => true,
@@ -518,7 +519,7 @@ final readonly class TenantRoleNodeAuthorization
         }
     }
 
-    public function canRecoverAuthorization(TenantContext $actor): bool
+    public function canRecoverAuthorization(TenantContext|TenantMemberSummary $actor): bool
     {
         return $this->hasSystemRole($actor, TenantSystemRoles::OWNER);
     }
@@ -553,7 +554,7 @@ final readonly class TenantRoleNodeAuthorization
 
     /** @return list<int> */
     private function ownedNodeIds(
-        TenantContext $actor,
+        TenantContext|TenantMemberSummary $actor,
         bool $includeDefaults = true,
         ?array $candidates = null,
         ?array $planIds = null,
@@ -562,7 +563,7 @@ final readonly class TenantRoleNodeAuthorization
     }
 
     private function ownedNodes(
-        TenantContext $actor,
+        TenantContext|TenantMemberSummary $actor,
         bool $includeDefaults = true,
         ?array $candidates = null,
         ?array $planIds = null,
@@ -575,7 +576,7 @@ final readonly class TenantRoleNodeAuthorization
             return [];
         }
         if ($this->hasSystemRole($actor, TenantSystemRoles::SUPER_ADMIN)) {
-            return $this->commercialNodes($actor, $candidates, $planIds);
+            return $this->commercialNodes($actor->tenantId, $candidates, $planIds);
         }
         $query = $this->grantingMemberships($actor)
             ->join('tenant_role_node selection', 'selection.tenant_id = role.tenant_id AND selection.role_id = role.id')
@@ -584,13 +585,13 @@ final readonly class TenantRoleNodeAuthorization
         if ($candidates !== null) {
             $query->whereIn('menu.id', $candidates);
         }
-        $owned = array_column($this->allowedNodeRows($actor, $query->select()->toArray(), $planIds), null, 'id');
+        $owned = array_column($this->allowedNodeRows($actor->tenantId, $query->select()->toArray(), $planIds), null, 'id');
         $member = $includeDefaults ? $this->publicMemberNodes($actor, $candidates, $planIds)['nodes'] : [];
         return array_values($owned + array_column($member, null, 'id'));
     }
 
     /** @return array{configured:bool,nodes:array} */
-    private function publicMemberNodes(TenantContext $actor, ?array $candidates, array $planIds): array
+    private function publicMemberNodes(TenantContext|TenantMemberSummary $actor, ?array $candidates, array $planIds): array
     {
         if ($candidates === [] || !$this->hasSystemRole($actor, TenantSystemRoles::MEMBER)) {
             return ['configured' => false, 'nodes' => []];
@@ -610,7 +611,7 @@ final readonly class TenantRoleNodeAuthorization
         }
         return [
             'configured' => $configured !== null,
-            'nodes' => $this->allowedNodeRows($actor, $query->select()->toArray(), $planIds),
+            'nodes' => $this->allowedNodeRows($actor->tenantId, $query->select()->toArray(), $planIds),
         ];
     }
 
@@ -637,12 +638,12 @@ final readonly class TenantRoleNodeAuthorization
             ->distinct(true)->column('menu_id');
     }
 
-    private function hasSystemRole(TenantContext $actor, string $key): bool
+    private function hasSystemRole(TenantContext|TenantMemberSummary $actor, string $key): bool
     {
         return $this->roleMemberships($actor)->where('role.key', $key)->where('role.is_builtin', 1)->value('role.key') === $key;
     }
 
-    private function activeMembership(TenantContext $actor): bool
+    private function activeMembership(TenantContext|TenantMemberSummary $actor): bool
     {
         return Db::name('tenant_member')->alias('member')
             ->join('tenant tenant', "tenant.id = member.tenant_id AND tenant.status = 'active'")
@@ -651,13 +652,13 @@ final readonly class TenantRoleNodeAuthorization
             ->value('member.id') !== null;
     }
 
-    private function grantingMemberships(TenantContext $actor): Query
+    private function grantingMemberships(TenantContext|TenantMemberSummary $actor): Query
     {
         return $this->roleMemberships($actor)
             ->where(static fn(Query $roles) => $roles->where('role.is_builtin', 0)->whereOr('role.key', '<>', TenantSystemRoles::MEMBER));
     }
 
-    private function roleMemberships(TenantContext $actor): Query
+    private function roleMemberships(TenantContext|TenantMemberSummary $actor): Query
     {
         return Db::name('tenant_member')->alias('member')
             ->join('tenant tenant', "tenant.id = member.tenant_id AND tenant.status = 'active'")
