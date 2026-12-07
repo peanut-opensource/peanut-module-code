@@ -50,9 +50,6 @@
     "clients": {
       "pc-web": {
         "entry": "pc/modules/peanut-payment/contribution.ts"
-      },
-      "uniapp": {
-        "entry": "uniapp/src/modules/peanut-payment/contribution.ts"
       }
     }
   },

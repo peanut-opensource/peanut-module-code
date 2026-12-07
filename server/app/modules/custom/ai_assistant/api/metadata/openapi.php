@@ -6,7 +6,7 @@ declare(strict_types=1);
 $metadata = json_decode(<<<'JSON'
 {
   "paths": {
-    "/adminapi/custom.ai-assistant.textRoutes": {
+    "/adminapi/v1/custom/ai-assistant/ai/text-routes": {
       "get": {
         "operationId": "aiAssistantTextRoutes",
         "tags": [
@@ -138,7 +138,7 @@ $metadata = json_decode(<<<'JSON'
         }
       }
     },
-    "/adminapi/custom.ai-assistant.generateText": {
+    "/adminapi/v1/custom/ai-assistant/ai/generate-text": {
       "post": {
         "operationId": "aiAssistantGenerateText",
         "tags": [
@@ -277,7 +277,7 @@ $metadata = json_decode(<<<'JSON'
         }
       }
     },
-    "/adminapi/custom.ai-assistant.overview": {
+    "/adminapi/v1/custom/ai-assistant/ai/overview": {
       "get": {
         "operationId": "aiAssistantOverview",
         "tags": [
@@ -327,7 +327,7 @@ $metadata = json_decode(<<<'JSON'
         "parameters": []
       }
     },
-    "/adminapi/custom.ai-assistant.list": {
+    "/adminapi/v1/custom/ai-assistant/ai/listing": {
       "get": {
         "operationId": "aiAssistantList",
         "tags": [
@@ -446,7 +446,7 @@ $metadata = json_decode(<<<'JSON'
         ]
       }
     },
-    "/adminapi/custom.ai-assistant.detail": {
+    "/adminapi/v1/custom/ai-assistant/ai/detail": {
       "get": {
         "operationId": "aiAssistantDetail",
         "tags": [
@@ -522,7 +522,7 @@ $metadata = json_decode(<<<'JSON'
         ]
       }
     },
-    "/adminapi/custom.ai-assistant.history": {
+    "/adminapi/v1/custom/ai-assistant/ai/history": {
       "get": {
         "operationId": "aiAssistantHistory",
         "tags": [
@@ -617,7 +617,7 @@ $metadata = json_decode(<<<'JSON'
         ]
       }
     },
-    "/adminapi/custom.ai-assistant.lookups": {
+    "/adminapi/v1/custom/ai-assistant/ai/lookups": {
       "get": {
         "operationId": "aiAssistantLookups",
         "tags": [
@@ -712,7 +712,7 @@ $metadata = json_decode(<<<'JSON'
         ]
       }
     },
-    "/adminapi/custom.ai-assistant.saveConfiguration": {
+    "/adminapi/v1/custom/ai-assistant/ai/save-configuration": {
       "post": {
         "operationId": "aiAssistantSaveConfiguration",
         "tags": [
@@ -1384,7 +1384,7 @@ $metadata = json_decode(<<<'JSON'
         }
       }
     },
-    "/adminapi/custom.ai-assistant.saveCredential": {
+    "/adminapi/v1/custom/ai-assistant/ai/save-credential": {
       "post": {
         "operationId": "aiAssistantSaveCredential",
         "tags": [
@@ -1470,7 +1470,7 @@ $metadata = json_decode(<<<'JSON'
         }
       }
     },
-    "/adminapi/custom.ai-assistant.configurationState": {
+    "/adminapi/v1/custom/ai-assistant/ai/configuration-state": {
       "post": {
         "operationId": "aiAssistantConfigurationState",
         "tags": [
@@ -1573,7 +1573,7 @@ $metadata = json_decode(<<<'JSON'
         }
       }
     },
-    "/adminapi/custom.ai-assistant.createTask": {
+    "/adminapi/v1/custom/ai-assistant/ai/create-task": {
       "post": {
         "operationId": "aiAssistantCreateTask",
         "tags": [
@@ -1681,7 +1681,7 @@ $metadata = json_decode(<<<'JSON'
         }
       }
     },
-    "/adminapi/custom.ai-assistant.taskStatus": {
+    "/adminapi/v1/custom/ai-assistant/ai/task-status": {
       "get": {
         "operationId": "aiAssistantTaskStatus",
         "tags": [
@@ -1741,7 +1741,7 @@ $metadata = json_decode(<<<'JSON'
         ]
       }
     },
-    "/adminapi/custom.ai-assistant.taskAction": {
+    "/adminapi/v1/custom/ai-assistant/ai/task-action": {
       "post": {
         "operationId": "aiAssistantTaskAction",
         "tags": [
@@ -1862,7 +1862,7 @@ $metadata = json_decode(<<<'JSON'
         }
       }
     },
-    "/adminapi/custom.ai-assistant.collectCandidate": {
+    "/adminapi/v1/custom/ai-assistant/ai/collect-candidate": {
       "post": {
         "operationId": "aiAssistantCollectCandidate",
         "tags": [
@@ -1945,7 +1945,7 @@ $metadata = json_decode(<<<'JSON'
         }
       }
     },
-    "/adminapi/custom.ai-assistant.candidate": {
+    "/adminapi/v1/custom/ai-assistant/ai/candidate": {
       "get": {
         "operationId": "aiAssistantCandidate",
         "tags": [
@@ -2005,7 +2005,7 @@ $metadata = json_decode(<<<'JSON'
         ]
       }
     },
-    "/adminapi/custom.ai-assistant.decide": {
+    "/adminapi/v1/custom/ai-assistant/ai/decide": {
       "post": {
         "operationId": "aiAssistantDecide",
         "tags": [
@@ -2098,7 +2098,7 @@ $metadata = json_decode(<<<'JSON'
         }
       }
     },
-    "/adminapi/custom.ai-assistant.resolve": {
+    "/adminapi/v1/custom/ai-assistant/ai/resolve": {
       "post": {
         "operationId": "aiAssistantResolve",
         "tags": [
@@ -2175,7 +2175,7 @@ $metadata = json_decode(<<<'JSON'
         }
       }
     },
-    "/adminapi/custom.ai-assistant.manualCandidate": {
+    "/adminapi/v1/custom/ai-assistant/ai/manual-candidate": {
       "post": {
         "operationId": "aiAssistantManualCandidate",
         "tags": [
@@ -2322,7 +2322,7 @@ $metadata = json_decode(<<<'JSON'
         }
       }
     },
-    "/adminapi/custom.ai-assistant.requestStatus": {
+    "/adminapi/v1/custom/ai-assistant/ai/request-status": {
       "get": {
         "operationId": "aiAssistantRequestStatus",
         "tags": [
@@ -2726,11 +2726,11 @@ JSON, true, 512, JSON_THROW_ON_ERROR);
 
 // Additive, cold HTTP contracts for fixed candidate lifecycle and explicitly linked rework.
 $positive = ['type' => 'integer','minimum' => 1];
-$create = & $metadata['paths']['/adminapi/custom.ai-assistant.createTask']['post']['requestBody']['content']['application/json']['schema']['properties'];
+$create = & $metadata['paths']['/adminapi/v1/custom/ai-assistant/ai/create-task']['post']['requestBody']['content']['application/json']['schema']['properties'];
 $create['rework_of_task_id'] = $positive;
 $create['rework_of_task_version'] = $positive;
 unset($create);
-$lifecycle = $metadata['paths']['/adminapi/custom.ai-assistant.decide']['post'];
+$lifecycle = $metadata['paths']['/adminapi/v1/custom/ai-assistant/ai/decide']['post'];
 $lifecycle['operationId'] = 'aiAssistantCandidateLifecycle';
 $lifecycle['description'] = '当前 task.view/review 范围、原UUID及对象CAS；撤回只终止旧采纳可用性。重做先保留旧固定版本，再显式建立新Task；替代须指定另一当前已采纳任务及其版本，不自动批准制作或发起外部生成。';
 $lifecycle['x-peanut-errors'] = array_merge($lifecycle['x-peanut-errors'], ['AI_ACCEPTANCE_STATE_INVALID','AI_ACCEPTED_BINDING_CHANGED','AI_REPLACEMENT_SOURCE_MISMATCH']);
@@ -2743,9 +2743,9 @@ $lifecycle['requestBody']['content']['application/json']['schema'] = [
     'required' => ['id','version','action','reason','request_id'],
 ];
 $metadata['components']['schemas']['AiRequestReceipt']['properties']['input_hash'] = ['type' => 'string','pattern' => '^[a-f0-9]{64}$','description' => 'candidateLifecycle 的持久Event原规范化五元组输入SHA；缺失不能确认本地原输入已执行'];
-$lifecycle['responses'] = $metadata['paths']['/adminapi/custom.ai-assistant.requestStatus']['get']['responses'];
-$metadata['paths']['/adminapi/custom.ai-assistant.candidateLifecycle']['post'] = $lifecycle;
-foreach ($metadata['paths']['/adminapi/custom.ai-assistant.requestStatus']['get']['parameters'] as &$parameter) {
+$lifecycle['responses'] = $metadata['paths']['/adminapi/v1/custom/ai-assistant/ai/request-status']['get']['responses'];
+$metadata['paths']['/adminapi/v1/custom/ai-assistant/ai/candidate-lifecycle']['post'] = $lifecycle;
+foreach ($metadata['paths']['/adminapi/v1/custom/ai-assistant/ai/request-status']['get']['parameters'] as &$parameter) {
     if ($parameter['name'] === 'endpoint') {
         $parameter['schema']['enum'][] = 'candidateLifecycle';
     } elseif ($parameter['name'] === 'action') {

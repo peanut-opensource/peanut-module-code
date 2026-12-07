@@ -3,35 +3,35 @@
 declare(strict_types=1);
 
 $fragment = ['paths' => [
-    '/adminapi/custom.ai-access.catalog' => ['get' => [
+    '/adminapi/v1/custom/ai-access/catalog/catalog' => ['get' => [
         'operationId' => 'aiAccessCatalog',
         'tags' => ['AiAccess'],
         'description' => '读取当前租户的 AI 服务商、可用模型和令牌配置状态。',
         'x-peanut-permissions' => ['custom.ai-access.view'],
         'responses' => ['200' => ['description' => 'AI 接入配置目录']],
     ]],
-    '/adminapi/custom.ai-access.save' => ['post' => [
+    '/adminapi/v1/custom/ai-access/catalog/save' => ['post' => [
         'operationId' => 'aiAccessSave',
         'tags' => ['AiAccess'],
         'description' => '新增或更新租户 AI 服务商、令牌或模型。同一服务商的地址和 API 前缀在登记后固定。',
         'x-peanut-permissions' => ['custom.ai-access.configure'],
         'responses' => ['200' => ['description' => '已保存的配置，不含令牌值']],
     ]],
-    '/adminapi/custom.ai-access.discover' => ['post' => [
+    '/adminapi/v1/custom/ai-access/catalog/discover' => ['post' => [
         'operationId' => 'aiAccessDiscover',
         'tags' => ['AiAccess'],
         'description' => '使用指定令牌读取服务商提供的模型候选。',
         'x-peanut-permissions' => ['custom.ai-access.configure'],
         'responses' => ['200' => ['description' => '远端模型候选']],
     ]],
-    '/adminapi/custom.ai-access.generate' => ['post' => [
+    '/adminapi/v1/custom/ai-access/catalog/generate' => ['post' => [
         'operationId' => 'aiAccessGenerate',
         'tags' => ['AiAccess'],
         'description' => '同步生成文字或 PNG 图片。',
         'x-peanut-permissions' => ['custom.ai-access.use'],
         'responses' => ['200' => ['description' => '生成结果与请求回执']],
     ]],
-    '/adminapi/custom.ai-access.request-status' => ['get' => [
+    '/adminapi/v1/custom/ai-access/catalog/request-status' => ['get' => [
         'operationId' => 'aiAccessRequestStatus',
         'tags' => ['AiAccess'],
         'description' => '根据请求标识查阅当前成员的调用状态。',
@@ -216,21 +216,21 @@ $body = static fn(string $schema): array => [
     'content' => ['application/json' => ['schema' => $ref($schema)]],
 ];
 $endpoints = [
-    ['path' => '/adminapi/custom.ai-access.catalog', 'method' => 'get',
+    ['path' => '/adminapi/v1/custom/ai-access/catalog/catalog', 'method' => 'get',
         'response' => 'AiAccessCatalogResponse',
         'errors' => [],
         'statuses' => [401, 403]],
-    ['path' => '/adminapi/custom.ai-access.save', 'method' => 'post',
+    ['path' => '/adminapi/v1/custom/ai-access/catalog/save', 'method' => 'post',
         'response' => 'AiAccessSaveResponse', 'body' => 'AiAccessSaveRequest',
         'errors' => ['AI_ACCESS_CONFIGURATION_INVALID', 'AI_ACCESS_ORIGIN_DENIED',
             'AI_ACCESS_SECRET_UNAVAILABLE'],
         'statuses' => [400, 401, 403, 409, 422]],
-    ['path' => '/adminapi/custom.ai-access.discover', 'method' => 'post',
+    ['path' => '/adminapi/v1/custom/ai-access/catalog/discover', 'method' => 'post',
         'response' => 'AiAccessDiscoverResponse', 'body' => 'AiAccessDiscoverRequest',
         'errors' => ['AI_ACCESS_CONFIGURATION_INVALID', 'AI_ACCESS_TARGET_UNAVAILABLE',
             'AI_ACCESS_ORIGIN_DENIED', 'AI_ACCESS_SECRET_UNAVAILABLE', 'AI_ACCESS_DISCOVERY_FAILED'],
         'statuses' => [400, 401, 403, 409]],
-    ['path' => '/adminapi/custom.ai-access.generate', 'method' => 'post',
+    ['path' => '/adminapi/v1/custom/ai-access/catalog/generate', 'method' => 'post',
         'response' => 'AiAccessGenerateResponse', 'body' => 'AiAccessGenerateRequest',
         'errors' => ['AI_ACCESS_INPUT_INVALID', 'AI_ACCESS_REQUEST_KEY_INVALID',
             'AI_ACCESS_PERMISSION_DENIED', 'AI_ACCESS_ORIGIN_DENIED',
@@ -238,7 +238,7 @@ $endpoints = [
             'AI_ACCESS_REQUEST_EXISTS', 'AI_ACCESS_TARGET_UNAVAILABLE',
             'AI_ACCESS_PROVIDER_REJECTED', 'AI_ACCESS_RESULT_UNKNOWN'],
         'statuses' => [400, 401, 403, 409]],
-    ['path' => '/adminapi/custom.ai-access.request-status', 'method' => 'get',
+    ['path' => '/adminapi/v1/custom/ai-access/catalog/request-status', 'method' => 'get',
         'response' => 'AiAccessRequestStatusResponse',
         'errors' => ['AI_ACCESS_REQUEST_KEY_INVALID', 'AI_ACCESS_PERMISSION_DENIED',
             'AI_ACCESS_REQUEST_NOT_FOUND'],

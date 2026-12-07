@@ -4,51 +4,51 @@ import type { Client, ClientOptions } from 'openapi-fetch';
 import type { paths } from '@/generated/openapi';
 
 export interface ModuleApiOperations {
-  aiAssistantTextRoutes: paths['/adminapi/custom.ai-assistant.textRoutes']['get'];
-  aiAssistantGenerateText: paths['/adminapi/custom.ai-assistant.generateText']['post'];
-  aiAssistantOverview: paths['/adminapi/custom.ai-assistant.overview']['get'];
-  aiAssistantList: paths['/adminapi/custom.ai-assistant.list']['get'];
-  aiAssistantDetail: paths['/adminapi/custom.ai-assistant.detail']['get'];
-  aiAssistantHistory: paths['/adminapi/custom.ai-assistant.history']['get'];
-  aiAssistantLookups: paths['/adminapi/custom.ai-assistant.lookups']['get'];
-  aiAssistantSaveConfiguration: paths['/adminapi/custom.ai-assistant.saveConfiguration']['post'];
-  aiAssistantSaveCredential: paths['/adminapi/custom.ai-assistant.saveCredential']['post'];
-  aiAssistantConfigurationState: paths['/adminapi/custom.ai-assistant.configurationState']['post'];
-  aiAssistantCreateTask: paths['/adminapi/custom.ai-assistant.createTask']['post'];
-  aiAssistantTaskStatus: paths['/adminapi/custom.ai-assistant.taskStatus']['get'];
-  aiAssistantTaskAction: paths['/adminapi/custom.ai-assistant.taskAction']['post'];
-  aiAssistantCollectCandidate: paths['/adminapi/custom.ai-assistant.collectCandidate']['post'];
-  aiAssistantCandidate: paths['/adminapi/custom.ai-assistant.candidate']['get'];
-  aiAssistantDecide: paths['/adminapi/custom.ai-assistant.decide']['post'];
-  aiAssistantResolve: paths['/adminapi/custom.ai-assistant.resolve']['post'];
-  aiAssistantManualCandidate: paths['/adminapi/custom.ai-assistant.manualCandidate']['post'];
-  aiAssistantRequestStatus: paths['/adminapi/custom.ai-assistant.requestStatus']['get'];
-  aiAssistantCandidateLifecycle: paths['/adminapi/custom.ai-assistant.candidateLifecycle']['post'];
+  aiAssistantTextRoutes: paths['/adminapi/v1/custom/ai-assistant/ai/text-routes']['get'];
+  aiAssistantGenerateText: paths['/adminapi/v1/custom/ai-assistant/ai/generate-text']['post'];
+  aiAssistantOverview: paths['/adminapi/v1/custom/ai-assistant/ai/overview']['get'];
+  aiAssistantList: paths['/adminapi/v1/custom/ai-assistant/ai/listing']['get'];
+  aiAssistantDetail: paths['/adminapi/v1/custom/ai-assistant/ai/detail']['get'];
+  aiAssistantHistory: paths['/adminapi/v1/custom/ai-assistant/ai/history']['get'];
+  aiAssistantLookups: paths['/adminapi/v1/custom/ai-assistant/ai/lookups']['get'];
+  aiAssistantSaveConfiguration: paths['/adminapi/v1/custom/ai-assistant/ai/save-configuration']['post'];
+  aiAssistantSaveCredential: paths['/adminapi/v1/custom/ai-assistant/ai/save-credential']['post'];
+  aiAssistantConfigurationState: paths['/adminapi/v1/custom/ai-assistant/ai/configuration-state']['post'];
+  aiAssistantCreateTask: paths['/adminapi/v1/custom/ai-assistant/ai/create-task']['post'];
+  aiAssistantTaskStatus: paths['/adminapi/v1/custom/ai-assistant/ai/task-status']['get'];
+  aiAssistantTaskAction: paths['/adminapi/v1/custom/ai-assistant/ai/task-action']['post'];
+  aiAssistantCollectCandidate: paths['/adminapi/v1/custom/ai-assistant/ai/collect-candidate']['post'];
+  aiAssistantCandidate: paths['/adminapi/v1/custom/ai-assistant/ai/candidate']['get'];
+  aiAssistantDecide: paths['/adminapi/v1/custom/ai-assistant/ai/decide']['post'];
+  aiAssistantResolve: paths['/adminapi/v1/custom/ai-assistant/ai/resolve']['post'];
+  aiAssistantManualCandidate: paths['/adminapi/v1/custom/ai-assistant/ai/manual-candidate']['post'];
+  aiAssistantRequestStatus: paths['/adminapi/v1/custom/ai-assistant/ai/request-status']['get'];
+  aiAssistantCandidateLifecycle: paths['/adminapi/v1/custom/ai-assistant/ai/candidate-lifecycle']['post'];
 }
 
 export function createModuleApi(client: Client<paths>) {
   const pathClient = wrapAsPathBasedClient(client);
   return {
-    aiAssistantTextRoutes: pathClient['/adminapi/custom.ai-assistant.textRoutes'].GET,
-    aiAssistantGenerateText: pathClient['/adminapi/custom.ai-assistant.generateText'].POST,
-    aiAssistantOverview: pathClient['/adminapi/custom.ai-assistant.overview'].GET,
-    aiAssistantList: pathClient['/adminapi/custom.ai-assistant.list'].GET,
-    aiAssistantDetail: pathClient['/adminapi/custom.ai-assistant.detail'].GET,
-    aiAssistantHistory: pathClient['/adminapi/custom.ai-assistant.history'].GET,
-    aiAssistantLookups: pathClient['/adminapi/custom.ai-assistant.lookups'].GET,
-    aiAssistantSaveConfiguration: pathClient['/adminapi/custom.ai-assistant.saveConfiguration'].POST,
-    aiAssistantSaveCredential: pathClient['/adminapi/custom.ai-assistant.saveCredential'].POST,
-    aiAssistantConfigurationState: pathClient['/adminapi/custom.ai-assistant.configurationState'].POST,
-    aiAssistantCreateTask: pathClient['/adminapi/custom.ai-assistant.createTask'].POST,
-    aiAssistantTaskStatus: pathClient['/adminapi/custom.ai-assistant.taskStatus'].GET,
-    aiAssistantTaskAction: pathClient['/adminapi/custom.ai-assistant.taskAction'].POST,
-    aiAssistantCollectCandidate: pathClient['/adminapi/custom.ai-assistant.collectCandidate'].POST,
-    aiAssistantCandidate: pathClient['/adminapi/custom.ai-assistant.candidate'].GET,
-    aiAssistantDecide: pathClient['/adminapi/custom.ai-assistant.decide'].POST,
-    aiAssistantResolve: pathClient['/adminapi/custom.ai-assistant.resolve'].POST,
-    aiAssistantManualCandidate: pathClient['/adminapi/custom.ai-assistant.manualCandidate'].POST,
-    aiAssistantRequestStatus: pathClient['/adminapi/custom.ai-assistant.requestStatus'].GET,
-    aiAssistantCandidateLifecycle: pathClient['/adminapi/custom.ai-assistant.candidateLifecycle'].POST,
+    aiAssistantTextRoutes: pathClient['/adminapi/v1/custom/ai-assistant/ai/text-routes'].GET,
+    aiAssistantGenerateText: pathClient['/adminapi/v1/custom/ai-assistant/ai/generate-text'].POST,
+    aiAssistantOverview: pathClient['/adminapi/v1/custom/ai-assistant/ai/overview'].GET,
+    aiAssistantList: pathClient['/adminapi/v1/custom/ai-assistant/ai/listing'].GET,
+    aiAssistantDetail: pathClient['/adminapi/v1/custom/ai-assistant/ai/detail'].GET,
+    aiAssistantHistory: pathClient['/adminapi/v1/custom/ai-assistant/ai/history'].GET,
+    aiAssistantLookups: pathClient['/adminapi/v1/custom/ai-assistant/ai/lookups'].GET,
+    aiAssistantSaveConfiguration: pathClient['/adminapi/v1/custom/ai-assistant/ai/save-configuration'].POST,
+    aiAssistantSaveCredential: pathClient['/adminapi/v1/custom/ai-assistant/ai/save-credential'].POST,
+    aiAssistantConfigurationState: pathClient['/adminapi/v1/custom/ai-assistant/ai/configuration-state'].POST,
+    aiAssistantCreateTask: pathClient['/adminapi/v1/custom/ai-assistant/ai/create-task'].POST,
+    aiAssistantTaskStatus: pathClient['/adminapi/v1/custom/ai-assistant/ai/task-status'].GET,
+    aiAssistantTaskAction: pathClient['/adminapi/v1/custom/ai-assistant/ai/task-action'].POST,
+    aiAssistantCollectCandidate: pathClient['/adminapi/v1/custom/ai-assistant/ai/collect-candidate'].POST,
+    aiAssistantCandidate: pathClient['/adminapi/v1/custom/ai-assistant/ai/candidate'].GET,
+    aiAssistantDecide: pathClient['/adminapi/v1/custom/ai-assistant/ai/decide'].POST,
+    aiAssistantResolve: pathClient['/adminapi/v1/custom/ai-assistant/ai/resolve'].POST,
+    aiAssistantManualCandidate: pathClient['/adminapi/v1/custom/ai-assistant/ai/manual-candidate'].POST,
+    aiAssistantRequestStatus: pathClient['/adminapi/v1/custom/ai-assistant/ai/request-status'].GET,
+    aiAssistantCandidateLifecycle: pathClient['/adminapi/v1/custom/ai-assistant/ai/candidate-lifecycle'].POST,
   };
 }
 

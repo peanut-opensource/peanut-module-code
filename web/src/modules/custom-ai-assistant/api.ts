@@ -1,11 +1,8 @@
 import axios from 'axios';
 import { getSessionSnapshot } from '@/utils/auth';
-import {
-  ResponseEvidence,
-  NativeCommandFailure,
-  type MutationEndpoint,
-  type RequestReceipt,
-} from './request-recovery';
+import ResponseEvidence from './response-evidence';
+import NativeCommandFailure from './native-command-failure';
+import { type MutationEndpoint, type RequestReceipt } from './request-recovery';
 import { base, current } from './api-session';
 import type { Lookup } from './text-draft-api';
 
@@ -116,7 +113,11 @@ export interface Overview {
   capabilities: string[];
   result_types: Record<string, string>;
   protocols: string[];
-  execution: { state: 'available' | 'blocked'; code: string | null; reason: string };
+  execution: {
+    state: 'available' | 'blocked';
+    code: string | null;
+    reason: string;
+  };
 }
 export interface Page {
   list: BusinessRecord[];
@@ -134,14 +135,14 @@ export interface Comparison {
   business_approval: false;
 }
 export const overview = (signal: AbortSignal) =>
-  current<Overview>(() => axios.get(base + 'overview', { signal }));
+  current<Overview>(() => axios.get(`${base}overview`, { signal }));
 export const listing = (
   params: Record<string, string | number>,
   signal: AbortSignal
-) => current<Page>(() => axios.get(base + 'list', { params, signal }));
+) => current<Page>(() => axios.get(`${base}listing`, { params, signal }));
 export const detail = (kind: string, id: number, signal: AbortSignal) =>
   current<BusinessRecord>(() =>
-    axios.get(base + 'detail', { params: { kind, id }, signal })
+    axios.get(`${base}detail`, { params: { kind, id }, signal })
   );
 export const history = (
   kind: string,
@@ -150,7 +151,7 @@ export const history = (
   signal: AbortSignal
 ) =>
   current<HistoryPage>(() =>
-    axios.get(base + 'history', {
+    axios.get(`${base}history`, {
       params: { kind, id, before_id: beforeId, limit: 50 },
       signal,
     })
@@ -163,41 +164,37 @@ export const lookups = (
   page = 1
 ) =>
   current<{ list: Lookup[]; count: number }>(() =>
-    axios.get(base + 'lookups', {
+    axios.get(`${base}lookups`, {
       params: { kind, operation, search, page },
       signal,
     })
   );
 export const status = (id: number, signal: AbortSignal) =>
   current<BusinessRecord>(() =>
-    axios.get(base + 'taskStatus', { params: { id }, signal })
+    axios.get(`${base}task-status`, { params: { id }, signal })
   );
 export const requestStatus = (
   descriptor: Record<string, unknown>,
   signal: AbortSignal
 ) =>
   current<RequestReceipt>(() =>
-    axios.get(base + 'requestStatus', { params: descriptor, signal })
+    axios.get(`${base}request-status`, { params: descriptor, signal })
   );
 export async function command(
   endpoint: MutationEndpoint,
   data: Record<string, unknown>,
   signal: AbortSignal
 ): Promise<unknown> {
-  const generation = getSessionSnapshot().generation,
-    evidence = new ResponseEvidence();
-  const adapter = axios.defaults.adapter;
+  const { generation } = getSessionSnapshot();
+  const evidence = new ResponseEvidence();
+  const { adapter } = axios.defaults;
   if (typeof adapter !== 'function')
     throw new Error('AI_NATIVE_HTTP_ADAPTER_UNAVAILABLE');
   const defaults = axios.defaults.transformResponse;
-  const transforms = Array.isArray(defaults)
-    ? defaults
-    : defaults
-    ? [defaults]
-    : [];
+  const transforms = defaults ? [defaults].flat() : [];
   try {
     return await current<unknown>(() =>
-      axios.post(base + endpoint, data, {
+      axios.post(base + endpoint.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`), data, {
         signal,
         adapter: (config) => {
           evidence.sent();
@@ -209,8 +206,8 @@ export async function command(
             return body;
           },
           ...transforms,
-          (body: unknown, _headers: unknown, status?: number) => {
-            evidence.capture(body, status);
+          (body: unknown, _headers: unknown, responseStatus?: number) => {
+            evidence.capture(body, responseStatus);
             return body;
           },
         ],
@@ -227,11 +224,11 @@ export async function command(
 }
 export const candidate = (id: number, signal: AbortSignal) =>
   current<Comparison>(() =>
-    axios.get(base + 'candidate', { params: { id }, signal })
+    axios.get(`${base}candidate`, { params: { id }, signal })
   );
 export const resolve = (id: number, operation: string, signal: AbortSignal) =>
   current<Record<string, unknown>>(() =>
-    axios.post(base + 'resolve', { id, operation }, { signal })
+    axios.post(`${base}resolve`, { id, operation }, { signal })
   );
 /** Replacement selection consumes only a fully checked current task response. */
 export async function acceptedTask(
@@ -239,7 +236,7 @@ export async function acceptedTask(
   signal: AbortSignal
 ): Promise<BusinessRecord> {
   const value = await current<unknown>(() =>
-    axios.get(base + 'detail', { params: { kind: 'task', id }, signal })
+    axios.get(`${base}detail`, { params: { kind: 'task', id }, signal })
   );
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error('候选响应不完整。');

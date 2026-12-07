@@ -1,9 +1,9 @@
+import NativeCommandFailure from './native-command-failure';
 import {
   descriptor,
   isBusinessResult,
   receiptMatches,
   lifecycleInputFingerprint,
-  NativeCommandFailure,
   type PendingRequest,
   type OriginalRequestStore,
   type RequestLocks,
@@ -13,7 +13,7 @@ import {
 
 export interface RecoveryTransport {
   status(
-    descriptor: Record<string, unknown>,
+    requestDescriptor: Record<string, unknown>,
     signal: AbortSignal
   ): Promise<unknown>;
   send(
@@ -40,7 +40,7 @@ export async function runOriginal(
     recoveryFileKey?: string;
   }
 ): Promise<RecoveryOutcome> {
-  return locks.run(store.key + ':request:' + original.id, async () => {
+  return locks.run(`${store.key}:request:${original.id}`, async () => {
     const current = () => {
       if (!options.sessionCurrent() || options.signal.aborted)
         throw new Error('原请求SESSION已改变或本次读取已取消，原UUID仍保留');
@@ -51,9 +51,9 @@ export async function runOriginal(
     current();
     const query = async (): Promise<RequestReceipt> => {
       current();
-      const value = await transport.status(descriptor(record!), options.signal);
+      const value = await transport.status(descriptor(record), options.signal);
       current();
-      if (!receiptMatches(record!, value, expectedInputHash))
+      if (!receiptMatches(record, value, expectedInputHash))
         throw new Error('服务器回执不完整或不属于原实际成员/操作；结果仍未知');
       return value;
     };
@@ -63,7 +63,7 @@ export async function runOriginal(
     ): Promise<RecoveryOutcome> => {
       current();
       // A legacy bucket may have changed while the server receipt was in flight.
-      record = await store.assertOriginal(record!);
+      record = await store.assertOriginal(record);
       current();
       if (record.endpoint === 'candidateLifecycle') {
         const evidence = receipt ?? result;
@@ -77,14 +77,12 @@ export async function runOriginal(
       if (
         !isBusinessResult(
           result,
-          typeof record!.payload.id === 'number'
-            ? record!.payload.id
-            : undefined
+          typeof record.payload.id === 'number' ? record.payload.id : undefined
         )
       )
         throw new Error('成功回执不完整，原请求保留待核');
       try {
-        await store.forget(record!);
+        await store.forget(record);
       } catch {
         return {
           state: 'applied',

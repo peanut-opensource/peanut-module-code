@@ -41,7 +41,7 @@ final readonly class AiDocumentOwner implements DocumentOwnerPolicy
     public function authorize(TenantContext $c, string $action, DocumentOwnerState $owner): void
     {
         $this->authorizationPermissionKeys($action);
-        $r = $this->access->find($c, 'task', (int) $owner->reference->objectId, $action === 'view' ? 'view' : 'use');
+        $r = $this->access->candidateTask($c, (int) $owner->reference->objectId, $action === 'view');
         $d = AiAccess::data($r);
         AiCandidateGuard::authorizeDocument($action, $d, $c->memberId, (string) $r->job_key, $owner->reference->slot);
         app()->make(AiSources::class)->readable($c, AiAccess::decode($r->source_snapshot));

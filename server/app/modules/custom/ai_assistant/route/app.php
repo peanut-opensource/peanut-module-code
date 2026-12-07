@@ -11,13 +11,12 @@ if (($peanutRouteApplication ?? null) !== 'adminapi') {
     return;
 }
 Route::group(function (): void {
-    foreach (['overview','list' => 'listing','detail','history','lookups','taskStatus','candidate','requestStatus'] as $key => $method) {
-        $name = is_int($key) ? $method : $key;
-        Route::get('custom.ai-assistant.' . $name, [AiController::class,$method])->option(['peanut_permission' => 'custom.ai-assistant.view']);
+    foreach (['overview', 'listing', 'detail', 'history', 'lookups', 'taskStatus', 'candidate', 'requestStatus'] as $method) {
+        Route::get('v1/custom/ai-assistant/ai/' . strtolower(preg_replace('/(?<!^)[A-Z]/', '-$0', $method)), [AiController::class,$method])->option(['peanut_permission' => 'custom.ai-assistant.view']);
     }
-    Route::get('custom.ai-assistant.textRoutes', [AiController::class, 'textRoutes'])->option(['peanut_permission' => 'custom.ai-assistant.use']);
+    Route::get('v1/custom/ai-assistant/ai/text-routes', [AiController::class, 'textRoutes'])->option(['peanut_permission' => 'custom.ai-assistant.use']);
     foreach (['saveConfiguration' => 'configure','saveCredential' => 'configure','configurationState' => 'configure','generateText' => 'use','createTask' => 'use','manualCandidate' => 'use','taskAction' => 'use','collectCandidate' => 'use','decide' => 'review','candidateLifecycle' => 'review','resolve' => 'view'] as $method => $op) {
-        Route::post('custom.ai-assistant.' . $method, [AiController::class,$method])->option(['peanut_permission' => 'custom.ai-assistant.' . $op]);
+        Route::post('v1/custom/ai-assistant/ai/' . strtolower(preg_replace('/(?<!^)[A-Z]/', '-$0', $method)), [AiController::class,$method])->option(['peanut_permission' => 'custom.ai-assistant.' . $op]);
     }
 })->middleware(LoginMiddleware::class)->middleware(OfficialModuleMiddleware::class, 'custom.ai-assistant', 'http.admin')->middleware(AuthMiddleware::class);
 // Request bodies include private production input or credentials. This module records only safe audit metadata,

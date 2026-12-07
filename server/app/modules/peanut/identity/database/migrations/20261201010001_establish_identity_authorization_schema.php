@@ -39,12 +39,11 @@ final class EstablishIdentityAuthorizationSchema extends Migrator
             $this->execute('ALTER TABLE pa_plan ADD COLUMN menu_selection_configured tinyint unsigned NOT NULL DEFAULT 0');
         }
 
-        $licenses = $this->table('pa_tenant_license');
         $changes = [];
-        if (!$licenses->hasIndexByName('idx_tenant_license_tenant')) {
+        if (!$adapter->hasIndexByName('pa_tenant_license', 'idx_tenant_license_tenant')) {
             $changes[] = 'ADD INDEX idx_tenant_license_tenant (tenant_id, id)';
         }
-        if ($licenses->hasIndexByName('uk_tenant_license')) {
+        if ($adapter->hasIndexByName('pa_tenant_license', 'uk_tenant_license')) {
             $changes[] = 'DROP INDEX uk_tenant_license';
         }
         if ($changes !== []) {

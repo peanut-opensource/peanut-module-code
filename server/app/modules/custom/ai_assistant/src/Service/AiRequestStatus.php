@@ -84,8 +84,8 @@ final readonly class AiRequestStatus
                 throw BusinessException::forbidden('AI_NATIVE_TASK_PERMISSION_DENIED', '恢复此操作须仍有原生任务查看权限');
             }
             if ($d['endpoint'] === 'taskAction') {
-                $permission = in_array($d['event_action'], ['cancel','retry'], true) ? 'peanut.task.jobs.manage' : 'peanut.task.jobs.read';
-                if (!$this->access->permission($c, $permission)) {
+                $operation = in_array($d['event_action'], ['cancel','retry'], true) ? $d['event_action'] : 'read';
+                if (!$this->access->permitsTask($c, $operation)) {
                     throw BusinessException::forbidden('AI_NATIVE_TASK_PERMISSION_DENIED', '恢复此操作须仍有原生任务操作权限');
                 }
             }

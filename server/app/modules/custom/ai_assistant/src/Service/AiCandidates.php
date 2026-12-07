@@ -59,7 +59,7 @@ final readonly class AiCandidates
         if ($text && $recoveredFileKey !== null) {
             throw BusinessException::invalid('AI_TEXT_FILE_RECOVERY_INVALID', '文本领取不能指定文件恢复来源');
         }
-        if (!$text && !$this->access->permission($c, 'peanut.file.list')) {
+        if (!$text && !$this->access->permitsEndpoint($c, 'GET', '/adminapi/v1/file/file/lists', 'peanut.file.list')) {
             throw BusinessException::forbidden('AI_FILE_CLAIM_PERMISSION_DENIED', '认领File候选需要当前原生File查看权限');
         }
         $d = Db::transaction(function () use ($c, $id, $version, $request, $claim): array {

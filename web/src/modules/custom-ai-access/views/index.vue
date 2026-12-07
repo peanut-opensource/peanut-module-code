@@ -1,8 +1,45 @@
 <template>
-  <div class="container">
-    <el-card v-loading="loading" class="general-card" :header="labels[kind]">
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ labels[kind] }}</h1>
+      <p class="pa-page-header__description">{{ descriptions[kind] }}</p>
+      <template #actions>
+        <el-button
+          v-if="kind === 'provider'"
+          type="primary"
+          :disabled="!canConfigure"
+          @click="open('provider')"
+          >新增服务商</el-button
+        >
+        <el-button
+          v-else-if="kind === 'credential'"
+          type="primary"
+          :disabled="!canConfigure"
+          @click="open('credential')"
+          >新增令牌</el-button
+        >
+        <template v-else>
+          <el-button :disabled="!canConfigure" @click="open('author')"
+            >新增模型厂商</el-button
+          >
+          <el-button :disabled="!canConfigure" @click="open('definition')"
+            >新增目录模型</el-button
+          >
+          <el-button :disabled="!canDiscover" @click="discoveryOpen = true"
+            >发现远端模型</el-button
+          >
+          <el-button
+            type="primary"
+            :disabled="!canConfigure"
+            @click="open('model')"
+            >新增模型接入</el-button
+          >
+        </template>
+      </template>
+    </PageHeader>
+    <el-card v-loading="loading" class="general-card">
       <el-alert
-        v-if="!canConfigure"
+        v-if="!canConfigure && !(kind === 'model' && canDiscover)"
         title="当前账号只有查看权限，不能保存配置。"
         type="info"
         :closable="false"
@@ -10,15 +47,12 @@
         class="notice"
       />
       <template v-if="kind === 'provider'">
-        <div class="toolbar"
-          ><el-button
-            type="primary"
-            :disabled="!canConfigure"
-            @click="open('provider')"
-            >新增服务商</el-button
-          ></div
+        <el-table
+          class="pa-page-table"
+          :data="providers"
+          row-key="key"
+          empty-text="暂无服务商"
         >
-        <el-table :data="providers" row-key="key" empty-text="暂无服务商">
           <el-table-column prop="name" label="名称" min-width="150" />
           <el-table-column prop="key" label="标识" min-width="150" />
           <el-table-column prop="origin" label="来源" min-width="180" />
@@ -32,7 +66,7 @@
                 @change="saveRow('provider', row)"
             /></template>
           </el-table-column>
-          <el-table-column label="操作" width="90">
+          <el-table-column label="操作" width="90" fixed="right">
             <template #default="{ row }"
               ><el-button
                 link
@@ -43,19 +77,13 @@
               ></template
             >
           </el-table-column>
+          <template #empty><el-empty :image-size="64" description="暂无服务商" /></template>
         </el-table>
       </template>
 
       <template v-else-if="kind === 'credential'">
-        <div class="toolbar"
-          ><el-button
-            type="primary"
-            :disabled="!canConfigure"
-            @click="open('credential')"
-            >新增令牌</el-button
-          ></div
-        >
         <el-table
+          class="pa-page-table"
           :data="credentials"
           :row-key="rowIdentity"
           empty-text="暂无令牌"
@@ -88,7 +116,7 @@
                 :disabled="!canConfigure || saving"
                 @change="saveRow('credential', row)" /></template
           ></el-table-column>
-          <el-table-column label="操作" width="90"
+          <el-table-column label="操作" width="90" fixed="right"
             ><template #default="{ row }"
               ><el-button
                 link
@@ -99,29 +127,18 @@
               ></template
             ></el-table-column
           >
+          <template #empty><el-empty :image-size="64" description="暂无令牌" /></template>
         </el-table>
       </template>
 
       <template v-else>
-        <div class="toolbar model-toolbar">
-          <el-button :disabled="!canConfigure" @click="open('author')"
-            >新增模型厂商</el-button
-          >
-          <el-button :disabled="!canConfigure" @click="open('definition')"
-            >新增目录模型</el-button
-          >
-          <el-button :disabled="!canConfigure" @click="discoveryOpen = true"
-            >发现远端模型</el-button
-          >
-          <el-button
-            type="primary"
-            :disabled="!canConfigure"
-            @click="open('model')"
-            >新增模型接入</el-button
-          >
-        </div>
         <h3>模型目录</h3>
-        <el-table :data="definitions" row-key="key" empty-text="暂无目录模型">
+        <el-table
+          class="pa-page-table"
+          :data="definitions"
+          row-key="key"
+          empty-text="暂无目录模型"
+        >
           <el-table-column prop="name" label="模型" min-width="150" />
           <el-table-column prop="key" label="标识" min-width="140" />
           <el-table-column label="厂商" min-width="140">
@@ -137,7 +154,7 @@
                 .join('、')
             }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="90">
+          <el-table-column label="操作" width="90" fixed="right">
             <template #default="{ row }">
               <el-button
                 link
@@ -148,6 +165,7 @@
               >
             </template>
           </el-table-column>
+          <template #empty><el-empty :image-size="64" description="暂无目录模型" /></template>
         </el-table>
         <h3>默认模型</h3>
         <el-form inline>
@@ -176,7 +194,12 @@
           </el-form-item>
         </el-form>
         <h3>模型接入</h3>
-        <el-table :data="models" :row-key="rowIdentity" empty-text="暂无模型">
+        <el-table
+          class="pa-page-table"
+          :data="models"
+          :row-key="rowIdentity"
+          empty-text="暂无模型"
+        >
           <el-table-column
             prop="name"
             label="名称"
@@ -211,7 +234,7 @@
                 :disabled="!canConfigure || saving"
                 @change="saveRow('model', row)" /></template
           ></el-table-column>
-          <el-table-column label="操作" width="90"
+          <el-table-column label="操作" width="90" fixed="right"
             ><template #default="{ row }"
               ><el-button
                 link
@@ -222,6 +245,7 @@
               ></template
             ></el-table-column
           >
+          <template #empty><el-empty :image-size="64" description="暂无模型" /></template>
         </el-table>
       </template>
     </el-card>
@@ -270,28 +294,30 @@
       </el-form>
       <el-table
         v-if="remoteModels.length"
+        class="pa-page-table"
         :data="remoteModels"
         row-key="id"
         max-height="320"
       >
         <el-table-column prop="id" label="远端模型标识" />
         <el-table-column prop="owner" label="声明的归属" />
-        <el-table-column label="操作" width="90">
+        <el-table-column label="操作" width="90" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="addRemote(row)"
               >登记</el-button
             >
           </template>
         </el-table-column>
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
     </el-dialog>
 
     <el-drawer
       v-model="drawerOpen"
-      @closed="form.secret = ''"
       :title="drawerTitle"
       size="460px"
       destroy-on-close
+      @closed="form.secret = ''"
     >
       <el-form :model="form" label-position="top" @submit.prevent="submit">
         <el-form-item label="标识" required
@@ -406,12 +432,15 @@
         >
       </el-form>
     </el-drawer>
-  </div>
+  </PageContent>
 </template>
 
 <script setup lang="ts">
   import { computed, onMounted, reactive, ref } from 'vue';
+  import { useRoute } from 'vue-router';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { ElMessage } from 'element-plus';
+  import { hasMenuAction } from '@/hooks/permission';
   import {
     discoverModels,
     getCatalog,
@@ -429,13 +458,30 @@
 
   type Kind = Exclude<SavePayload['kind'], 'default'>;
   type Row = Provider | Credential | AiModel | Author | Definition;
-  defineProps<{ kind: Kind }>();
+  const props = defineProps<{ kind: Kind }>();
+  const route = useRoute();
 
   const loading = ref(false);
   const saving = ref(false);
   const drawerOpen = ref(false);
   const isNew = ref(false);
-  const canConfigure = ref(false);
+  const saveActionKey = computed(() => {
+    if (props.kind === 'provider') return 'custom.ai-access.providers.save';
+    if (props.kind === 'credential') return 'custom.ai-access.credentials.save';
+    return 'custom.ai-access.models.save';
+  });
+  const canConfigure = computed(() =>
+    hasMenuAction(saveActionKey.value, route.path, 'custom.ai-access.configure')
+  );
+  const canDiscover = computed(
+    () =>
+      props.kind === 'model' &&
+      hasMenuAction(
+        'custom.ai-access.models.discover',
+        route.path,
+        'custom.ai-access.configure'
+      )
+  );
   const providers = ref<Provider[]>([]);
   const credentials = ref<Credential[]>([]);
   const models = ref<AiModel[]>([]);
@@ -450,11 +496,12 @@
   const discoveryCredential = ref('');
   const remoteModels = ref<RemoteModel[]>([]);
   const defaultValues = computed(() => {
-    const values: Record<Capability, string> = { text: '', image: '' };
-    for (const item of defaults.value) {
-      if (item.enabled) values[item.key] = `${item.provider}:${item.offering}`;
-    }
-    return values;
+    const selected: Record<Capability, string> = { text: '', image: '' };
+    defaults.value.forEach((item) => {
+      if (item.enabled)
+        selected[item.key] = `${item.provider}:${item.offering}`;
+    });
+    return selected;
   });
 
   function values(kind: Kind, row?: Row) {
@@ -486,6 +533,13 @@
   }
 
   const form = reactive(values('provider'));
+  const descriptions = {
+    provider: '管理 AI 服务商与接口地址。',
+    credential: '管理服务商的访问令牌及使用范围。',
+    model: '维护模型目录、远端发现及租户模型接入。',
+    author: '维护模型研发厂商与归属信息。',
+    definition: '维护目录模型及其能力信息。',
+  };
   const labels = {
     provider: '服务商',
     credential: '令牌',
@@ -509,13 +563,13 @@
       authors.value = data.authors;
       definitions.value = data.definitions;
       defaults.value = data.defaults;
-      canConfigure.value = data.can_configure;
     } finally {
       loading.value = false;
     }
   }
 
   function open(kind: Kind, row?: Row) {
+    if (!canConfigure.value) return;
     Object.assign(form, values(kind, row));
     isNew.value = !row;
     drawerOpen.value = true;
@@ -544,7 +598,7 @@
         provider,
         models: input.modelsText
           .split(',')
-          .map((key) => key.trim())
+          .map((modelKey) => modelKey.trim())
           .filter(Boolean),
         ...(input.secret ? { secret: input.secret } : {}),
       };
@@ -565,6 +619,7 @@
   }
 
   async function submit() {
+    if (!canConfigure.value) return;
     saving.value = true;
     try {
       await saveConfig(payload(form));
@@ -578,6 +633,7 @@
   }
 
   async function saveRow(kind: Kind, row: Row) {
+    if (!canConfigure.value) return;
     saving.value = true;
     try {
       await saveConfig(payload(values(kind, row)));
@@ -589,6 +645,7 @@
   }
 
   async function discover() {
+    if (!canDiscover.value) return;
     discovering.value = true;
     try {
       const { data } = await discoverModels(
@@ -614,6 +671,7 @@
   }
 
   async function setDefault(capability: Capability, value?: string) {
+    if (!canConfigure.value) return;
     const previous = defaults.value.find((item) => item.key === capability);
     if (!value && !previous) return;
     const [provider, offering] = value
@@ -639,16 +697,7 @@
 </script>
 
 <style scoped>
-  .model-toolbar {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
   .notice {
     margin-bottom: 16px;
-  }
-  .toolbar {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 12px;
   }
 </style>

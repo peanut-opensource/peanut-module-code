@@ -1,6 +1,10 @@
 <template>
-  <div class="container">
-    <el-card class="general-card" header="AI 调用测试">
+  <PageContent>
+    <PageHeader>
+      <h1>AI 调用测试</h1>
+      <p class="pa-page-header__description">选择文字或图片生成能力，验证已接入模型的调用结果。</p>
+    </PageHeader>
+    <el-card class="general-card">
       <el-form class="test-form" label-position="top" @submit.prevent="run">
         <el-form-item label="能力">
           <el-radio-group v-model="capability" :disabled="running">
@@ -72,11 +76,12 @@
         <p v-if="requestKey">请求标识 {{ requestKey }}</p>
       </div>
     </el-card>
-  </div>
+  </PageContent>
 </template>
 
 <script setup lang="ts">
   import { ref } from 'vue';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import {
     generate,
     requestStatus,

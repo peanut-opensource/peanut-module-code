@@ -4,21 +4,21 @@ import type { Client, ClientOptions } from 'openapi-fetch';
 import type { paths } from '@/generated/openapi';
 
 export interface ModuleApiOperations {
-  aiAccessCatalog: paths['/adminapi/custom.ai-access.catalog']['get'];
-  aiAccessSave: paths['/adminapi/custom.ai-access.save']['post'];
-  aiAccessDiscover: paths['/adminapi/custom.ai-access.discover']['post'];
-  aiAccessGenerate: paths['/adminapi/custom.ai-access.generate']['post'];
-  aiAccessRequestStatus: paths['/adminapi/custom.ai-access.request-status']['get'];
+  aiAccessCatalog: paths['/adminapi/v1/custom/ai-access/catalog/catalog']['get'];
+  aiAccessSave: paths['/adminapi/v1/custom/ai-access/catalog/save']['post'];
+  aiAccessDiscover: paths['/adminapi/v1/custom/ai-access/catalog/discover']['post'];
+  aiAccessGenerate: paths['/adminapi/v1/custom/ai-access/catalog/generate']['post'];
+  aiAccessRequestStatus: paths['/adminapi/v1/custom/ai-access/catalog/request-status']['get'];
 }
 
 export function createModuleApi(client: Client<paths>) {
   const pathClient = wrapAsPathBasedClient(client);
   return {
-    aiAccessCatalog: pathClient['/adminapi/custom.ai-access.catalog'].GET,
-    aiAccessSave: pathClient['/adminapi/custom.ai-access.save'].POST,
-    aiAccessDiscover: pathClient['/adminapi/custom.ai-access.discover'].POST,
-    aiAccessGenerate: pathClient['/adminapi/custom.ai-access.generate'].POST,
-    aiAccessRequestStatus: pathClient['/adminapi/custom.ai-access.request-status'].GET,
+    aiAccessCatalog: pathClient['/adminapi/v1/custom/ai-access/catalog/catalog'].GET,
+    aiAccessSave: pathClient['/adminapi/v1/custom/ai-access/catalog/save'].POST,
+    aiAccessDiscover: pathClient['/adminapi/v1/custom/ai-access/catalog/discover'].POST,
+    aiAccessGenerate: pathClient['/adminapi/v1/custom/ai-access/catalog/generate'].POST,
+    aiAccessRequestStatus: pathClient['/adminapi/v1/custom/ai-access/catalog/request-status'].GET,
   };
 }
 

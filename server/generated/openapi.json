@@ -6,7 +6,7 @@
     },
     "info": {
         "title": "Peanut Module Code HTTP API",
-        "version": "5.1.18-rc.63",
+        "version": "5.1.25",
         "description": "Application HTTP contract for the identity, Tenant, article, file and notification entry points. Runtime authorization and Tenant binding remain enforced by the server middleware.",
         "x-peanut-contract-generator": {
             "name": "scripts/generate-api-contracts.php",
@@ -21860,7 +21860,7 @@
                 "x-peanut-permissions": []
             }
         },
-        "/adminapi/custom.ai-access.catalog": {
+        "/adminapi/v1/custom/ai-access/catalog/catalog": {
             "get": {
                 "operationId": "aiAccessCatalog",
                 "tags": [
@@ -21916,7 +21916,7 @@
                 }
             }
         },
-        "/adminapi/custom.ai-access.save": {
+        "/adminapi/v1/custom/ai-access/catalog/save": {
             "post": {
                 "operationId": "aiAccessSave",
                 "tags": [
@@ -21996,7 +21996,7 @@
                 }
             }
         },
-        "/adminapi/custom.ai-access.discover": {
+        "/adminapi/v1/custom/ai-access/catalog/discover": {
             "post": {
                 "operationId": "aiAccessDiscover",
                 "tags": [
@@ -22075,7 +22075,7 @@
                 }
             }
         },
-        "/adminapi/custom.ai-access.generate": {
+        "/adminapi/v1/custom/ai-access/catalog/generate": {
             "post": {
                 "operationId": "aiAccessGenerate",
                 "tags": [
@@ -22159,7 +22159,7 @@
                 }
             }
         },
-        "/adminapi/custom.ai-access.request-status": {
+        "/adminapi/v1/custom/ai-access/catalog/request-status": {
             "get": {
                 "operationId": "aiAccessRequestStatus",
                 "tags": [
@@ -22237,7 +22237,7 @@
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.textRoutes": {
+        "/adminapi/v1/custom/ai-assistant/ai/text-routes": {
             "get": {
                 "operationId": "aiAssistantTextRoutes",
                 "tags": [
@@ -22390,12 +22390,12 @@
                     "permission": "custom.ai-assistant.use",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 18
+                        "line": 17
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.generateText": {
+        "/adminapi/v1/custom/ai-assistant/ai/generate-text": {
             "post": {
                 "operationId": "aiAssistantGenerateText",
                 "tags": [
@@ -22555,12 +22555,12 @@
                     "permission": "custom.ai-assistant.use",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 20
+                        "line": 19
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.overview": {
+        "/adminapi/v1/custom/ai-assistant/ai/overview": {
             "get": {
                 "operationId": "aiAssistantOverview",
                 "tags": [
@@ -22631,12 +22631,12 @@
                     "permission": "custom.ai-assistant.view",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 16
+                        "line": 15
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.list": {
+        "/adminapi/v1/custom/ai-assistant/ai/listing": {
             "get": {
                 "operationId": "aiAssistantList",
                 "tags": [
@@ -22776,12 +22776,12 @@
                     "permission": "custom.ai-assistant.view",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 16
+                        "line": 15
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.detail": {
+        "/adminapi/v1/custom/ai-assistant/ai/detail": {
             "get": {
                 "operationId": "aiAssistantDetail",
                 "tags": [
@@ -22878,12 +22878,12 @@
                     "permission": "custom.ai-assistant.view",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 16
+                        "line": 15
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.history": {
+        "/adminapi/v1/custom/ai-assistant/ai/history": {
             "get": {
                 "operationId": "aiAssistantHistory",
                 "tags": [
@@ -22999,12 +22999,12 @@
                     "permission": "custom.ai-assistant.view",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 16
+                        "line": 15
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.lookups": {
+        "/adminapi/v1/custom/ai-assistant/ai/lookups": {
             "get": {
                 "operationId": "aiAssistantLookups",
                 "tags": [
@@ -23120,12 +23120,12 @@
                     "permission": "custom.ai-assistant.view",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 16
+                        "line": 15
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.saveConfiguration": {
+        "/adminapi/v1/custom/ai-assistant/ai/save-configuration": {
             "post": {
                 "operationId": "aiAssistantSaveConfiguration",
                 "tags": [
@@ -23818,12 +23818,12 @@
                     "permission": "custom.ai-assistant.configure",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 20
+                        "line": 19
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.saveCredential": {
+        "/adminapi/v1/custom/ai-assistant/ai/save-credential": {
             "post": {
                 "operationId": "aiAssistantSaveCredential",
                 "tags": [
@@ -23930,12 +23930,12 @@
                     "permission": "custom.ai-assistant.configure",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 20
+                        "line": 19
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.configurationState": {
+        "/adminapi/v1/custom/ai-assistant/ai/configuration-state": {
             "post": {
                 "operationId": "aiAssistantConfigurationState",
                 "tags": [
@@ -24059,12 +24059,12 @@
                     "permission": "custom.ai-assistant.configure",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 20
+                        "line": 19
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.createTask": {
+        "/adminapi/v1/custom/ai-assistant/ai/create-task": {
             "post": {
                 "operationId": "aiAssistantCreateTask",
                 "tags": [
@@ -24201,12 +24201,12 @@
                     "permission": "custom.ai-assistant.use",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 20
+                        "line": 19
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.taskStatus": {
+        "/adminapi/v1/custom/ai-assistant/ai/task-status": {
             "get": {
                 "operationId": "aiAssistantTaskStatus",
                 "tags": [
@@ -24287,12 +24287,12 @@
                     "permission": "custom.ai-assistant.view",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 16
+                        "line": 15
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.taskAction": {
+        "/adminapi/v1/custom/ai-assistant/ai/task-action": {
             "post": {
                 "operationId": "aiAssistantTaskAction",
                 "tags": [
@@ -24434,12 +24434,12 @@
                     "permission": "custom.ai-assistant.use",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 20
+                        "line": 19
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.collectCandidate": {
+        "/adminapi/v1/custom/ai-assistant/ai/collect-candidate": {
             "post": {
                 "operationId": "aiAssistantCollectCandidate",
                 "tags": [
@@ -24543,12 +24543,12 @@
                     "permission": "custom.ai-assistant.use",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 20
+                        "line": 19
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.candidate": {
+        "/adminapi/v1/custom/ai-assistant/ai/candidate": {
             "get": {
                 "operationId": "aiAssistantCandidate",
                 "tags": [
@@ -24629,12 +24629,12 @@
                     "permission": "custom.ai-assistant.view",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 16
+                        "line": 15
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.decide": {
+        "/adminapi/v1/custom/ai-assistant/ai/decide": {
             "post": {
                 "operationId": "aiAssistantDecide",
                 "tags": [
@@ -24748,12 +24748,12 @@
                     "permission": "custom.ai-assistant.review",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 20
+                        "line": 19
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.resolve": {
+        "/adminapi/v1/custom/ai-assistant/ai/resolve": {
             "post": {
                 "operationId": "aiAssistantResolve",
                 "tags": [
@@ -24851,12 +24851,12 @@
                     "permission": "custom.ai-assistant.view",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 20
+                        "line": 19
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.manualCandidate": {
+        "/adminapi/v1/custom/ai-assistant/ai/manual-candidate": {
             "post": {
                 "operationId": "aiAssistantManualCandidate",
                 "tags": [
@@ -25024,12 +25024,12 @@
                     "permission": "custom.ai-assistant.use",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 20
+                        "line": 19
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.requestStatus": {
+        "/adminapi/v1/custom/ai-assistant/ai/request-status": {
             "get": {
                 "operationId": "aiAssistantRequestStatus",
                 "tags": [
@@ -25172,12 +25172,12 @@
                     "permission": "custom.ai-assistant.view",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 16
+                        "line": 15
                     }
                 }
             }
         },
-        "/adminapi/custom.ai-assistant.candidateLifecycle": {
+        "/adminapi/v1/custom/ai-assistant/ai/candidate-lifecycle": {
             "post": {
                 "operationId": "aiAssistantCandidateLifecycle",
                 "tags": [
@@ -25303,7 +25303,7 @@
                     "permission": "custom.ai-assistant.review",
                     "source": {
                         "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                        "line": 20
+                        "line": 19
                     }
                 }
             }

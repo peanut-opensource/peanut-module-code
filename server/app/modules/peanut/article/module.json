@@ -56,9 +56,6 @@
     "clients": {
       "pc-web": {
         "entry": "pc/modules/peanut-article/contribution.ts"
-      },
-      "uniapp": {
-        "entry": "uniapp/src/modules/peanut-article/contribution.ts"
       }
     }
   },

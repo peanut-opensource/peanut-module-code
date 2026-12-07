@@ -28,7 +28,7 @@ export async function generateText(
     request_id: string;
     text: string;
   }>(() =>
-    axios.post(`${base}generateText`, input, { signal, timeout: 45000 })
+    axios.post(`${base}generate-text`, input, { signal, timeout: 45000 })
   );
   if (
     !Number.isSafeInteger(result?.candidate_id) ||
@@ -47,7 +47,7 @@ export const textRoutes = (
   signal: AbortSignal
 ) =>
   current<{ list: Lookup[]; count: number; page_size: number }>(() =>
-    axios.get(`${base}textRoutes`, {
+    axios.get(`${base}text-routes`, {
       params: { consumer_module: consumer, page },
       signal,
     })

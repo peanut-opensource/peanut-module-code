@@ -3555,7 +3555,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-access.catalog": {
+    "/adminapi/v1/custom/ai-access/catalog/catalog": {
         parameters: {
             query?: never;
             header?: never;
@@ -3572,7 +3572,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-access.save": {
+    "/adminapi/v1/custom/ai-access/catalog/save": {
         parameters: {
             query?: never;
             header?: never;
@@ -3589,7 +3589,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-access.discover": {
+    "/adminapi/v1/custom/ai-access/catalog/discover": {
         parameters: {
             query?: never;
             header?: never;
@@ -3606,7 +3606,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-access.generate": {
+    "/adminapi/v1/custom/ai-access/catalog/generate": {
         parameters: {
             query?: never;
             header?: never;
@@ -3623,7 +3623,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-access.request-status": {
+    "/adminapi/v1/custom/ai-access/catalog/request-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -3640,7 +3640,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.textRoutes": {
+    "/adminapi/v1/custom/ai-assistant/ai/text-routes": {
         parameters: {
             query?: never;
             header?: never;
@@ -3657,7 +3657,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.generateText": {
+    "/adminapi/v1/custom/ai-assistant/ai/generate-text": {
         parameters: {
             query?: never;
             header?: never;
@@ -3674,7 +3674,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.overview": {
+    "/adminapi/v1/custom/ai-assistant/ai/overview": {
         parameters: {
             query?: never;
             header?: never;
@@ -3691,7 +3691,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.list": {
+    "/adminapi/v1/custom/ai-assistant/ai/listing": {
         parameters: {
             query?: never;
             header?: never;
@@ -3708,7 +3708,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.detail": {
+    "/adminapi/v1/custom/ai-assistant/ai/detail": {
         parameters: {
             query?: never;
             header?: never;
@@ -3725,7 +3725,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.history": {
+    "/adminapi/v1/custom/ai-assistant/ai/history": {
         parameters: {
             query?: never;
             header?: never;
@@ -3742,7 +3742,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.lookups": {
+    "/adminapi/v1/custom/ai-assistant/ai/lookups": {
         parameters: {
             query?: never;
             header?: never;
@@ -3759,7 +3759,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.saveConfiguration": {
+    "/adminapi/v1/custom/ai-assistant/ai/save-configuration": {
         parameters: {
             query?: never;
             header?: never;
@@ -3776,7 +3776,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.saveCredential": {
+    "/adminapi/v1/custom/ai-assistant/ai/save-credential": {
         parameters: {
             query?: never;
             header?: never;
@@ -3793,7 +3793,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.configurationState": {
+    "/adminapi/v1/custom/ai-assistant/ai/configuration-state": {
         parameters: {
             query?: never;
             header?: never;
@@ -3810,7 +3810,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.createTask": {
+    "/adminapi/v1/custom/ai-assistant/ai/create-task": {
         parameters: {
             query?: never;
             header?: never;
@@ -3827,7 +3827,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.taskStatus": {
+    "/adminapi/v1/custom/ai-assistant/ai/task-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -3844,7 +3844,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.taskAction": {
+    "/adminapi/v1/custom/ai-assistant/ai/task-action": {
         parameters: {
             query?: never;
             header?: never;
@@ -3861,7 +3861,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.collectCandidate": {
+    "/adminapi/v1/custom/ai-assistant/ai/collect-candidate": {
         parameters: {
             query?: never;
             header?: never;
@@ -3878,7 +3878,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.candidate": {
+    "/adminapi/v1/custom/ai-assistant/ai/candidate": {
         parameters: {
             query?: never;
             header?: never;
@@ -3895,7 +3895,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.decide": {
+    "/adminapi/v1/custom/ai-assistant/ai/decide": {
         parameters: {
             query?: never;
             header?: never;
@@ -3912,7 +3912,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.resolve": {
+    "/adminapi/v1/custom/ai-assistant/ai/resolve": {
         parameters: {
             query?: never;
             header?: never;
@@ -3929,7 +3929,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.manualCandidate": {
+    "/adminapi/v1/custom/ai-assistant/ai/manual-candidate": {
         parameters: {
             query?: never;
             header?: never;
@@ -3946,7 +3946,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.requestStatus": {
+    "/adminapi/v1/custom/ai-assistant/ai/request-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -3963,7 +3963,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-assistant.candidateLifecycle": {
+    "/adminapi/v1/custom/ai-assistant/ai/candidate-lifecycle": {
         parameters: {
             query?: never;
             header?: never;

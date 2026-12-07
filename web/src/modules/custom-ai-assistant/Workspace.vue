@@ -1,10 +1,9 @@
 <template>
   <PageContent class="workspace pa-page-stack">
     <PageHeader>
-      <p class="eyebrow">AI ASSISTANT · 人工制作与采纳</p>
       <h1>{{ names[kind] }}</h1>
       <p class="pa-page-header__description">
-        先配置机构服务和适用模型，再用固定来源制作候选。技术结果、人工采纳与业务审批分别记录。
+        {{ pageDescriptions[kind] }}
       </p>
       <template #actions>
         <el-button :loading="loading" @click="refresh">刷新</el-button>
@@ -13,14 +12,6 @@
         </el-button>
       </template>
     </PageHeader>
-    <nav
-      ><router-link
-        v-for="(name, key) in names"
-        :key="key"
-        :to="'/ai-assistant/' + key"
-        >{{ name }}</router-link
-      ></nav
-    >
     <el-alert
       v-if="overview?.execution.state === 'blocked'"
       type="warning"
@@ -28,7 +19,16 @@
       show-icon
       :title="overview.execution.reason"
     />
-    <section v-if="permissions.configure" class="setup-guide">
+    <el-alert
+      v-if="overview && !originals.available"
+      type="info"
+      :closable="false"
+      title="当前浏览器只读。请通过受信任的 HTTPS 打开此页面，以保存配置、提交或恢复原请求。"
+    />
+    <section
+      v-if="permissions.configure || canConfigSave || canConfigState || canConfigCredential"
+      class="setup-guide pa-page-panel"
+    >
       <strong>本模块设置顺序</strong>
       <p
         >连接保存后单独写入凭据并启用；分别准备模型、模板和路由，再准备制作任务。配置启用不代表提供方已连通或来源授权已接入。</p
@@ -78,15 +78,15 @@
         :closable="false"
         :title="pendingError"
       />
-      <el-table :data="pendingRequests">
+      <el-table class="pa-page-table" :data="pendingRequests">
         <el-table-column label="原请求" min-width="250"
           ><template #default="{ row }"
             ><code>{{ row.id }}</code
             ><p
               >{{ row.endpoint }} · {{ row.kind }} · 对象
-              {{ row.payload.id || '新建' }}</p
+              {{ row.payload?.id || '新建' }}</p
             ><p
-              >原输入摘要 {{ row.digest.slice(0, 16) }} ·
+              >原输入摘要 {{ row.digest?.slice(0, 16) }} ·
               {{ new Date(row.createdAt).toLocaleString() }}</p
             ><el-alert
               v-if="pendingRequests.filter((r) => r.id === row.id).length > 1"
@@ -139,81 +139,96 @@
             >
           </template></el-table-column
         >
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
     </section>
-    <PageToolbar class="filters pa-page-filters" label="AI业务记录查询">
-      <el-input
-        v-model="search"
-        placeholder="业务名称"
-        clearable
-        aria-label="业务名称"
-        @keyup.enter="searchNow"
-      />
-      <el-select
-        v-model="capability"
-        clearable
-        placeholder="制作能力"
-        aria-label="制作能力"
+    <div class="pa-page-panel">
+      <PageToolbar
+        class="filters pa-page-filters pa-page-query"
+        label="AI业务记录查询"
       >
-        <el-option
-          v-for="c in capabilities"
-          :key="c"
-          :value="c"
-          :label="capabilityNames[c]"
+        <el-input
+          v-model="search"
+          placeholder="业务名称"
+          clearable
+          aria-label="业务名称"
+          @keyup.enter="searchNow"
         />
-      </el-select>
-      <el-input
-        v-model="statusFilter"
-        placeholder="状态，可留空"
-        clearable
-        aria-label="状态，可留空"
+        <el-select
+          v-model="capability"
+          clearable
+          placeholder="制作能力"
+          aria-label="制作能力"
+        >
+          <el-option
+            v-for="c in capabilities"
+            :key="c"
+            :value="c"
+            :label="capabilityNames[c]"
+          />
+        </el-select>
+        <el-input
+          v-model="statusFilter"
+          placeholder="状态，可留空"
+          clearable
+          aria-label="状态，可留空"
+        />
+        <div class="pa-page-filters__actions">
+          <el-button @click="searchNow">查询</el-button>
+        </div>
+      </PageToolbar>
+      <el-empty
+        v-if="!loading && !rows.length"
+        :description="
+          kind === 'task'
+            ? '当前范围没有真实任务。请先建立并分别启用连接、模型、模板和路由。'
+            : '当前范围没有记录。目录登记不代表已有账号、额度或模型开通。'
+        "
       />
-      <el-button @click="searchNow">查询</el-button>
-    </PageToolbar>
-    <el-empty
-      v-if="!loading && !rows.length"
-      :description="
-        kind === 'task'
-          ? '当前范围没有真实任务。请先建立并分别启用连接、模型、模板和路由。'
-          : '当前范围没有记录。目录登记不代表已有账号、额度或模型开通。'
-      "
-    />
-    <el-table v-else v-loading="loading" :data="rows" @row-click="openDetail"
-      ><el-table-column prop="id" label="编号" width="85" /><el-table-column
-        prop="title"
-        label="业务名称"
-        min-width="200"
-      /><el-table-column label="状态" width="190"
-        ><template #default="{ row }"
-          ><el-tag>{{ stateNames[row.status] || row.status }}</el-tag></template
-        ></el-table-column
-      ><el-table-column
-        prop="version"
-        label="修订"
-        width="80"
-      /><el-table-column
-        v-if="kind === 'usage'"
-        label="真实用量来源"
-        min-width="260"
-        ><template #default="{ row }"
-          >{{ display(row.details.usage)
-          }}<p>请求额度：{{ display(row.details.quota) }}</p></template
-        ></el-table-column
-      ><el-table-column label="办理" width="100"
-        ><template #default="{ row }"
-          ><el-button link type="primary" @click.stop="openDetail(row)"
-            >查看</el-button
-          ></template
-        ></el-table-column
-      ></el-table
-    >
-    <el-pagination
-      v-model:current-page="page"
-      :total="total"
-      :page-size="30"
-      layout="total,prev,pager,next"
-      @current-change="refresh"
-    />
+      <el-table
+        v-else
+        v-loading="loading"
+        class="pa-page-table"
+        :data="rows"
+        @row-click="openDetail"
+        ><el-table-column prop="id" label="编号" width="85" /><el-table-column
+          prop="title"
+          label="业务名称"
+          min-width="200"
+        /><el-table-column label="状态" width="190"
+          ><template #default="{ row }"
+            ><el-tag>{{ stateNames[row.status] || row.status }}</el-tag></template
+          ></el-table-column
+        ><el-table-column
+          prop="version"
+          label="修订"
+          width="80"
+        /><el-table-column
+          v-if="kind === 'usage'"
+          label="真实用量来源"
+          min-width="260"
+          ><template #default="{ row }"
+            >{{ display(row.details?.usage)
+            }}<p>请求额度：{{ display(row.details?.quota) }}</p></template
+          ></el-table-column
+        ><el-table-column label="办理" width="100"
+          ><template #default="{ row }"
+            ><el-button link type="primary" @click.stop="openDetail(row)"
+              >查看</el-button
+            ></template
+          ></el-table-column
+        >
+        <template #empty><el-empty :image-size="64" /></template>
+      </el-table
+      >
+      <el-pagination
+        v-model:current-page="page"
+        :total="total"
+        :page-size="30"
+        layout="total,prev,pager,next"
+        @current-change="refresh"
+      />
+    </div>
     <el-alert
       v-if="kind === 'usage'"
       :closable="false"
@@ -235,12 +250,12 @@
           >编号 {{ selected.id }} · 修订 {{ selected.version }} ·
           {{ stateNames[selected.status] || selected.status }}</p
         >
-        <div class="actions" v-if="!taskPage && permissions.configure"
-          ><el-button @click="openForm(selected)">修订配置</el-button
-          ><el-button @click="openAction('enable')">启用</el-button
-          ><el-button @click="openAction('disable')">停用</el-button
+        <div v-if="!taskPage && (canConfigSave || canConfigState || canConfigCredential)" class="actions"
+          ><el-button v-if="canConfigSave" @click="openForm(selected)">修订配置</el-button
+          ><el-button v-if="canConfigState" @click="openAction('enable')">启用</el-button
+          ><el-button v-if="canConfigState" @click="openAction('disable')">停用</el-button
           ><el-button
-            v-if="kind === 'connection'"
+            v-if="kind === 'connection' && canConfigCredential"
             @click="openAction('credential')"
             >写入/轮换凭据</el-button
           ></div
@@ -267,8 +282,8 @@
               >刷新执行实况</el-button
             ><el-button
               v-if="
-                permissions.use &&
-                permissions.task_manage &&
+                canTaskTransition &&
+                permissions.task_cancel &&
                 api.canCancelTask(selected)
               "
               @click="openAction('cancel')"
@@ -279,8 +294,8 @@
               }}</el-button
             ><el-button
               v-if="
-                permissions.use &&
-                permissions.task_manage &&
+                canTaskTransition &&
+                permissions.task_retry &&
                 selected.native_task &&
                 ['dead', 'cancelled'].includes(selected.native_task.status) &&
                 !selected.details.collection_claim
@@ -288,12 +303,12 @@
               @click="openAction('retry')"
               >本人重新授权恢复</el-button
             ><el-button
-              v-if="permissions.use && selected.details.stage === 'sending'"
+              v-if="canTaskTransition && selected.details.stage === 'sending'"
               @click="openAction('observeUnknown')"
               >核对中断并登记未知</el-button
             ><el-button
               v-if="
-                permissions.use &&
+                canTaskTransition &&
                 selected.details.stage === 'provider_pending' &&
                 selected.native_task?.status === 'succeeded'
               "
@@ -301,7 +316,7 @@
               >按真实服务方ID核对结果</el-button
             ><el-button
               v-if="
-                permissions.use &&
+                canTaskManual &&
                 selected.native_task &&
                 !['queued', 'running'].includes(selected.native_task.status) &&
                 !selected.details.fixed_result &&
@@ -316,7 +331,7 @@
               >人工提供候选（非服务方回执）</el-button
             ><el-button
               v-if="
-                permissions.use &&
+                canTaskCollect &&
                 selected.details.stage === 'candidate' &&
                 !selected.details.collection_claim &&
                 selected.native_task?.status === 'succeeded'
@@ -330,7 +345,7 @@
               >比较来源与候选</el-button
             ><el-button
               v-if="
-                permissions.review &&
+                canTaskDecide &&
                 ['ready_for_review', 'returned'].includes(selected.status)
               "
               type="primary"
@@ -338,24 +353,24 @@
               >人工接受候选</el-button
             ><el-button
               v-if="
-                permissions.review && selected.status === 'ready_for_review'
+                canTaskDecide && selected.status === 'ready_for_review'
               "
               @click="openAction('return')"
               >退回候选</el-button
             ><el-button
-              v-if="permissions.review && selected.status === 'accepted'"
+              v-if="canTaskCandidateState && selected.status === 'accepted'"
               @click="openAction('withdraw')"
               >撤回采纳</el-button
             ><el-button
               v-if="
-                permissions.review &&
+                canTaskCandidateState &&
                 ['accepted', 'acceptance_withdrawn'].includes(selected.status)
               "
               @click="openAction('rework')"
               >撤回旧采纳并登记重做</el-button
             ><el-button
               v-if="
-                permissions.review &&
+                canTaskCandidateState &&
                 [
                   'accepted',
                   'acceptance_withdrawn',
@@ -367,7 +382,7 @@
             ><el-button
               v-if="
                 kind === 'task' &&
-                permissions.use &&
+                canTaskCreate &&
                 selected.status === 'rework_required'
               "
               @click="beginReworkTask"
@@ -420,8 +435,8 @@
           </el-timeline-item></el-timeline
         ><el-button
           v-if="selected.history_next_before_id"
-          @click="older"
           :loading="olderBusy"
+          @click="older"
           >继续读取较早记录</el-button
         >
       </template></el-drawer
@@ -614,9 +629,9 @@
             ><el-button
               v-if="routes.length < routesCount"
               link
-              @click="moreRoutes"
               :loading="lookupBusy"
               :disabled="lookupBusy"
+              @click="moreRoutes"
               >继续读取路由</el-button
             ></el-form-item
           >
@@ -663,9 +678,15 @@
         </template> </el-form
       ><template #footer
         ><el-button @click="formVisible = false">关闭</el-button
-        ><el-button :loading="busy" type="primary" @click="submitForm">{{
-          kind === 'task' ? '固定来源并提交任务' : '保存真实配置'
-        }}</el-button></template
+        ><el-button
+          :disabled="!originals.available"
+          :loading="busy"
+          type="primary"
+          @click="submitForm"
+          >{{
+            kind === 'task' ? '固定来源并提交任务' : '保存真实配置'
+          }}</el-button
+        ></template
       ></el-dialog
     >
     <el-dialog
@@ -715,12 +736,12 @@
                 v-model="manualFile"
                 readonly
                 placeholder="选择当前真实File" /><FilePicker
+                :key="actionIntent?.requestId"
                 :type="
                   manualType === 'image' ? 10 : manualType === 'video' ? 20 : 30
                 "
                 :limit="1"
-                v-on="manualFileListeners()"
-                :key="actionIntent?.requestId" /></div></template
+                v-on="manualFileListeners()" /></div></template
           ><template v-if="action === 'supersede'"
             ><el-form-item label="另一已采纳任务编号"
               ><el-input-number
@@ -754,7 +775,11 @@
         ></template
       ><template #footer
         ><el-button @click="actionVisible = false">关闭</el-button
-        ><el-button :loading="busy" type="primary" @click="submitAction"
+        ><el-button
+          :disabled="!originals.available"
+          :loading="busy"
+          type="primary"
+          @click="submitAction"
           >确认办理</el-button
         ></template
       ></el-dialog
@@ -860,25 +885,36 @@
     </el-dialog>
   </PageContent>
 </template>
+
 <script setup lang="ts">
   import { PageContent, PageHeader, PageToolbar } from '@peanut-admin/ui-vue';
   import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
-  import {
-    RequestLane,
-    type PendingRequest,
-    type MutationEndpoint,
-  } from './request-recovery';
-  import { useOriginalRequests } from './use-original-requests';
   import { useRoute, useRouter } from 'vue-router';
   import { registerTenantDisposer } from '@peanut-admin/vue';
   import { getSessionSnapshot } from '@/utils/auth';
-  import * as api from './api';
+  import { hasMenuAction } from '@/hooks/permission';
   import FilePicker from '@/components/file-picker/index.vue';
-  import EnabledConfigSelect from './EnabledConfigSelect.vue';
   import type { FileRecord } from '@/modules/peanut-file/api';
+  import * as api from './api';
+  import EnabledConfigSelect from './EnabledConfigSelect.vue';
+  import useOriginalRequests from './use-original-requests';
+  import {
+    type PendingRequest,
+    type MutationEndpoint,
+  } from './request-recovery';
+  import RequestLane from './request-lane';
   import type { BusinessRecord, Comparison, Lookup, Overview } from './api';
-  const route = useRoute(),
-    router = useRouter();
+
+  const route = useRoute();
+  const router = useRouter();
+  const pageDescriptions: Record<string, string> = {
+    connection: '配置制作任务使用的机构 AI 服务连接。',
+    model: '维护可用于制作任务的模型及其能力。',
+    route: '为不同制作能力配置模型、连接和调用次序。',
+    template: '维护制作任务使用的提示词模板。',
+    task: '跟踪基于固定来源创建的候选内容和人工采纳状态。',
+    usage: '查询真实执行产生的 AI 用量台账。',
+  };
   const names: Record<string, string> = {
     connection: 'AI连接',
     model: '模型目录',
@@ -902,23 +938,23 @@
     openai_transcription: 'OpenAI Transcription（实际文件）',
     gemini_video: 'Gemini Interactions视频（inline）',
   };
-  const capabilities = ['text', 'image', 'speech', 'transcription', 'video'],
-    protocols = Object.keys(protocolNames),
-    voices = [
-      'alloy',
-      'ash',
-      'ballad',
-      'coral',
-      'echo',
-      'fable',
-      'onyx',
-      'nova',
-      'sage',
-      'shimmer',
-      'verse',
-      'marin',
-      'cedar',
-    ];
+  const capabilities = ['text', 'image', 'speech', 'transcription', 'video'];
+  const protocols = Object.keys(protocolNames);
+  const voices = [
+    'alloy',
+    'ash',
+    'ballad',
+    'coral',
+    'echo',
+    'fable',
+    'onyx',
+    'nova',
+    'sage',
+    'shimmer',
+    'verse',
+    'marin',
+    'cedar',
+  ];
   const stateNames: Record<string, string> = {
     disabled: '停用',
     enabled: '启用',
@@ -983,39 +1019,86 @@
     rework: '撤回旧采纳并登记重做',
     supersede: '显式替代旧采纳',
   };
-  const kind = computed(() => String(route.meta.kind || 'task')),
-    taskPage = computed(() => ['task', 'usage'].includes(kind.value));
-  const rows = ref<BusinessRecord[]>([]),
-    selected = ref<BusinessRecord | null>(null),
-    overview = ref<Overview | null>(null),
-    comparison = ref<Comparison | null>(null);
-  const permissions = computed(() => overview.value?.permissions || {}),
-    canCreate = computed(() =>
-      kind.value === 'task'
-        ? permissions.value.use
-        : kind.value !== 'usage' && permissions.value.configure
-    );
-  const loading = ref(false),
-    busy = ref(false),
-    drawer = ref(false),
-    formVisible = ref(false),
-    actionVisible = ref(false),
-    editing = ref(false);
-  const error = ref(''),
-    detailError = ref(''),
-    formError = ref(''),
-    search = ref(''),
-    statusFilter = ref(''),
-    capability = ref(''),
-    page = ref(1),
-    total = ref(0),
-    action = ref(''),
-    reason = ref(''),
-    credential = ref(''),
-    recoveryKey = ref('');
-  const form = reactive<Record<string, string>>({}),
-    numbers = reactive<Record<string, number | undefined>>({}),
-    flags = reactive<Record<string, boolean>>({});
+  const kind = computed(() => String(route.meta.kind || 'task'));
+  const taskPage = computed(() => ['task', 'usage'].includes(kind.value));
+  const rows = ref<BusinessRecord[]>([]);
+  const selected = ref<BusinessRecord | null>(null);
+  const overview = ref<Overview | null>(null);
+  const comparison = ref<Comparison | null>(null);
+  const permissions = computed(() => overview.value?.permissions || {});
+  const canAction = (actionKey: string, legacyPermission: string) =>
+    hasMenuAction(actionKey, route.path, legacyPermission);
+  const canConfigSave = computed(
+    () =>
+      !taskPage.value &&
+      canAction(
+        `custom.ai-assistant.${kind.value}.save`,
+        'custom.ai-assistant.configure'
+      )
+  );
+  const canConfigState = computed(
+    () =>
+      !taskPage.value &&
+      canAction(
+        `custom.ai-assistant.${kind.value}.state`,
+        'custom.ai-assistant.configure'
+      )
+  );
+  const canConfigCredential = computed(
+    () =>
+      kind.value === 'connection' &&
+      canAction(
+        'custom.ai-assistant.connection.credential',
+        'custom.ai-assistant.configure'
+      )
+  );
+  const canTaskCreate = computed(() =>
+    canAction('custom.ai-assistant.task.create', 'custom.ai-assistant.use')
+  );
+  const canTaskTransition = computed(() =>
+    canAction('custom.ai-assistant.task.transition', 'custom.ai-assistant.use')
+  );
+  const canTaskCollect = computed(() =>
+    canAction('custom.ai-assistant.task.collect', 'custom.ai-assistant.use')
+  );
+  const canTaskManual = computed(() =>
+    canAction('custom.ai-assistant.task.manual', 'custom.ai-assistant.use')
+  );
+  const canTaskDecide = computed(() =>
+    canAction('custom.ai-assistant.task.decide', 'custom.ai-assistant.review')
+  );
+  const canTaskCandidateState = computed(() =>
+    canAction(
+      'custom.ai-assistant.task.candidate-state',
+      'custom.ai-assistant.review'
+    )
+  );
+  const canCreate = computed(() =>
+    kind.value === 'task'
+      ? canTaskCreate.value
+      : kind.value !== 'usage' && canConfigSave.value
+  );
+  const loading = ref(false);
+  const busy = ref(false);
+  const drawer = ref(false);
+  const formVisible = ref(false);
+  const actionVisible = ref(false);
+  const editing = ref(false);
+  const error = ref('');
+  const detailError = ref('');
+  const formError = ref('');
+  const search = ref('');
+  const statusFilter = ref('');
+  const capability = ref('');
+  const page = ref(1);
+  const total = ref(0);
+  const action = ref('');
+  const reason = ref('');
+  const credential = ref('');
+  const recoveryKey = ref('');
+  const form = reactive<Record<string, string>>({});
+  const numbers = reactive<Record<string, number | undefined>>({});
+  const flags = reactive<Record<string, boolean>>({});
   const manualLabels: Record<string, string> = {
     text: '人工文字候选',
     transcript: '人工转写正文',
@@ -1023,76 +1106,35 @@
     audio: 'WAV音频',
     video: 'MP4视频',
   };
-  const manualType = ref(''),
-    manualText = ref(''),
-    manualFile = ref('');
-  const replacementTaskId = ref<number>(),
-    replacementTask = ref<BusinessRecord | null>(null),
-    replacementBusy = ref(false);
-  function manualFileListeners() {
-    const intent = actionIntent.value;
-    return {
-      select: (_urls: unknown, files: FileRecord[]) => {
-        if (
-          intent &&
-          actionIntent.value === intent &&
-          intent.modal === modalEpoch &&
-          intent.generation === sessionGeneration() &&
-          !actionFrozen.value
-        )
-          pickManual(files);
-      },
-    };
-  }
-  function recoveryFileListeners() {
-    const target = recoveryTarget.value,
-      modal = recoveryEpoch,
-      generation = recoveryGeneration;
-    return {
-      select: (_urls: unknown, files: FileRecord[]) => {
-        if (
-          target &&
-          recoveryTarget.value === target &&
-          modal === recoveryEpoch &&
-          generation === sessionGeneration() &&
-          recoveryVisible.value &&
-          files[0]?.file_key
-        )
-          recoveryFile.value = files[0].file_key;
-      },
-    };
-  }
-  function pickManual(files: FileRecord[]) {
-    const key = files[0]?.file_key;
-    if (!key) {
-      formError.value = '所选文件缺少真实稳定key';
-      return;
-    }
-    manualFile.value = key;
-  }
-  const routes = ref<Lookup[]>([]),
-    routesCount = ref(0);
-  let routesPage = 1,
-    routesSearch = '';
+  const manualType = ref('');
+  const manualText = ref('');
+  const manualFile = ref('');
+  const replacementTaskId = ref<number>();
+  const replacementTask = ref<BusinessRecord | null>(null);
+  const replacementBusy = ref(false);
+  const routes = ref<Lookup[]>([]);
+  const routesCount = ref(0);
+  let routesPage = 1;
+  let routesSearch = '';
   const sessionGeneration = () => getSessionSnapshot().generation;
   const originals = useOriginalRequests();
-  const pendingRequests = originals.requests,
-    pendingError = originals.recoveryError,
-    pendingRunning = originals.running,
-    pendingStopping = originals.stopping;
-  const listLane = new RequestLane(sessionGeneration),
-    detailLane = new RequestLane(sessionGeneration),
-    statusLane = new RequestLane(sessionGeneration),
-    historyLane = new RequestLane(sessionGeneration),
-    compareLane = new RequestLane(sessionGeneration),
-    lookupLane = new RequestLane(sessionGeneration),
-    previewLane = new RequestLane(sessionGeneration);
-  let viewEpoch = 0,
-    modalEpoch = 0,
-    detailEpoch = 0,
-    recoveryEpoch = 0;
-  let overviewGeneration: number | null = null,
-    recoveryGeneration: number | null = null;
+  const pendingRequests = originals.requests;
+  const pendingError = originals.recoveryError;
+  const pendingRunning = originals.running;
+  const pendingStopping = originals.stopping;
+  const listLane = new RequestLane(sessionGeneration);
+  const detailLane = new RequestLane(sessionGeneration);
+  const statusLane = new RequestLane(sessionGeneration);
+  const historyLane = new RequestLane(sessionGeneration);
+  const compareLane = new RequestLane(sessionGeneration);
+  const lookupLane = new RequestLane(sessionGeneration);
+  const previewLane = new RequestLane(sessionGeneration);
+  let viewEpoch = 0;
+  let modalEpoch = 0;
+  let detailEpoch = 0;
+  let recoveryEpoch = 0;
+  let overviewGeneration: number | null = null;
+  let recoveryGeneration: number | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   type FormIntent = {
     kind: string;
@@ -1112,16 +1154,16 @@
     modal: number;
     generation: number;
   };
-  const formIntent = ref<FormIntent | null>(null),
-    actionIntent = ref<ActionIntent | null>(null);
-  const formFrozen = ref<PendingRequest | null>(null),
-    actionFrozen = ref<PendingRequest | null>(null);
-  const recoveryVisible = ref(false),
-    recoveryTarget = ref<PendingRequest | null>(null),
-    recoverySecret = ref(''),
-    recoveryFile = ref('');
-  const lookupBusy = ref(false),
-    olderBusy = ref(false);
+  const formIntent = ref<FormIntent | null>(null);
+  const actionIntent = ref<ActionIntent | null>(null);
+  const formFrozen = ref<PendingRequest | null>(null);
+  const actionFrozen = ref<PendingRequest | null>(null);
+  const recoveryVisible = ref(false);
+  const recoveryTarget = ref<PendingRequest | null>(null);
+  const recoverySecret = ref('');
+  const recoveryFile = ref('');
+  const lookupBusy = ref(false);
+  const olderBusy = ref(false);
   const pendingLabels: Record<string, string> = {
     prepared: '原输入已保存，待核对',
     unknown: '结果未知，保留原请求',
@@ -1130,27 +1172,12 @@
   };
   const display = (v: unknown) =>
     typeof v === 'string' ? v : JSON.stringify(v, null, 2);
-  function currentOwner() {
-    if (
-      overviewGeneration !== null &&
-      overviewGeneration !== sessionGeneration()
-    ) {
-      clear();
-      error.value = '登录身份已切换，请重新加载当前成员后办理。';
-      return false;
-    }
-    if (!overview.value || overviewGeneration === null) {
-      error.value = '请先加载当前实际成员，再办理或恢复原请求。';
-      return false;
-    }
-    return true;
-  }
   function clear() {
-    viewEpoch++;
-    modalEpoch++;
-    detailEpoch++;
-    recoveryEpoch++;
-    for (const lane of [
+    viewEpoch += 1;
+    modalEpoch += 1;
+    detailEpoch += 1;
+    recoveryEpoch += 1;
+    [
       listLane,
       detailLane,
       statusLane,
@@ -1158,8 +1185,7 @@
       compareLane,
       lookupLane,
       previewLane,
-    ])
-      lane.cancel();
+    ].forEach((lane) => lane.cancel());
     if (timer) clearTimeout(timer);
     timer = undefined;
     originals.clearView();
@@ -1176,9 +1202,9 @@
     routesCount.value = 0;
     routesSearch = '';
     routesPage = 1;
-    for (const key of Object.keys(form)) delete form[key];
-    for (const key of Object.keys(numbers)) delete numbers[key];
-    for (const key of Object.keys(flags)) delete flags[key];
+    Object.keys(form).forEach((key) => delete form[key]);
+    Object.keys(numbers).forEach((key) => delete numbers[key]);
+    Object.keys(flags).forEach((key) => delete flags[key]);
     drawer.value = false;
     formVisible.value = false;
     actionVisible.value = false;
@@ -1201,8 +1227,64 @@
     detailError.value = '';
     formError.value = '';
   }
+  function pickManual(files: FileRecord[]) {
+    const key = files[0]?.file_key;
+    if (!key) {
+      formError.value = '所选文件缺少真实稳定key';
+      return;
+    }
+    manualFile.value = key;
+  }
+  function currentOwner() {
+    if (
+      overviewGeneration !== null &&
+      overviewGeneration !== sessionGeneration()
+    ) {
+      clear();
+      error.value = '登录身份已切换，请重新加载当前成员后办理。';
+      return false;
+    }
+    if (!overview.value || overviewGeneration === null) {
+      error.value = '请先加载当前实际成员，再办理或恢复原请求。';
+      return false;
+    }
+    return true;
+  }
+  function manualFileListeners() {
+    const intent = actionIntent.value;
+    return {
+      select: (_urls: unknown, files: FileRecord[]) => {
+        if (
+          intent &&
+          actionIntent.value === intent &&
+          intent.modal === modalEpoch &&
+          intent.generation === sessionGeneration() &&
+          !actionFrozen.value
+        )
+          pickManual(files);
+      },
+    };
+  }
+  function recoveryFileListeners() {
+    const target = recoveryTarget.value;
+    const modal = recoveryEpoch;
+    const generation = recoveryGeneration;
+    return {
+      select: (_urls: unknown, files: FileRecord[]) => {
+        if (
+          target &&
+          recoveryTarget.value === target &&
+          modal === recoveryEpoch &&
+          generation === sessionGeneration() &&
+          recoveryVisible.value &&
+          files[0]?.file_key
+        )
+          recoveryFile.value = files[0].file_key;
+      },
+    };
+  }
   const unregister = registerTenantDisposer(
-    'custom.ai-assistant:' + crypto.randomUUID(),
+    `custom.ai-assistant:${crypto.randomUUID()}`,
     clear
   );
   onBeforeUnmount(() => {
@@ -1215,9 +1297,9 @@
       overviewGeneration !== sessionGeneration()
     )
       clear();
-    const ticket = listLane.start(),
-      view = viewEpoch,
-      currentKind = kind.value;
+    const ticket = listLane.start();
+    const view = viewEpoch;
+    const currentKind = kind.value;
     loading.value = true;
     error.value = '';
     try {
@@ -1259,59 +1341,14 @@
     });
     page.value = 1;
   }
-  async function openDetail(row: BusinessRecord) {
-    if (!currentOwner()) return;
-    modalEpoch++;
-    recoveryEpoch++;
-    formVisible.value = false;
-    actionVisible.value = false;
-    recoveryVisible.value = false;
-    credential.value = '';
-    recoverySecret.value = '';
-    busy.value = false;
-    const ticket = detailLane.start(),
-      view = viewEpoch,
-      detail = ++detailEpoch,
-      currentKind = taskPage.value ? 'task' : kind.value;
-    statusLane.cancel();
-    historyLane.cancel();
-    compareLane.cancel();
-    previewLane.cancel();
-    if (timer) clearTimeout(timer);
-    timer = undefined;
-    drawer.value = true;
-    selected.value = null;
-    comparison.value = null;
-    detailError.value = '';
-    olderBusy.value = false;
-    try {
-      const d = await api.detail(currentKind, row.id, ticket.signal);
-      if (
-        !detailLane.current(ticket) ||
-        view !== viewEpoch ||
-        detail !== detailEpoch
-      )
-        return;
-      selected.value = d;
-      if (currentKind === 'task' && permissions.value.task_read)
-        void refreshTask();
-    } catch (e) {
-      if (
-        detailLane.current(ticket) &&
-        view === viewEpoch &&
-        detail === detailEpoch
-      )
-        detailError.value = e instanceof Error ? e.message : '详情读取失败';
-    }
-  }
   async function refreshTask() {
     if (!currentOwner()) return;
     const r = selected.value;
     if (!r) return;
-    const ticket = statusLane.start(),
-      view = viewEpoch,
-      detail = detailEpoch,
-      id = r.id;
+    const ticket = statusLane.start();
+    const view = viewEpoch;
+    const detail = detailEpoch;
+    const { id } = r;
     try {
       const d = await api.status(id, ticket.signal);
       if (
@@ -1334,7 +1371,7 @@
             view === viewEpoch &&
             detail === detailEpoch
           )
-            void refreshTask();
+            refreshTask();
         }, 3000);
       }
     } catch (e) {
@@ -1346,16 +1383,61 @@
         detailError.value = e instanceof Error ? e.message : '任务读取失败';
     }
   }
+  async function openDetail(row: BusinessRecord) {
+    if (!currentOwner()) return;
+    modalEpoch += 1;
+    recoveryEpoch += 1;
+    formVisible.value = false;
+    actionVisible.value = false;
+    recoveryVisible.value = false;
+    credential.value = '';
+    recoverySecret.value = '';
+    busy.value = false;
+    const ticket = detailLane.start();
+    const view = viewEpoch;
+    detailEpoch += 1;
+    const detail = detailEpoch;
+    const currentKind = taskPage.value ? 'task' : kind.value;
+    statusLane.cancel();
+    historyLane.cancel();
+    compareLane.cancel();
+    previewLane.cancel();
+    if (timer) clearTimeout(timer);
+    timer = undefined;
+    drawer.value = true;
+    selected.value = null;
+    comparison.value = null;
+    detailError.value = '';
+    olderBusy.value = false;
+    try {
+      const d = await api.detail(currentKind, row.id, ticket.signal);
+      if (
+        !detailLane.current(ticket) ||
+        view !== viewEpoch ||
+        detail !== detailEpoch
+      )
+        return;
+      selected.value = d;
+      if (currentKind === 'task' && permissions.value.task_read) refreshTask();
+    } catch (e) {
+      if (
+        detailLane.current(ticket) &&
+        view === viewEpoch &&
+        detail === detailEpoch
+      )
+        detailError.value = e instanceof Error ? e.message : '详情读取失败';
+    }
+  }
   async function older() {
     if (!currentOwner()) return;
     const r = selected.value;
     if (!r?.history_next_before_id || olderBusy.value) return;
-    const ticket = historyLane.start(),
-      view = viewEpoch,
-      detail = detailEpoch,
-      id = r.id,
-      cursor = r.history_next_before_id,
-      currentKind = taskPage.value ? 'task' : kind.value;
+    const ticket = historyLane.start();
+    const view = viewEpoch;
+    const detail = detailEpoch;
+    const { id } = r;
+    const cursor = r.history_next_before_id;
+    const currentKind = taskPage.value ? 'task' : kind.value;
     olderBusy.value = true;
     try {
       const p = await api.history(currentKind, id, cursor, ticket.signal);
@@ -1390,15 +1472,59 @@
     const id = Number(value);
     return Number.isSafeInteger(id) ? id : undefined;
   }
+  async function searchRoutes(q: string) {
+    if (!currentOwner()) return;
+    const ticket = lookupLane.start();
+    const view = viewEpoch;
+    const modal = modalEpoch;
+    routesSearch = q;
+    routesPage = 1;
+    lookupBusy.value = true;
+    routes.value = [];
+    routesCount.value = 0;
+    try {
+      const p = await api.lookups('route', 'use', ticket.signal, q, 1);
+      if (
+        !lookupLane.current(ticket) ||
+        view !== viewEpoch ||
+        modal !== modalEpoch
+      )
+        return;
+      routes.value = p.list;
+      routesCount.value = p.count;
+    } catch (e) {
+      if (
+        lookupLane.current(ticket) &&
+        view === viewEpoch &&
+        modal === modalEpoch
+      )
+        formError.value = e instanceof Error ? e.message : '获准路由读取失败';
+    } finally {
+      if (
+        lookupLane.current(ticket) &&
+        view === viewEpoch &&
+        modal === modalEpoch
+      )
+        lookupBusy.value = false;
+    }
+  }
+  function applyFields(values: Record<string, unknown>) {
+    Object.entries(values).forEach(([key, value]) => {
+      if (typeof value === 'string') form[key] = value;
+      else if (typeof value === 'number') numbers[key] = value;
+      else if (typeof value === 'boolean') flags[key] = value;
+    });
+  }
   function openForm(row?: BusinessRecord) {
     if (!currentOwner()) return;
     const currentKind = kind.value;
+    modalEpoch += 1;
     formIntent.value = {
       kind: currentKind,
       ...(row ? { id: row.id, version: row.version } : {}),
       requestId: crypto.randomUUID(),
       view: viewEpoch,
-      modal: ++modalEpoch,
+      modal: modalEpoch,
       generation: sessionGeneration(),
     };
     actionVisible.value = false;
@@ -1439,60 +1565,19 @@
       supports_background: false,
       confirm_possible_duplicate_cost: false,
     });
-    if (row)
-      for (const [key, value] of Object.entries(row.details)) {
-        if (typeof value === 'string') form[key] = value;
-        else if (typeof value === 'number') numbers[key] = value;
-        else if (typeof value === 'boolean') flags[key] = value;
-      }
+    if (row) applyFields(row.details);
     formError.value = '';
     formVisible.value = true;
-    if (kind.value === 'task') void searchRoutes('');
-  }
-  async function searchRoutes(q: string) {
-    if (!currentOwner()) return;
-    const ticket = lookupLane.start(),
-      view = viewEpoch,
-      modal = modalEpoch;
-    routesSearch = q;
-    routesPage = 1;
-    lookupBusy.value = true;
-    routes.value = [];
-    routesCount.value = 0;
-    try {
-      const p = await api.lookups('route', 'use', ticket.signal, q, 1);
-      if (
-        !lookupLane.current(ticket) ||
-        view !== viewEpoch ||
-        modal !== modalEpoch
-      )
-        return;
-      routes.value = p.list;
-      routesCount.value = p.count;
-    } catch (e) {
-      if (
-        lookupLane.current(ticket) &&
-        view === viewEpoch &&
-        modal === modalEpoch
-      )
-        formError.value = e instanceof Error ? e.message : '获准路由读取失败';
-    } finally {
-      if (
-        lookupLane.current(ticket) &&
-        view === viewEpoch &&
-        modal === modalEpoch
-      )
-        lookupBusy.value = false;
-    }
+    if (kind.value === 'task') searchRoutes('');
   }
   async function moreRoutes() {
     if (!currentOwner()) return;
     if (lookupBusy.value || routes.value.length >= routesCount.value) return;
-    const ticket = lookupLane.start(),
-      view = viewEpoch,
-      modal = modalEpoch,
-      q = routesSearch,
-      next = routesPage + 1;
+    const ticket = lookupLane.start();
+    const view = viewEpoch;
+    const modal = modalEpoch;
+    const q = routesSearch;
+    const next = routesPage + 1;
     lookupBusy.value = true;
     try {
       const p = await api.lookups('route', 'use', ticket.signal, q, next);
@@ -1648,8 +1733,8 @@
     }
   }
   async function loadReplacementTask() {
-    const intent = actionIntent.value,
-      id = replacementTaskId.value;
+    const intent = actionIntent.value;
+    const id = replacementTaskId.value;
     if (
       !currentOwner() ||
       !intent ||
@@ -1686,7 +1771,7 @@
       return;
     const row = selected.value;
     if (!row || row.status !== 'rework_required') return;
-    const source = row.details.source;
+    const { source } = row.details;
     if (!source || typeof source !== 'object' || Array.isArray(source)) return;
     const fixed = source as Record<string, unknown>;
     if (
@@ -1706,7 +1791,7 @@
       return;
     }
     openForm();
-    form.title = (row.title + ' · 重做').slice(0, 200);
+    form.title = `${row.title} · 重做`.slice(0, 200);
     form.consumer_module = row.details.consumer_module;
     numbers.document_id = fixed.document_id;
     numbers.revision_id = fixed.revision_id;
@@ -1742,13 +1827,14 @@
       detailError.value = '无法确定本任务的候选类型，请刷新任务后重试。';
       return;
     }
+    modalEpoch += 1;
     actionIntent.value = {
       kind: taskPage.value ? 'task' : kind.value,
       row: JSON.parse(JSON.stringify(row)) as BusinessRecord,
       name,
       requestId: crypto.randomUUID(),
       view: viewEpoch,
-      modal: ++modalEpoch,
+      modal: modalEpoch,
       generation: sessionGeneration(),
     };
     formVisible.value = false;
@@ -1783,13 +1869,13 @@
     try {
       let record = actionFrozen.value;
       if (!record) {
-        const r = intent.row,
-          name = intent.name;
-        let endpoint: MutationEndpoint,
-          data: Record<string, unknown> = {
-            id: r.id,
-            request_id: intent.requestId,
-          };
+        const r = intent.row;
+        const { name } = intent;
+        let endpoint: MutationEndpoint;
+        let data: Record<string, unknown> = {
+          id: r.id,
+          request_id: intent.requestId,
+        };
         if (name === 'credential') {
           endpoint = 'saveCredential';
           secret = credential.value;
@@ -1899,8 +1985,8 @@
       return;
     }
     recoveryGeneration = sessionGeneration();
-    recoveryEpoch++;
-    modalEpoch++;
+    recoveryEpoch += 1;
+    modalEpoch += 1;
     formVisible.value = false;
     actionVisible.value = false;
     busy.value = false;
@@ -1916,10 +2002,10 @@
   }
   async function checkOriginal(record: PendingRequest, retry = false) {
     if (!currentOwner()) return;
-    const view = viewEpoch,
-      generation = sessionGeneration(),
-      target = recoveryTarget.value,
-      recoveryModal = recoveryEpoch;
+    const view = viewEpoch;
+    const generation = sessionGeneration();
+    const target = recoveryTarget.value;
+    const recoveryModal = recoveryEpoch;
     if (
       retry &&
       (recoveryGeneration !== generation ||
@@ -1928,8 +2014,8 @@
         !recoveryVisible.value)
     )
       return;
-    let secret = retry ? recoverySecret.value : '',
-      file = retry ? recoveryFile.value : '';
+    let secret = retry ? recoverySecret.value : '';
+    let file = retry ? recoveryFile.value : '';
     if (retry) recoverySecret.value = '';
     try {
       const outcome = await originals.run(
@@ -1954,8 +2040,8 @@
           kind.value === record.kind ||
           (taskPage.value && record.kind === 'task')
         ) {
-          const completedModal = modalEpoch,
-            completedDetail = detailEpoch;
+          const completedModal = modalEpoch;
+          const completedDetail = detailEpoch;
           await refresh();
           if (
             generation === sessionGeneration() &&
@@ -1975,18 +2061,11 @@
       file = '';
     }
   }
-  function applyFields(values: Record<string, unknown>) {
-    for (const [key, value] of Object.entries(values)) {
-      if (typeof value === 'string') form[key] = value;
-      else if (typeof value === 'number') numbers[key] = value;
-      else if (typeof value === 'boolean') flags[key] = value;
-    }
-  }
   async function releaseOriginal(record: PendingRequest) {
     if (!currentOwner()) return;
-    const view = viewEpoch,
-      generation = sessionGeneration(),
-      modal = modalEpoch;
+    const view = viewEpoch;
+    const generation = sessionGeneration();
+    const modal = modalEpoch;
     try {
       const outcome = await originals.release(record);
       if (
@@ -2038,8 +2117,8 @@
           modal !== modalEpoch
         )
           return;
-        const opening = openDetail(row),
-          expectedModal = modalEpoch;
+        const opening = openDetail(row);
+        const expectedModal = modalEpoch;
         await opening;
         if (
           generation !== sessionGeneration() ||
@@ -2048,18 +2127,17 @@
           selected.value?.id !== row.id
         )
           return;
-        const name =
-          record.endpoint === 'saveCredential'
-            ? 'credential'
-            : record.endpoint === 'configurationState' ||
-              record.endpoint === 'taskAction' ||
-              record.endpoint === 'candidateLifecycle'
-            ? String(p.action)
-            : record.endpoint === 'manualCandidate'
-            ? 'manual'
-            : record.endpoint === 'collectCandidate'
-            ? 'collect'
-            : String(p.decision);
+        let name: string;
+        if (record.endpoint === 'saveCredential') name = 'credential';
+        else if (
+          ['configurationState', 'taskAction', 'candidateLifecycle'].includes(
+            record.endpoint
+          )
+        )
+          name = String(p.action);
+        else if (record.endpoint === 'manualCandidate') name = 'manual';
+        else if (record.endpoint === 'collectCandidate') name = 'collect';
+        else name = String(p.decision);
         openAction(name);
         reason.value = String(p.reason || '');
         if (
@@ -2083,10 +2161,10 @@
     if (!currentOwner()) return;
     const r = selected.value;
     if (!r) return;
-    const ticket = compareLane.start(),
-      view = viewEpoch,
-      detail = detailEpoch,
-      id = r.id;
+    const ticket = compareLane.start();
+    const view = viewEpoch;
+    const detail = detailEpoch;
+    const { id } = r;
     comparison.value = null;
     detailError.value = '';
     try {
@@ -2113,10 +2191,10 @@
     if (!currentOwner()) return;
     const r = selected.value;
     if (!r) return;
-    const ticket = previewLane.start(),
-      view = viewEpoch,
-      detail = detailEpoch,
-      id = r.id;
+    const ticket = previewLane.start();
+    const view = viewEpoch;
+    const detail = detailEpoch;
+    const { id } = r;
     try {
       const result = await api.resolve(id, operation, ticket.signal);
       if (
@@ -2126,16 +2204,16 @@
         selected.value?.id !== id
       )
         return;
-      const d = result.delivery,
-        url =
-          typeof result.url === 'string'
-            ? result.url
-            : d &&
-              typeof d === 'object' &&
-              'url' in d &&
-              typeof d.url === 'string'
-            ? d.url
-            : null;
+      const d = result.delivery;
+      let url = typeof result.url === 'string' ? result.url : null;
+      if (
+        url === null &&
+        d &&
+        typeof d === 'object' &&
+        'url' in d &&
+        typeof d.url === 'string'
+      )
+        url = d.url;
       if (!url)
         throw new Error(
           String(result.reason || result.status || '当前文件交付不可用')
@@ -2162,18 +2240,18 @@
       statusFilter.value = String(route.query.status || '');
       capability.value = String(route.query.capability || '');
       page.value = 1;
-      const view = viewEpoch,
-        generation = sessionGeneration(),
-        id = positiveQueryId(route.query.task_id),
-        isTask = taskPage.value;
-      void refresh().then(() => {
+      const view = viewEpoch;
+      const generation = sessionGeneration();
+      const id = positiveQueryId(route.query.task_id);
+      const isTask = taskPage.value;
+      refresh().then(() => {
         if (
           generation === sessionGeneration() &&
           view === viewEpoch &&
           isTask &&
           id
         )
-          void openDetail({ id } as BusinessRecord);
+          openDetail({ id } as BusinessRecord);
       });
     },
     { immediate: true }
@@ -2186,13 +2264,13 @@
   });
   watch(recoveryVisible, (v) => {
     if (!v) {
-      recoveryEpoch++;
+      recoveryEpoch += 1;
       recoverySecret.value = '';
     }
   });
   watch(drawer, (v) => {
     if (!v) {
-      detailEpoch++;
+      detailEpoch += 1;
       detailLane.cancel();
       statusLane.cancel();
       historyLane.cancel();
@@ -2206,35 +2284,17 @@
     }
   });
 </script>
+
 <style scoped>
   .workspace {
     min-width: 0;
     color: var(--el-text-color-primary);
   }
-  .eyebrow {
-    font-size: 12px;
-    letter-spacing: 0.12em;
-    color: var(--el-text-color-secondary);
-  }
-  nav,
   .actions {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
     margin: 20px 0;
-  }
-  .workspace > nav {
-    margin: 0;
-  }
-  nav a {
-    padding: 9px 15px;
-    border-radius: 8px;
-    background: var(--el-color-primary-light-9);
-    color: var(--el-color-primary);
-    text-decoration: none;
-  }
-  .router-link-active {
-    background: var(--el-color-primary-light-8);
   }
   .filters .el-input,
   .filters .el-select {
@@ -2242,12 +2302,6 @@
   }
   .workspace > .el-alert {
     margin: 0;
-  }
-  .setup-guide {
-    padding: 16px 20px;
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 8px;
-    background: var(--el-bg-color-overlay);
   }
   .setup-guide p {
     margin: 8px 0;
@@ -2281,9 +2335,6 @@
     border: 1px solid var(--el-border-color-lighter);
     border-radius: 8px;
     background: var(--el-bg-color-overlay);
-  }
-  p {
-    line-height: 1.7;
   }
   details {
     margin: 14px 0;

@@ -17,7 +17,7 @@ const locks: RequestLocks = {
       throw new Error(
         '当前浏览器缺少原生请求恢复锁，尚未发送；请使用支持Web Locks的Admin浏览器'
       );
-    return navigator.locks.request('custom-ai-assistant:' + key, work);
+    return navigator.locks.request(`custom-ai-assistant:${key}`, work);
   },
 };
 function sessionStamp() {
@@ -26,14 +26,19 @@ function sessionStamp() {
   if (!session) throw new Error('原生SESSION身份未就绪，尚未发送');
   return { session, generation: getSessionSnapshot().generation };
 }
-export function useOriginalRequests() {
-  const requests = ref<PendingRequest[]>([]),
-    recoveryError = ref(''),
-    running = ref<Record<string, boolean>>({}),
-    stopping = ref<Record<string, boolean>>({});
-  let store: OriginalRequestStore | null = null,
-    stamp: ReturnType<typeof sessionStamp> | null = null,
-    epoch = 0;
+export default function useOriginalRequests() {
+  const available =
+    typeof navigator !== 'undefined' &&
+    !!navigator.locks &&
+    typeof crypto !== 'undefined' &&
+    !!crypto.subtle;
+  const requests = ref<PendingRequest[]>([]);
+  const recoveryError = ref('');
+  const running = ref<Record<string, boolean>>({});
+  const stopping = ref<Record<string, boolean>>({});
+  let store: OriginalRequestStore | null = null;
+  let stamp: ReturnType<typeof sessionStamp> | null = null;
+  let epoch = 0;
   const sequences = new Map<string, number>();
   const controllers = new Map<string, AbortController>();
   const stoppedMessage =
@@ -47,8 +52,8 @@ export function useOriginalRequests() {
     }
   };
   function clearView() {
-    epoch++;
-    for (const controller of controllers.values()) controller.abort();
+    epoch += 1;
+    controllers.forEach((controller) => controller.abort());
     controllers.clear();
     store = null;
     stamp = null;
@@ -71,6 +76,10 @@ export function useOriginalRequests() {
     }
   }
   async function bind(overview: Overview, expectedGeneration: number) {
+    if (!available) {
+      clearView();
+      return;
+    }
     const captured = sessionStamp();
     if (captured.generation !== expectedGeneration)
       throw new Error('身份已切换，旧成员概览不能绑定当前请求空间');
@@ -181,8 +190,8 @@ export function useOriginalRequests() {
     controller.abort();
   }
   async function release(record: PendingRequest) {
-    const c = current(),
-      outcome = await run(record, false);
+    const c = current();
+    const outcome = await run(record, false);
     if (outcome.state === 'applied') return outcome;
     if (outcome.state !== 'rejected')
       throw new Error(
@@ -205,6 +214,7 @@ export function useOriginalRequests() {
     );
   }
   return {
+    available,
     requests,
     recoveryError,
     running,

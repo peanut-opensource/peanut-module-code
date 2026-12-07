@@ -11,7 +11,7 @@
 
 ## 其他模块如何调用
 
-编辑器在当前成员确认后提交本次输入的主题、提纲和获准路由。HTTP 入口是 `POST /adminapi/custom.ai-assistant.generateText`。有写稿权限的文章模块可以在可信租户会话中调用相同的导出契约。
+编辑器在当前成员确认后提交本次输入的主题、提纲和获准路由。HTTP 入口是 `POST /adminapi/v1/custom/ai-assistant/ai/generate-text`。有写稿权限的文章模块可以在可信租户会话中调用相同的导出契约。
 
 ```php
 $result = app()->make(\Custom\Modules\AiAssistant\Contract\AiTextGeneration::class)

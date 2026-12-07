@@ -28,6 +28,16 @@ final readonly class AiAccess
     {
         return $this->authorization->decide($c, $this->authorization->principal($c), $key)->allowed;
     }
+    public function permitsTask(TenantContext $c, string $action): bool
+    {
+        return \PeanutAdmin\Modules\Task\Contract\TaskJobService::permits($this->authorization, $c, $action);
+    }
+
+    public function permitsEndpoint(TenantContext $c, string $method, string $path, string $legacy): bool
+    {
+        return $this->authorization->allowsEndpoint($c, $this->authorization->principal($c), $method, $path, $legacy);
+    }
+
     /** @param array<string,string> $keys @return array<string,bool> */
     public function permissions(TenantContext $c, array $keys): array
     {
@@ -38,6 +48,22 @@ final readonly class AiAccess
     public function query(TenantContext $c, string $kind, string $op = 'view'): BaseQuery
     {
         $this->authorize($c, $op);
+        return $this->scopedQuery($c, $kind, $op);
+    }
+
+    public function candidateTask(TenantContext $c, int $id, bool $view): GenerationTask
+    {
+        $op = $view ? 'view' : 'use';
+        if (!$this->permitsEndpoint($c, $view ? 'GET' : 'POST',
+            '/adminapi/v1/custom/ai-assistant/ai/' . ($view ? 'candidate' : 'collect-candidate'), 'custom.ai-assistant.' . $op)) {
+            throw BusinessException::forbidden('AI_PERMISSION_DENIED', '无权访问该候选文档');
+        }
+        return $this->scopedQuery($c, 'task', $op)->where('id', $id)->find()
+            ?? throw BusinessException::notFound('AI_NOT_FOUND', '记录不存在或超出当前范围');
+    }
+
+    private function scopedQuery(TenantContext $c, string $kind, string $op): BaseQuery
+    {
         $model = $kind === 'task' ? GenerationTask::class : Configuration::class;
         $q = $model::where('tenant_id', $c->tenantId);
         if ($kind !== 'task') {

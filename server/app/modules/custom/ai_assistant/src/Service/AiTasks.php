@@ -165,6 +165,7 @@ final readonly class AiTasks
     private function commandLocked(TenantContext $c, int $id, string $action, ?int $jobRevision, string $request, ?array $prepared, ?int $taskVersion): array
     {
         return Db::transaction(function () use ($c, $id, $action, $jobRevision, $request, $prepared, $taskVersion): array {
+            $management = in_array($action, ['retry', 'cancel'], true) ? $this->nativeContext($c, $action) : null;
             $commandInput = $taskVersion === null ? [$jobRevision] : [$jobRevision,$taskVersion];
             if ($saved = $this->access->replay($c, 'task', $id, $action, $request, $commandInput, 'use')) {
                 return $saved;
@@ -175,7 +176,6 @@ final readonly class AiTasks
                 throw BusinessException::conflict('AI_COLLECTION_IN_PROGRESS', '候选已开始领取；沿原领取请求恢复，不能改写其任务');
             }
             if (!$r->job_key) {
-                $this->nativeContext($c, 'manage'); // Preparation cancellation retains the existing native management permission.
                 if ($action !== 'cancel' || $jobRevision !== null || $taskVersion === null || $r->status !== 'preparing'
                     || !in_array($d['stage'], ['preparing','prepared'], true) || isset($d['attempt_started_at']) || isset($d['provider_id'])) {
                     throw BusinessException::conflict('AI_TASK_NOT_QUEUED', '未排队任务须按当前业务版本取消准备');
@@ -196,7 +196,7 @@ final readonly class AiTasks
                 throw BusinessException::conflict('AI_TASK_ALREADY_QUEUED', '任务已排队，请刷新后使用真实原生任务修订');
             }
             if ($action === 'cancel') {
-                $manage = $this->nativeContext($c, 'manage');
+                $manage = $management;
                 try {
                     $job = $this->native->jobs()->cancel($manage, $r->job_key, $jobRevision);
                 } catch (TaskJobException $error) {
@@ -243,7 +243,7 @@ final readonly class AiTasks
                 }
                 $r->actor_binding = AiAccess::json(self::actor($c));
                 $r->save();
-                $job = $this->native->jobs()->retry($this->nativeContext($c, 'manage'), $r->job_key, $jobRevision);
+                $job = $this->native->jobs()->retry($management, $r->job_key, $jobRevision);
                 if ($prepared !== null) {
                     if (isset($d['source_authorization'])) {
                         $this->sources->revokeAuthorization($c, $d['source_authorization']);
@@ -295,11 +295,10 @@ final readonly class AiTasks
     }
     public function nativeContext(TenantContext $c, string $operation): AuthorizedOperationContext
     {
-        $key = $operation === 'read' ? 'peanut.task.jobs.read' : 'peanut.task.jobs.manage';
-        if (!$this->access->permission($c, $key)) {
+        if (!$this->access->permitsTask($c, $operation)) {
             throw BusinessException::forbidden('AI_NATIVE_TASK_PERMISSION_DENIED', '需要原生任务查看或管理权限');
         }
-        return AuthorizedOperationContext::fromDecision(AuthorizationDecision::allow($c, TaskJobService::RESOURCE_KEY, $operation, [], AiAccess::hash([$c->tenantId,$c->memberId,$c->authorizationRevision,$operation])));
+        return AuthorizedOperationContext::fromDecision(AuthorizationDecision::allow($c, TaskJobService::RESOURCE_KEY, $operation === 'read' ? 'read' : 'manage', [], AiAccess::hash([$c->tenantId,$c->memberId,$c->authorizationRevision,$operation])));
     }
     public static function actor(TenantContext $c): array
     {

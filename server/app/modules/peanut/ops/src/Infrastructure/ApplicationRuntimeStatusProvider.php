@@ -177,8 +177,28 @@ final readonly class ApplicationRuntimeStatusProvider implements RuntimeStatusPr
             ];
         }
 
+        $gitPath = $this->projectRoot . '/.git';
+        $hasGit = file_exists($gitPath) || is_link($gitPath);
+        $receiptPath = $this->projectRoot . '/DEPLOYMENT_RECEIPT.json';
+        if (!$hasGit && !file_exists($receiptPath) && !is_link($receiptPath)) {
+            $lockPath = $this->projectRoot . '/server/composer.lock';
+            if (!is_file($lockPath)) {
+                throw new \RuntimeException('OPS_RELEASE_IDENTITY_UNAVAILABLE');
+            }
+            return [
+                'commit' => null,
+                'tree' => null,
+                'release_key' => null,
+                'built_at' => $this->builtAt($lockPath),
+                'repository_clean' => null,
+            ];
+        }
+
         $metadata = $this->releaseMetadata();
-        if (file_exists($this->projectRoot . '/.git')) {
+        if ($hasGit) {
+            if (!is_readable($gitPath) || $this->git(['rev-parse', '--show-toplevel']) !== realpath($this->projectRoot)) {
+                throw new \RuntimeException('OPS_RELEASE_IDENTITY_UNAVAILABLE');
+            }
             $commit = $this->git(['rev-parse', 'HEAD']);
             $tree = $this->git(['rev-parse', 'HEAD^{tree}']);
             // The fixed deployment-staged target is operational evidence, not
@@ -235,8 +255,9 @@ final readonly class ApplicationRuntimeStatusProvider implements RuntimeStatusPr
         $receipt = is_string($raw) ? json_decode($raw, true, 512, JSON_THROW_ON_ERROR) : null;
         if (is_array($receipt) && ($receipt['protocol'] ?? null) === 'peanut.product-git-deployment.v1') {
             $path = $this->deploymentReceiptPath();
+            $stat = stat($path);
             if (!in_array(realpath($this->projectRoot), ['/', '/run/peanut-owner'], true)
-                || fileowner($path) !== 0 || (fileperms($path) & 0777) !== 0444
+                || $stat === false || $stat['uid'] !== 0 || $stat['nlink'] !== 1 || ($stat['mode'] & 0777) !== 0444
                 || array_keys($receipt) !== ['protocol', 'target', 'application', 'edition', 'compose_project', 'release']
                 || $receipt['target'] !== 'production'
                 || !is_string($receipt['application']) || $receipt['application'] !== ($metadata['application_identity'] ?? null)
@@ -247,7 +268,8 @@ final readonly class ApplicationRuntimeStatusProvider implements RuntimeStatusPr
                 || !is_string($metadata['instance_version'] ?? null)
                 || ($receipt['release']['tag'] !== null && ($receipt['release']['tag'] !== 'v' . $metadata['instance_version']
                     || $receipt['release']['tag'] !== $this->releaseKey($metadata)))
-                || !is_string($receipt['release']['commit']) || !is_string($receipt['release']['tree'])) {
+                || !is_string($receipt['release']['commit']) || preg_match('/^[a-f0-9]{40}$/D', $receipt['release']['commit']) !== 1
+                || !is_string($receipt['release']['tree']) || preg_match('/^[a-f0-9]{40}$/D', $receipt['release']['tree']) !== 1) {
                 throw new \RuntimeException('OPS_RELEASE_IDENTITY_UNAVAILABLE');
             }
             return $receipt + ['overlay' => null];
@@ -356,7 +378,11 @@ final readonly class ApplicationRuntimeStatusProvider implements RuntimeStatusPr
 
     private function serverReleaseAvailable(): bool
     {
-        $path = $this->projectRoot . '/server/.peanut/release-identity.json';
+        $directory = $this->projectRoot . '/server/.peanut';
+        if ((file_exists($directory) || is_link($directory)) && (!is_dir($directory) || !is_executable($directory))) {
+            throw new \RuntimeException('OPS_RELEASE_IDENTITY_UNAVAILABLE');
+        }
+        $path = $directory . '/release-identity.json';
         return file_exists($path) || is_link($path);
     }
 

@@ -75,10 +75,10 @@ export type SavePayload = {
 };
 
 export const getCatalog = () =>
-  axios.get<Catalog>('/adminapi/custom.ai-access.catalog');
+  axios.get<Catalog>('/adminapi/v1/custom/ai-access/catalog/catalog');
 
 export const saveConfig = (payload: SavePayload) =>
-  axios.post('/adminapi/custom.ai-access.save', payload);
+  axios.post('/adminapi/v1/custom/ai-access/catalog/save', payload);
 
 export interface RemoteModel {
   id: string;
@@ -86,7 +86,7 @@ export interface RemoteModel {
 }
 
 export const discoverModels = (provider: string, credential: string) =>
-  axios.post<{ items: RemoteModel[] }>('/adminapi/custom.ai-access.discover', {
+  axios.post<{ items: RemoteModel[] }>('/adminapi/v1/custom/ai-access/catalog/discover', {
     provider,
     credential,
   });
@@ -116,11 +116,11 @@ export interface GenerationResult {
 }
 
 export const generate = (payload: GenerationRequest) =>
-  axios.post<GenerationResult>('/adminapi/custom.ai-access.generate', payload, {
+  axios.post<GenerationResult>('/adminapi/v1/custom/ai-access/catalog/generate', payload, {
     timeout: 135000,
   });
 
 export const requestStatus = (requestKey: string) =>
-  axios.get<Receipt>('/adminapi/custom.ai-access.request-status', {
+  axios.get<Receipt>('/adminapi/v1/custom/ai-access/catalog/request-status', {
     params: { request_key: requestKey },
   });

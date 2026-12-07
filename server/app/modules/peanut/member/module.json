@@ -34,9 +34,6 @@
     "clients": {
       "pc-web": {
         "entry": "pc/modules/peanut-member/contribution.ts"
-      },
-      "uniapp": {
-        "entry": "uniapp/src/modules/peanut-member/contribution.ts"
       }
     }
   },

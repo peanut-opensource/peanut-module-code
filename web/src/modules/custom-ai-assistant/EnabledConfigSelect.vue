@@ -50,11 +50,12 @@
     </p>
   </div>
 </template>
+
 <script setup lang="ts">
   import { onBeforeUnmount, onMounted, ref } from 'vue';
   import { registerTenantDisposer } from '@peanut-admin/vue';
   import { getSessionSnapshot } from '@/utils/auth';
-  import { RequestLane } from './request-recovery';
+  import RequestLane from './request-lane';
   import { lookups, type Lookup } from './api';
 
   const props = defineProps<{
@@ -70,7 +71,7 @@
   const loading = ref(false);
   const error = ref('');
   const available = ref(true);
-  const generation = getSessionSnapshot().generation;
+  const { generation } = getSessionSnapshot();
   const lane = new RequestLane(() => getSessionSnapshot().generation);
   let query = '';
   let page = 0;
@@ -83,7 +84,7 @@
     error.value = '会话已改变，请重新进入配置表单。';
   }
   const unregister = registerTenantDisposer(
-    'custom.ai-assistant.selector:' + crypto.randomUUID(),
+    `custom.ai-assistant.selector:${crypto.randomUUID()}`,
     close
   );
   async function load(more: boolean) {
@@ -118,14 +119,15 @@
       page = next;
     } catch (cause) {
       if (lane.current(ticket) && available.value)
-        error.value = cause instanceof Error ? cause.message : '获准配置读取失败';
+        error.value =
+          cause instanceof Error ? cause.message : '获准配置读取失败';
     } finally {
       if (lane.current(ticket) && available.value) loading.value = false;
     }
   }
   function search(value: string) {
     query = value;
-    void load(false);
+    load(false);
   }
   onMounted(() => load(false));
   onBeforeUnmount(() => {
@@ -133,6 +135,7 @@
     unregister();
   });
 </script>
+
 <style scoped>
   .config-select {
     width: 100%;

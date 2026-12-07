@@ -81,10 +81,12 @@ function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
   if (typeof value === 'object' && value !== null) {
     const out: Record<string, unknown> = Object.create(null);
-    for (const key of Object.keys(value).sort()) {
-      if (secretKey.test(key)) throw new Error('AI_PENDING_SECRET_FORBIDDEN');
-      out[key] = canonical((value as Record<string, unknown>)[key]);
-    }
+    Object.keys(value)
+      .sort()
+      .forEach((key) => {
+        if (secretKey.test(key)) throw new Error('AI_PENDING_SECRET_FORBIDDEN');
+        out[key] = canonical((value as Record<string, unknown>)[key]);
+      });
     return out;
   }
   throw new Error('AI_PENDING_PAYLOAD_INVALID');
@@ -128,8 +130,8 @@ export function conflictKey(
   payload: Record<string, unknown>
 ): string {
   return typeof payload.id === 'number'
-    ? kind + ':' + payload.id
-    : endpoint + ':create:' + kind;
+    ? `${kind}:${payload.id}`
+    : `${endpoint}:create:${kind}`;
 }
 export function isBusinessResult(value: unknown, id?: number): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -169,7 +171,12 @@ export async function lifecycleInputFingerprint(
     typeof p.reason !== 'string'
   )
     throw new Error('原采纳操作输入不完整，原UUID继续保留。');
-  const reason = p.reason.replace(/^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g, '');
+  const phpTrim = ' \t\n\r\0\x0B';
+  let start = 0;
+  let end = p.reason.length;
+  while (start < end && phpTrim.includes(p.reason[start])) start += 1;
+  while (end > start && phpTrim.includes(p.reason[end - 1])) end -= 1;
+  const reason = p.reason.slice(start, end);
   if (!reason || Array.from(p.reason).length > 4000)
     throw new Error('原采纳依据无法核实，原UUID继续保留。');
   const replacementId =
@@ -234,94 +241,13 @@ export function receiptMatches(
   );
 }
 /** Observes the same native axios adapter/transform chain; auth and refresh stay with the host. */
-export class ResponseEvidence {
-  private last: RejectionEvidence | null = null;
-  sent() {
-    this.last = null;
-  }
-  start() {
-    this.last = null;
-  }
-  capture(body: unknown, status: unknown) {
-    this.last = null;
-    if (
-      typeof status !== 'number' ||
-      status < 400 ||
-      status >= 500 ||
-      status === 401 ||
-      !body ||
-      typeof body !== 'object' ||
-      Array.isArray(body)
-    )
-      return;
-    const b = body as Record<string, unknown>,
-      data = b.data;
-    if (
-      !Number.isInteger(b.code) ||
-      b.code !== status * 100 ||
-      typeof b.msg !== 'string' ||
-      !data ||
-      typeof data !== 'object' ||
-      Array.isArray(data)
-    )
-      return;
-    const code = (data as Record<string, unknown>).error_code;
-    if (
-      typeof code !== 'string' ||
-      !/^([A-Z][A-Z0-9]*_)+[A-Z0-9]+$/.test(code) ||
-      /(UNKNOWN|BUSY|IN_PROGRESS|OUTCOME_UNCONFIRMED)/.test(code)
-    )
-      return;
-    this.last = {
-      httpStatus: status,
-      apiCode: b.code as number,
-      errorCode: code,
-    };
-  }
-  rejection() {
-    return this.last ? { ...this.last } : null;
-  }
-}
-export class NativeCommandFailure extends Error {
-  constructor(message: string, readonly evidence: RejectionEvidence | null) {
-    super(message);
-    this.name = 'NativeCommandFailure';
-  }
-}
-export class RequestLane {
-  private sequence = 0;
-  private controller: AbortController | null = null;
-  constructor(private currentGeneration: () => number) {}
-  start() {
-    this.controller?.abort();
-    this.controller = new AbortController();
-    return {
-      sequence: ++this.sequence,
-      signal: this.controller.signal,
-      generation: this.currentGeneration(),
-    };
-  }
-  current(ticket: {
-    sequence: number;
-    signal: AbortSignal;
-    generation: number;
-  }) {
-    return (
-      ticket.sequence === this.sequence &&
-      !ticket.signal.aborted &&
-      ticket.generation === this.currentGeneration()
-    );
-  }
-  cancel() {
-    this.sequence++;
-    this.controller?.abort();
-    this.controller = null;
-  }
-}
 export class OriginalRequestStore {
   readonly key: string;
+
   private raw: string | null = null;
+
   private imports: Record<string, string> = Object.create(null);
+
   constructor(
     private storage: StringStorage,
     readonly scope: RequestScope,
@@ -336,80 +262,76 @@ export class OriginalRequestStore {
       scope.memberId < 1
     )
       throw new Error('AI_PENDING_SESSION_REQUIRED');
-    this.key =
-      'custom.ai-assistant.original.v2:' +
-      scope.tenantId +
-      ':' +
-      scope.memberId;
+    this.key = `custom.ai-assistant.original.v2:${scope.tenantId}:${scope.memberId}`;
   }
+
   private legacyKey(key: string): boolean {
-    const prefix = 'custom.ai-assistant.original.v1:',
-      suffix = ':' + this.scope.tenantId + ':' + this.scope.memberId;
+    const prefix = 'custom.ai-assistant.original.v1:';
+    const suffix = `:${this.scope.tenantId}:${this.scope.memberId}`;
     return (
       key.startsWith(prefix) &&
       key.endsWith(suffix) &&
       key.length > prefix.length + suffix.length
     );
   }
+
   private async decodeRecords(
     value: unknown,
     legacyKey?: string
   ): Promise<PendingRequest[]> {
     if (!Array.isArray(value) || value.length > 300)
       throw new Error('AI_PENDING_STORAGE_INVALID');
-    const out: PendingRequest[] = [];
-    for (const item of value) {
-      if (!item || typeof item !== 'object')
-        throw new Error('AI_PENDING_STORAGE_INVALID');
-      const r = item as PendingRequest;
-      if (
-        r.schema !== 1 ||
-        !r.scope ||
-        !sameScope(r.scope, this.scope) ||
-        typeof r.scope.session !== 'string' ||
-        !r.scope.session ||
-        r.scope.session.length > 256 ||
-        !endpoints.includes(r.endpoint) ||
-        !phases.includes(r.phase) ||
-        !/^[-A-Za-z0-9:_]{1,100}$/.test(r.id) ||
-        r.payload?.request_id !== r.id ||
-        !Number.isSafeInteger(r.createdAt) ||
-        r.createdAt < 1 ||
-        r.attempts < 0 ||
-        !Number.isSafeInteger(r.attempts)
-      )
-        throw new Error('AI_PENDING_STORAGE_INVALID');
-      if (
-        legacyKey !== undefined &&
-        legacyKey !==
-          'custom.ai-assistant.original.v1:' +
-            encodeURIComponent(r.scope.session) +
-            ':' +
-            r.scope.tenantId +
-            ':' +
-            r.scope.memberId
-      )
-        throw new Error('AI_PENDING_LEGACY_OWNER_INVALID');
-      canonical(r.payload);
-      if ((await fingerprint(identity(r))) !== r.digest)
-        throw new Error('AI_PENDING_ORIGINAL_CHANGED');
-      if (
-        r.endpoint === 'saveCredential' &&
-        (!r.secretFingerprint || !/^[a-f0-9]{64}$/.test(r.secretFingerprint))
-      )
-        throw new Error('AI_PENDING_SECRET_PROOF_REQUIRED');
-      if (
-        r.recoveryFileKey &&
-        (!/^file_[a-f0-9]{32}$/.test(r.recoveryFileKey) ||
-          r.endpoint !== 'collectCandidate')
-      )
-        throw new Error('AI_PENDING_RECOVERY_INVALID');
-      if (typeof r.hadUncertain !== 'boolean') r.hadUncertain = true;
-      out.push(JSON.parse(JSON.stringify(r)) as PendingRequest);
-    }
-    return out;
+    return Promise.all(
+      value.map(async (item: unknown) => {
+        if (!item || typeof item !== 'object')
+          throw new Error('AI_PENDING_STORAGE_INVALID');
+        const r = item as PendingRequest;
+        if (
+          r.schema !== 1 ||
+          !r.scope ||
+          !sameScope(r.scope, this.scope) ||
+          typeof r.scope.session !== 'string' ||
+          !r.scope.session ||
+          r.scope.session.length > 256 ||
+          !endpoints.includes(r.endpoint) ||
+          !phases.includes(r.phase) ||
+          !/^[-A-Za-z0-9:_]{1,100}$/.test(r.id) ||
+          r.payload?.request_id !== r.id ||
+          !Number.isSafeInteger(r.createdAt) ||
+          r.createdAt < 1 ||
+          r.attempts < 0 ||
+          !Number.isSafeInteger(r.attempts)
+        )
+          throw new Error('AI_PENDING_STORAGE_INVALID');
+        if (
+          legacyKey !== undefined &&
+          legacyKey !==
+            `custom.ai-assistant.original.v1:${encodeURIComponent(
+              r.scope.session
+            )}:${r.scope.tenantId}:${r.scope.memberId}`
+        )
+          throw new Error('AI_PENDING_LEGACY_OWNER_INVALID');
+        canonical(r.payload);
+        if ((await fingerprint(identity(r))) !== r.digest)
+          throw new Error('AI_PENDING_ORIGINAL_CHANGED');
+        if (
+          r.endpoint === 'saveCredential' &&
+          (!r.secretFingerprint || !/^[a-f0-9]{64}$/.test(r.secretFingerprint))
+        )
+          throw new Error('AI_PENDING_SECRET_PROOF_REQUIRED');
+        if (
+          r.recoveryFileKey &&
+          (!/^file_[a-f0-9]{32}$/.test(r.recoveryFileKey) ||
+            r.endpoint !== 'collectCandidate')
+        )
+          throw new Error('AI_PENDING_RECOVERY_INVALID');
+        if (typeof r.hadUncertain !== 'boolean') r.hadUncertain = true;
+        return JSON.parse(JSON.stringify(r)) as PendingRequest;
+      })
+    );
   }
-  private async merge(
+
+  private static async merge(
     records: PendingRequest[],
     incoming: PendingRequest
   ): Promise<void> {
@@ -453,17 +375,16 @@ export class OriginalRequestStore {
       !incoming.hadUncertain &&
       rejectionEqual;
     same.attempts = Math.max(same.attempts, incoming.attempts);
-    same.hadUncertain = prepared || rejected ? false : true;
-    same.phase = prepared
-      ? 'prepared'
-      : rejected
-      ? 'rejected'
-      : same.phase === 'preparing' || incoming.phase === 'preparing'
-      ? 'preparing'
-      : 'unknown';
+    same.hadUncertain = !(prepared || rejected);
+    if (prepared) same.phase = 'prepared';
+    else if (rejected) same.phase = 'rejected';
+    else if (same.phase === 'preparing' || incoming.phase === 'preparing')
+      same.phase = 'preparing';
+    else same.phase = 'unknown';
     same.recoveryFileKey ||= incoming.recoveryFileKey;
     if (!rejectionEqual) delete same.rejection;
   }
+
   private async read(): Promise<PendingRequest[]> {
     this.raw = this.storage.getItem(this.key);
     if (this.raw !== null && this.raw.length > 4000000)
@@ -482,7 +403,7 @@ export class OriginalRequestStore {
       throw new Error('AI_PENDING_STORAGE_INVALID');
     const records = await this.decodeRecords(envelope.records);
     this.imports = Object.create(null);
-    for (const [key, value] of Object.entries(envelope.imports)) {
+    Object.entries(envelope.imports).forEach(([key, value]) => {
       if (
         !this.legacyKey(key) ||
         typeof value !== 'string' ||
@@ -490,29 +411,33 @@ export class OriginalRequestStore {
       )
         throw new Error('AI_PENDING_LEGACY_INDEX_INVALID');
       this.imports[key] = value;
-    }
+    });
     const keys: string[] = [];
-    for (let index = 0; index < this.storage.length; index++) {
+    for (let index = 0; index < this.storage.length; index += 1) {
       const key = this.storage.key(index);
       if (key && this.legacyKey(key)) keys.push(key);
     }
-    let changed = false;
-    for (const key of keys.sort()) {
+    const changed = await keys.sort().reduce(async (pending, key) => {
+      const imported = await pending;
       const raw = this.storage.getItem(key);
-      if (raw === null) continue;
+      if (raw === null) return imported;
       if (raw.length > 4000000) throw new Error('AI_PENDING_STORAGE_LIMIT');
       const digest = await fingerprint(raw);
-      if (this.imports[key] === digest) continue;
+      if (this.imports[key] === digest) return imported;
       const legacy = await this.decodeRecords(JSON.parse(raw), key);
-      for (const record of legacy) await this.merge(records, record);
+      await legacy.reduce(async (mergePending, record) => {
+        await mergePending;
+        await OriginalRequestStore.merge(records, record);
+      }, Promise.resolve());
       if (this.storage.getItem(key) !== raw)
         throw new Error('AI_PENDING_LEGACY_CHANGED');
       this.imports[key] = digest;
-      changed = true;
-    }
+      return true;
+    }, Promise.resolve(false));
     if (changed) this.write(records);
     return records;
   }
+
   private async matching(
     records: PendingRequest[],
     expected: PendingRequest
@@ -534,14 +459,17 @@ export class OriginalRequestStore {
       throw new Error('AI_PENDING_ORIGINAL_CHANGED');
     return current;
   }
+
   async assertOriginal(record: PendingRequest) {
     return this.locks.run(this.key, async () =>
       this.matching(await this.read(), record)
     );
   }
+
   async list() {
     return this.locks.run(this.key, () => this.read());
   }
+
   async prepare(
     endpoint: MutationEndpoint,
     kind: string,
@@ -551,6 +479,7 @@ export class OriginalRequestStore {
       this.prepareUnlocked(endpoint, kind, payload)
     );
   }
+
   async phase(
     record: PendingRequest,
     phase: RequestPhase,
@@ -562,17 +491,21 @@ export class OriginalRequestStore {
       this.phaseUnlocked(record, phase, rejection, uncertain, firstRejected)
     );
   }
+
   async recoveryFile(record: PendingRequest, key: string) {
     return this.locks.run(this.key, () =>
       this.recoveryFileUnlocked(record, key)
     );
   }
+
   async payload(record: PendingRequest, secret?: string) {
     return this.locks.run(this.key, () => this.payloadUnlocked(record, secret));
   }
+
   async forget(record: PendingRequest) {
     return this.locks.run(this.key, () => this.forgetUnlocked(record));
   }
+
   private write(records: PendingRequest[]) {
     if (records.length > 300) throw new Error('AI_PENDING_STORAGE_LIMIT');
     const raw = JSON.stringify({ schema: 2, records, imports: this.imports });
@@ -584,6 +517,7 @@ export class OriginalRequestStore {
       throw new Error('AI_PENDING_STORAGE_UNCONFIRMED');
     this.raw = raw;
   }
+
   private async prepareUnlocked(
     endpoint: MutationEndpoint,
     kind: string,
@@ -591,22 +525,22 @@ export class OriginalRequestStore {
   ): Promise<PendingRequest> {
     if (!endpoints.includes(endpoint))
       throw new Error('AI_PENDING_ENDPOINT_INVALID');
-    const safe = JSON.parse(JSON.stringify(payload)) as Record<string, unknown>,
-      id = safe.request_id;
+    const safe = JSON.parse(JSON.stringify(payload)) as Record<string, unknown>;
+    const id = safe.request_id;
     if (typeof id !== 'string' || !/^[-A-Za-z0-9:_]{1,100}$/.test(id))
       throw new Error('AI_PENDING_REQUEST_INVALID');
     let proof: string | undefined;
     if (endpoint === 'saveCredential') {
-      const secret = safe.secret;
+      const { secret } = safe;
       if (typeof secret !== 'string' || secret.length < 8)
         throw new Error('请重新输入原凭据');
       proof = await fingerprint([id, 'credential-equality', secret]);
       delete safe.secret;
     }
     canonical(safe);
-    const records = await this.read(),
-      matches = records.filter((r) => r.id === id),
-      existing = matches[0];
+    const records = await this.read();
+    const matches = records.filter((r) => r.id === id);
+    const existing = matches[0];
     if (matches.length > 1)
       throw new Error('同UUID存在多个未确认原请求版本；全部保留，不能覆盖');
     if (existing) {
@@ -646,6 +580,7 @@ export class OriginalRequestStore {
     this.write([...records, r]);
     return r;
   }
+
   private async phaseUnlocked(
     record: PendingRequest,
     phase: RequestPhase,
@@ -653,8 +588,8 @@ export class OriginalRequestStore {
     uncertain = false,
     firstRejected = false
   ): Promise<PendingRequest> {
-    const records = await this.read(),
-      r = await this.matching(records, record);
+    const records = await this.read();
+    const r = await this.matching(records, record);
     if (
       uncertain ||
       phase === 'preparing' ||
@@ -663,22 +598,24 @@ export class OriginalRequestStore {
       r.hadUncertain = true;
     if (firstRejected && rejection && r.attempts === 1) r.hadUncertain = false;
     r.phase = phase;
-    if (phase === 'unknown' && !rejection && !uncertain) r.attempts++;
+    if (phase === 'unknown' && !rejection && !uncertain) r.attempts += 1;
     if (rejection) r.rejection = rejection;
     this.write(records);
     return r;
   }
+
   private async recoveryFileUnlocked(record: PendingRequest, key: string) {
     if (!/^file_[a-f0-9]{32}$/.test(key))
       throw new Error('请选择真实同字节File');
-    const records = await this.read(),
-      r = await this.matching(records, record);
+    const records = await this.read();
+    const r = await this.matching(records, record);
     if (r.endpoint !== 'collectCandidate')
       throw new Error('AI_PENDING_RECOVERY_INVALID');
     r.recoveryFileKey = key;
     this.write(records);
     return r;
   }
+
   private async payloadUnlocked(
     record: PendingRequest,
     secret?: string
@@ -700,6 +637,7 @@ export class OriginalRequestStore {
         : {}),
     };
   }
+
   private async forgetUnlocked(record: PendingRequest) {
     const records = await this.read();
     const current = await this.matching(records, record);

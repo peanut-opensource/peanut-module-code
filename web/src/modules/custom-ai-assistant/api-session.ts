@@ -1,6 +1,6 @@
 import { getSessionSnapshot } from '@/utils/auth';
 
-export const base = '/adminapi/custom.ai-assistant.';
+export const base = '/adminapi/v1/custom/ai-assistant/ai/';
 
 export async function current<T>(work: () => Promise<{ data: T }>): Promise<T> {
   const { generation } = getSessionSnapshot();

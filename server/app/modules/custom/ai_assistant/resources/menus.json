@@ -1,7 +1,19 @@
 [
   {
+    "key": "custom.ai-assistant.group",
+    "parent_key": null,
+    "scope": "tenant",
+    "type": "group",
+    "name": "AI 助手",
+    "icon": "icon-mind-mapping",
+    "sort_order": 600,
+    "client_keys": [
+      "admin-web"
+    ]
+  },
+  {
     "key": "custom.ai-assistant.connection",
-    "parent_key": "core.applications",
+    "parent_key": "custom.ai-assistant.group",
     "scope": "tenant",
     "type": "page",
     "name": "AI连接",
@@ -13,11 +25,12 @@
     "sort_order": 600,
     "client_keys": [
       "admin-web"
-    ]
+    ],
+    "api_bindings": [["GET","/adminapi/v1/custom/ai-assistant/ai/detail"],["GET","/adminapi/v1/custom/ai-assistant/ai/history"],["GET","/adminapi/v1/custom/ai-assistant/ai/listing"],["GET","/adminapi/v1/custom/ai-assistant/ai/lookups"],["GET","/adminapi/v1/custom/ai-assistant/ai/overview"]]
   },
   {
     "key": "custom.ai-assistant.model",
-    "parent_key": "core.applications",
+    "parent_key": "custom.ai-assistant.group",
     "scope": "tenant",
     "type": "page",
     "name": "模型目录",
@@ -29,11 +42,12 @@
     "sort_order": 601,
     "client_keys": [
       "admin-web"
-    ]
+    ],
+    "api_bindings": [["GET","/adminapi/v1/custom/ai-assistant/ai/detail"],["GET","/adminapi/v1/custom/ai-assistant/ai/history"],["GET","/adminapi/v1/custom/ai-assistant/ai/listing"],["GET","/adminapi/v1/custom/ai-assistant/ai/lookups"],["GET","/adminapi/v1/custom/ai-assistant/ai/overview"]]
   },
   {
     "key": "custom.ai-assistant.route",
-    "parent_key": "core.applications",
+    "parent_key": "custom.ai-assistant.group",
     "scope": "tenant",
     "type": "page",
     "name": "能力路由",
@@ -45,11 +59,12 @@
     "sort_order": 602,
     "client_keys": [
       "admin-web"
-    ]
+    ],
+    "api_bindings": [["GET","/adminapi/v1/custom/ai-assistant/ai/detail"],["GET","/adminapi/v1/custom/ai-assistant/ai/history"],["GET","/adminapi/v1/custom/ai-assistant/ai/listing"],["GET","/adminapi/v1/custom/ai-assistant/ai/lookups"],["GET","/adminapi/v1/custom/ai-assistant/ai/overview"]]
   },
   {
     "key": "custom.ai-assistant.template",
-    "parent_key": "core.applications",
+    "parent_key": "custom.ai-assistant.group",
     "scope": "tenant",
     "type": "page",
     "name": "制作模板",
@@ -61,11 +76,12 @@
     "sort_order": 603,
     "client_keys": [
       "admin-web"
-    ]
+    ],
+    "api_bindings": [["GET","/adminapi/v1/custom/ai-assistant/ai/detail"],["GET","/adminapi/v1/custom/ai-assistant/ai/history"],["GET","/adminapi/v1/custom/ai-assistant/ai/listing"],["GET","/adminapi/v1/custom/ai-assistant/ai/lookups"],["GET","/adminapi/v1/custom/ai-assistant/ai/overview"]]
   },
   {
     "key": "custom.ai-assistant.task",
-    "parent_key": "core.applications",
+    "parent_key": "custom.ai-assistant.group",
     "scope": "tenant",
     "type": "page",
     "name": "AI制作任务",
@@ -77,11 +93,12 @@
     "sort_order": 604,
     "client_keys": [
       "admin-web"
-    ]
+    ],
+    "api_bindings": [["GET","/adminapi/v1/custom/ai-assistant/ai/candidate"],["GET","/adminapi/v1/custom/ai-assistant/ai/detail"],["GET","/adminapi/v1/custom/ai-assistant/ai/history"],["GET","/adminapi/v1/custom/ai-assistant/ai/listing"],["GET","/adminapi/v1/custom/ai-assistant/ai/lookups"],["GET","/adminapi/v1/custom/ai-assistant/ai/overview"],["GET","/adminapi/v1/custom/ai-assistant/ai/request-status"],["POST","/adminapi/v1/custom/ai-assistant/ai/resolve"],["GET","/adminapi/v1/custom/ai-assistant/ai/task-status"]]
   },
   {
     "key": "custom.ai-assistant.usage",
-    "parent_key": "core.applications",
+    "parent_key": "custom.ai-assistant.group",
     "scope": "tenant",
     "type": "page",
     "name": "用量台账",
@@ -93,6 +110,24 @@
     "sort_order": 605,
     "client_keys": [
       "admin-web"
-    ]
-  }
+    ],
+    "api_bindings": [["GET","/adminapi/v1/custom/ai-assistant/ai/detail"],["GET","/adminapi/v1/custom/ai-assistant/ai/history"],["GET","/adminapi/v1/custom/ai-assistant/ai/listing"],["GET","/adminapi/v1/custom/ai-assistant/ai/overview"]]
+  },
+  {"key":"custom.ai-assistant.connection.save","parent_key":"custom.ai-assistant.connection","scope":"tenant","type":"action","name":"保存连接配置","required_permission":"custom.ai-assistant.configure","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-assistant/ai/save-configuration"]]},
+  {"key":"custom.ai-assistant.connection.state","parent_key":"custom.ai-assistant.connection","scope":"tenant","type":"action","name":"启用或停用连接配置","required_permission":"custom.ai-assistant.configure","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-assistant/ai/configuration-state"]]},
+  {"key":"custom.ai-assistant.model.save","parent_key":"custom.ai-assistant.model","scope":"tenant","type":"action","name":"保存模型配置","required_permission":"custom.ai-assistant.configure","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-assistant/ai/save-configuration"]]},
+  {"key":"custom.ai-assistant.model.state","parent_key":"custom.ai-assistant.model","scope":"tenant","type":"action","name":"启用或停用模型配置","required_permission":"custom.ai-assistant.configure","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-assistant/ai/configuration-state"]]},
+  {"key":"custom.ai-assistant.route.save","parent_key":"custom.ai-assistant.route","scope":"tenant","type":"action","name":"保存路由配置","required_permission":"custom.ai-assistant.configure","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-assistant/ai/save-configuration"]]},
+  {"key":"custom.ai-assistant.route.state","parent_key":"custom.ai-assistant.route","scope":"tenant","type":"action","name":"启用或停用路由配置","required_permission":"custom.ai-assistant.configure","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-assistant/ai/configuration-state"]]},
+  {"key":"custom.ai-assistant.template.save","parent_key":"custom.ai-assistant.template","scope":"tenant","type":"action","name":"保存模板配置","required_permission":"custom.ai-assistant.configure","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-assistant/ai/save-configuration"]]},
+  {"key":"custom.ai-assistant.template.state","parent_key":"custom.ai-assistant.template","scope":"tenant","type":"action","name":"启用或停用模板配置","required_permission":"custom.ai-assistant.configure","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-assistant/ai/configuration-state"]]},
+  {"key":"custom.ai-assistant.connection.credential","parent_key":"custom.ai-assistant.connection","scope":"tenant","type":"action","name":"保存连接凭据","required_permission":"custom.ai-assistant.configure","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-assistant/ai/save-credential"]]},
+  {"key":"custom.ai-assistant.task.create","parent_key":"custom.ai-assistant.task","scope":"tenant","type":"action","name":"创建 AI 任务","required_permission":"custom.ai-assistant.use","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-assistant/ai/create-task"]]},
+  {"key":"custom.ai-assistant.task.transition","parent_key":"custom.ai-assistant.task","scope":"tenant","type":"action","name":"执行 AI 任务操作","required_permission":"custom.ai-assistant.use","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-assistant/ai/task-action"]]},
+  {"key":"custom.ai-assistant.task.collect","parent_key":"custom.ai-assistant.task","scope":"tenant","type":"action","name":"收集候选结果","required_permission":"custom.ai-assistant.use","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-assistant/ai/collect-candidate"]]},
+  {"key":"custom.ai-assistant.task.manual","parent_key":"custom.ai-assistant.task","scope":"tenant","type":"action","name":"登记人工候选","required_permission":"custom.ai-assistant.use","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-assistant/ai/manual-candidate"]]},
+  {"key":"custom.ai-assistant.task.decide","parent_key":"custom.ai-assistant.task","scope":"tenant","type":"action","name":"采纳或退回候选","required_permission":"custom.ai-assistant.review","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-assistant/ai/decide"]]},
+  {"key":"custom.ai-assistant.task.candidate-state","parent_key":"custom.ai-assistant.task","scope":"tenant","type":"action","name":"撤销、重做或替换候选","required_permission":"custom.ai-assistant.review","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-assistant/ai/candidate-lifecycle"]]},
+  {"key":"custom.ai-assistant.group.text-routes","parent_key":"custom.ai-assistant.group","scope":"tenant","type":"operation","name":"读取可用文本起草路由","required_permission":"custom.ai-assistant.use","client_keys":["admin-web"],"api_bindings":[["GET","/adminapi/v1/custom/ai-assistant/ai/text-routes"]]},
+  {"key":"custom.ai-assistant.group.generate-text","parent_key":"custom.ai-assistant.group","scope":"tenant","type":"action","name":"生成文本草稿","required_permission":"custom.ai-assistant.use","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-assistant/ai/generate-text"]]}
 ]

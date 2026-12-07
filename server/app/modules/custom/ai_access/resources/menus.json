@@ -25,7 +25,8 @@
     "sort_order": 10,
     "client_keys": [
       "admin-web"
-    ]
+    ],
+    "api_bindings": [["GET","/adminapi/v1/custom/ai-access/catalog/catalog"]]
   },
   {
     "key": "custom.ai-access.credentials",
@@ -41,7 +42,8 @@
     "sort_order": 20,
     "client_keys": [
       "admin-web"
-    ]
+    ],
+    "api_bindings": [["GET","/adminapi/v1/custom/ai-access/catalog/catalog"]]
   },
   {
     "key": "custom.ai-access.models",
@@ -57,7 +59,8 @@
     "sort_order": 30,
     "client_keys": [
       "admin-web"
-    ]
+    ],
+    "api_bindings": [["GET","/adminapi/v1/custom/ai-access/catalog/catalog"]]
   },
   {
     "key": "custom.ai-access.test",
@@ -73,6 +76,11 @@
     "sort_order": 40,
     "client_keys": [
       "admin-web"
-    ]
-  }
+    ],
+    "api_bindings": [["POST","/adminapi/v1/custom/ai-access/catalog/generate"],["GET","/adminapi/v1/custom/ai-access/catalog/request-status"]]
+  },
+  {"key":"custom.ai-access.providers.save","parent_key":"custom.ai-access.providers","scope":"tenant","type":"action","name":"保存服务商","required_permission":"custom.ai-access.configure","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-access/catalog/save"]]},
+  {"key":"custom.ai-access.credentials.save","parent_key":"custom.ai-access.credentials","scope":"tenant","type":"action","name":"保存令牌","required_permission":"custom.ai-access.configure","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-access/catalog/save"]]},
+  {"key":"custom.ai-access.models.save","parent_key":"custom.ai-access.models","scope":"tenant","type":"action","name":"保存或导入模型","required_permission":"custom.ai-access.configure","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-access/catalog/save"]]},
+  {"key":"custom.ai-access.models.discover","parent_key":"custom.ai-access.models","scope":"tenant","type":"action","name":"发现远端模型","required_permission":"custom.ai-access.configure","client_keys":["admin-web"],"api_bindings":[["POST","/adminapi/v1/custom/ai-access/catalog/discover"]]}
 ]

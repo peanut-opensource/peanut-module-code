@@ -13,15 +13,15 @@ if (($peanutRouteApplication ?? null) !== 'adminapi') {
 }
 
 Route::group(function (): void {
-    Route::get('custom.ai-access.catalog', [CatalogController::class, 'catalog'])
+    Route::get('v1/custom/ai-access/catalog/catalog', [CatalogController::class, 'catalog'])
         ->option(['peanut_permission' => 'custom.ai-access.view']);
-    Route::post('custom.ai-access.save', [CatalogController::class, 'save'])
+    Route::post('v1/custom/ai-access/catalog/save', [CatalogController::class, 'save'])
         ->option(['peanut_permission' => 'custom.ai-access.configure']);
-    Route::post('custom.ai-access.discover', [CatalogController::class, 'discover'])
+    Route::post('v1/custom/ai-access/catalog/discover', [CatalogController::class, 'discover'])
         ->option(['peanut_permission' => 'custom.ai-access.configure']);
-    Route::post('custom.ai-access.generate', [CatalogController::class, 'generate'])
+    Route::post('v1/custom/ai-access/catalog/generate', [CatalogController::class, 'generate'])
         ->option(['peanut_permission' => 'custom.ai-access.use']);
-    Route::get('custom.ai-access.request-status', [CatalogController::class, 'requestStatus'])
+    Route::get('v1/custom/ai-access/catalog/request-status', [CatalogController::class, 'requestStatus'])
         ->option(['peanut_permission' => 'custom.ai-access.use']);
 })->middleware(LoginMiddleware::class)
     ->middleware(OfficialModuleMiddleware::class, 'custom.ai-access', 'http.admin')
