@@ -28,9 +28,6 @@ const user = reactive({
   accountId: 1,
   tenantName: 'A',
   role: 'admin',
-  authorization_source: undefined as 'direct' | undefined,
-  action_bindings: [],
-  api_access: [] as Array<{ method: string; path: string }>,
   permissions: [
     'peanut.article.list',
     'peanut.article.detail',
@@ -39,11 +36,13 @@ const user = reactive({
   $subscribe: () => () => {},
 });
 vi.mock('@/store', () => ({ useUserStore: () => user }));
-vi.mock('@/core/runtime', () => ({
-  permissionEvaluator: (permissions: ReadonlySet<string>, key: string) =>
-    permissions.has(key),
+vi.mock('@/hooks/permission', () => ({
+  hasPermission: (
+    permission: string,
+    _path: string | undefined,
+    grants = user.permissions
+  ) => grants.includes(permission),
 }));
-vi.mock('@/utils', () => ({ openWindow: vi.fn() }));
 vi.mock('@peanut-admin/ui-vue', () => ({
   PageContent: { template: '<main><slot /></main>' },
   PageHeader: { template: '<header><slot /><slot name="actions" /></header>' },
@@ -53,8 +52,7 @@ vi.mock('@/utils/auth', () => ({
   getSessionSnapshot: () => ({ generation: 1 }),
 }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
-vi.mock('@peanut-admin/vue', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@peanut-admin/vue')>()),
+vi.mock('@peanut-admin/vue', () => ({
   useAsyncAction: () => ({
     loading: ref(false),
     error: ref(''),
@@ -185,9 +183,6 @@ const openEdit = async (
 };
 beforeEach(() => {
   mock.detail.mockReset();
-  mock.list.mockReset();
-  user.authorization_source = undefined;
-  user.api_access = [];
   user.permissions = [
     'peanut.article.list',
     'peanut.article.detail',
@@ -197,39 +192,6 @@ beforeEach(() => {
   mock.detail.mockImplementation(async () => ({ data: { ...mock.row } }));
   mock.list.mockResolvedValue({
     data: { lists: [mock.row], pageNo: 1, pageSize: 15, count: 1 },
-  });
-});
-describe('Article list access', () => {
-  const listPath = '/adminapi/v1/article/article/lists';
-
-  it('loads the direct API grant without a legacy article list permission', async () => {
-    user.authorization_source = 'direct';
-    user.permissions = [];
-    user.api_access = [{ method: 'GET', path: listPath }];
-    const { wrapper } = await render();
-    expect(mock.list).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ page_no: 1 }),
-      expect.any(AbortSignal),
-      false
-    );
-    wrapper.unmount();
-  });
-
-  it('requires the exact direct API grant even with a legacy article list permission', async () => {
-    user.authorization_source = 'direct';
-    user.api_access = [
-      { method: 'POST', path: listPath },
-      { method: 'GET', path: '/adminapi/v1/article/article/recycle-lists' },
-    ];
-    const { wrapper } = await render();
-    expect(mock.list).not.toHaveBeenCalled();
-    wrapper.unmount();
-  });
-
-  it('keeps the list available to a legacy article list permission', async () => {
-    const { wrapper } = await render();
-    expect(mock.list).toHaveBeenCalledTimes(1);
-    wrapper.unmount();
   });
 });
 describe('Article migrated body routing', () => {

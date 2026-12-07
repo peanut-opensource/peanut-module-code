@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ed1591759bae768856f1dc8960bfa81f",
+    "content-hash": "6ab663840fac8ae74b0ee71f9d8ded27",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
@@ -2420,11 +2420,11 @@
         },
         {
             "name": "peanut-business/peanut-article",
-            "version": "1.0.21-rc.23",
+            "version": "1.0.24",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/article",
-                "reference": "6ea32955365b4b97ff18787dccbcdada3c557583"
+                "reference": "9abb9e848057520d9b55f312fb18963f5857fe54"
             },
             "require": {
                 "peanut-admin/core": "^5.1.3-rc.4",
@@ -2776,11 +2776,11 @@
         },
         {
             "name": "peanut-business/peanut-member",
-            "version": "1.0.28-rc.9",
+            "version": "1.0.29",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/member",
-                "reference": "a90e00f81745c1c1cac075ae70ece5ff272e7d09"
+                "reference": "10b0693a25f7b4457d7563a7da1fd8e7ced7fe8c"
             },
             "require": {
                 "firebase/php-jwt": "^7.1",
@@ -2851,11 +2851,11 @@
         },
         {
             "name": "peanut-business/peanut-oauth",
-            "version": "1.0.13-rc.6",
+            "version": "1.0.14",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/oauth",
-                "reference": "b594dde2890de5e96c628b35dda13d1dee4fcf3e"
+                "reference": "39ce8d2496ebcf47485683dc71dac309f25b5ef0"
             },
             "require": {
                 "peanut-admin/core": "^5.0.2",
@@ -2925,11 +2925,11 @@
         },
         {
             "name": "peanut-business/peanut-payment",
-            "version": "1.0.30-rc.5",
+            "version": "1.0.31",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/payment",
-                "reference": "8902d38894d7a9ab1cdf5b0da36cc60268149480"
+                "reference": "8f772092a225361de5ad3cc62179fcb3de4cc0b7"
             },
             "require": {
                 "hyperf/pimple": "^2.2",
@@ -7100,11 +7100,7 @@
     "stability-flags": {
         "custom/custom-ai-access": 5,
         "custom/custom-ai-assistant": 5,
-        "peanut-business/peanut-ai": 5,
-        "peanut-business/peanut-article": 5,
-        "peanut-business/peanut-member": 5,
-        "peanut-business/peanut-oauth": 5,
-        "peanut-business/peanut-payment": 5
+        "peanut-business/peanut-ai": 5
     },
     "prefer-stable": false,
     "prefer-lowest": false,

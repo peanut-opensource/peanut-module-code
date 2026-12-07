@@ -1,6 +1,6 @@
 {
   "name": "peanut-business/peanut-article",
-  "version": "1.0.21-rc.23",
+  "version": "1.0.24",
   "type": "peanut-admin-module",
   "license": "Apache-2.0",
   "autoload": {

@@ -40,6 +40,14 @@ importers:
         specifier: 5.2.8
         version: 5.2.8(terser@5.51.4)
 
+  src/modules/peanut-article: {}
+
+  src/modules/peanut-member: {}
+
+  src/modules/peanut-oauth: {}
+
+  src/modules/peanut-payment: {}
+
 packages:
 
   '@ampproject/remapping@2.3.0':
