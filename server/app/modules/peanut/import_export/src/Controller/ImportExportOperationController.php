@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace PeanutAdmin\Modules\ImportExport\Controller;
 
 use app\adminapi\controller\BaseAdminController;
-use app\common\http\ApiProblem;
 use PeanutAdmin\Modules\ImportExport\Contract\Dto\AsyncExportOperation;
 use PeanutAdmin\Modules\ImportExport\Engine\Application\ImportExportException;
 use PeanutAdmin\Modules\ImportExport\Service\ImportExportAdminApplicationService;
@@ -48,7 +47,7 @@ final class ImportExportOperationController extends BaseAdminController
                 ],
             ]);
         } catch (ImportExportException $exception) {
-            throw $this->problem($exception);
+            throw ImportExportApiProblem::fromException($exception);
         }
     }
 
@@ -69,7 +68,7 @@ final class ImportExportOperationController extends BaseAdminController
             );
             return $this->operationResponse($operation, 201);
         } catch (ImportExportException $exception) {
-            throw $this->problem($exception);
+            throw ImportExportApiProblem::fromException($exception);
         }
     }
 
@@ -84,7 +83,7 @@ final class ImportExportOperationController extends BaseAdminController
             );
             return $this->operationResponse($operation, 201);
         } catch (ImportExportException $exception) {
-            throw $this->problem($exception);
+            throw ImportExportApiProblem::fromException($exception);
         }
     }
 
@@ -99,7 +98,7 @@ final class ImportExportOperationController extends BaseAdminController
             );
             return $this->operationResponse($operation);
         } catch (ImportExportException $exception) {
-            throw $this->problem($exception);
+            throw ImportExportApiProblem::fromException($exception);
         }
     }
 
@@ -113,7 +112,7 @@ final class ImportExportOperationController extends BaseAdminController
             );
             return redirect($file['url'])->header(['Cache-Control' => 'no-store']);
         } catch (ImportExportException $exception) {
-            throw $this->problem($exception);
+            throw ImportExportApiProblem::fromException($exception);
         }
     }
 
@@ -142,17 +141,5 @@ final class ImportExportOperationController extends BaseAdminController
             throw ImportExportException::invalid();
         }
         return (int) $value;
-    }
-
-    private function problem(ImportExportException $exception): ApiProblem
-    {
-        $status = match ($exception->problemCode) {
-            'IMPORT_EXPORT_PERMISSION_DENIED' => 403,
-            'IMPORT_EXPORT_NOT_FOUND', 'IMPORT_EXPORT_FILE_UNAVAILABLE' => 404,
-            'IMPORT_EXPORT_IDEMPOTENCY_CONFLICT', 'IMPORT_EXPORT_STATE_CONFLICT' => 409,
-            'IMPORT_EXPORT_PROVIDER_UNAVAILABLE' => 503,
-            default => 422,
-        };
-        return new ApiProblem($exception->problemCode, $status, 'Import/export request was rejected.');
     }
 }

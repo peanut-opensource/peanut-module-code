@@ -52,7 +52,7 @@ onBeforeUnmount(runtime.dispose);
 后端正式用例为 `ImportExportCommands` / `ImportExportQueries`（见模块 `module.json`
 公开声明）；输入必须是正式授权链产生的 `AuthorizedOperationContext`，不能由外部
 请求构造。稳定结果是 `AsyncExportOperation`，不导出持久化 Model。现有
-`OperationLogExportApplicationService` 与宿主 `OperationLogExportProvider` 是真实
+`OperationLogExportApplicationService` 与模块内的 `OperationLogExportProvider` 是真实
 导出消费者；配置迁移另用 `ConfigurationTransferCommands/Queries`，不通过 CSV
 运行时混用配置包协议。
 
