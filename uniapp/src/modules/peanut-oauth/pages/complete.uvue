@@ -1,0 +1,64 @@
+<template>
+  <view class="form">
+    <text v-if="error">{{ error }}</text>
+    <template v-if="state">
+      <input v-if="state.need_profile" v-model="nickname" class="field" placeholder="昵称" />
+      <input v-if="state.need_profile" v-model="avatar" class="field" placeholder="头像地址（可选）" />
+      <input v-if="state.need_mobile" v-model="mobile" class="field" type="number" placeholder="手机号" />
+      <input v-if="state.need_mobile" v-model="code" class="field" type="number" placeholder="验证码" />
+      <button :disabled="busy" @click="submit">完成登录</button>
+    </template>
+    <navigator v-else url="/pages/login/login"><text>返回登录</text></navigator>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { captureSession } from '@/network/session'
+import { completeWechat, consumeCompletion, finishOAuth } from '@/src/modules/peanut-oauth/oauth'
+
+const state = ref<ReturnType<typeof consumeCompletion>>(null)
+const nickname = ref('')
+const avatar = ref('')
+const mobile = ref('')
+const code = ref('')
+const busy = ref(false)
+const error = ref('')
+onLoad(() => {
+  state.value = consumeCompletion()
+  if (!state.value) error.value = '微信登录资料已过期，请重新登录'
+})
+
+async function submit() {
+  const current = state.value
+  if (!current || busy.value) return
+  if (current.need_profile && !nickname.value.trim()) {
+    error.value = '请输入昵称'
+    return
+  }
+  if (current.need_mobile && (!/^1[3-9]\d{9}$/.test(mobile.value.trim()) || !code.value.trim())) {
+    error.value = '请输入有效的手机号和验证码'
+    return
+  }
+  const session = captureSession()
+  busy.value = true
+  error.value = ''
+  try {
+    const result = await completeWechat({
+      ticket: current.completion_ticket,
+      ...(current.need_profile ? { nickname: nickname.value.trim(), avatar: avatar.value.trim() || undefined } : {}),
+      ...(current.need_mobile ? { mobile: mobile.value.trim(), verification_code: code.value.trim() } : {}),
+    })
+    if (session.isCurrent()) finishOAuth(result)
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '资料提交失败'
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<style>
+.form { padding: 20px; }
+.field { margin-bottom: 12px; padding: 12px; border-width: 1px; border-color: #a2adbf; }
+</style>

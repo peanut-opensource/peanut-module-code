@@ -1,0 +1,30 @@
+<template>
+  <view>
+    <text>{{ error || '正在验证微信授权' }}</text>
+    <navigator v-if="error" url="/pages/login/login"><text>返回登录</text></navigator>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { captureSession } from '@/network/session'
+import { exchangeWechatCallback, finishOAuth } from '@/src/modules/peanut-oauth/oauth'
+
+const error = ref('')
+onLoad(async (options) => {
+  const code = String(options.code ?? '')
+  const state = String(options.state ?? '')
+  if (!code || !state) {
+    error.value = '微信授权参数缺失'
+    return
+  }
+  const session = captureSession()
+  const scene = options.scene === 'open_pc' ? 'open_pc' : 'oa'
+  try {
+    const result = await exchangeWechatCallback({ scene, code, state })
+    if (session.isCurrent()) finishOAuth(result)
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '微信授权失败'
+  }
+})
+</script>

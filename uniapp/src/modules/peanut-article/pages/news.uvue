@@ -1,0 +1,99 @@
+<template>
+  <view class="news">
+    <input v-model="search" class="field" placeholder="搜索资讯" confirm-type="search" @confirm="searchNews" />
+    <button :disabled="loading" @click="searchNews">搜索</button>
+    <view v-if="suggestions.length && !search" class="filters">
+      <text>热门搜索</text>
+      <button v-for="term in suggestions" :key="term.name" size="mini" :disabled="loading" @click="selectTerm(term.name)">{{ term.name }}</button>
+    </view>
+    <view v-if="categories.length" class="filters">
+      <button size="mini" :disabled="loading || category === null" @click="selectCategory(null)">全部</button>
+      <button v-for="item in categories" :key="item.id" size="mini"
+        :disabled="loading || category === item.id" @click="selectCategory(item.id)">{{ item.name }}</button>
+    </view>
+    <text v-if="filterError" class="error">{{ filterError }}</text>
+    <navigator v-if="hasSession" class="article" url="/pages/collection/collection"><text>我的收藏</text></navigator>
+    <text v-if="error" class="error">{{ error }}</text>
+    <text v-if="!loading && !error && !articles.length">暂无资讯</text>
+    <navigator v-for="article in articles" :key="article.id" :url="`/pages/news_detail/news_detail?id=${article.id}`" class="article">
+      <text class="title">{{ article.title }}</text>
+      <text>{{ article.desc }}</text>
+    </navigator>
+    <button v-if="articles.length < total" :disabled="loading" @click="loadNews(page + 1)">加载更多</button>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { hasSession } from '@/network/session'
+import { getArticleCategories, getArticles, getHotSearch } from '@/src/modules/peanut-article/news'
+
+const search = ref('')
+const error = ref('')
+const filterError = ref('')
+const category = ref<number | null>(null)
+const categories = ref<Awaited<ReturnType<typeof getArticleCategories>>>([])
+const suggestions = ref<Awaited<ReturnType<typeof getHotSearch>>['data']>([])
+const loading = ref(false)
+const page = ref(1)
+const total = ref(0)
+const articles = ref<Awaited<ReturnType<typeof getArticles>>['lists']>([])
+let keyword = ''
+
+async function loadNews(nextPage: number) {
+  if (loading.value) return
+  loading.value = true
+  error.value = ''
+  try {
+    const data = await getArticles(nextPage, keyword, category.value)
+    articles.value = nextPage === 1 ? data.lists : [...articles.value, ...data.lists]
+    total.value = data.count
+    page.value = nextPage
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '资讯载入失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+function searchNews() {
+  if (loading.value) return
+  keyword = search.value.trim()
+  articles.value = []
+  total.value = 0
+  return loadNews(1)
+}
+
+function selectTerm(term: string) {
+  search.value = term
+  void searchNews()
+}
+
+function selectCategory(id: number | null) {
+  category.value = id
+  void searchNews()
+}
+
+async function loadFilters() {
+  const [categoryResult, searchResult] = await Promise.allSettled([getArticleCategories(), getHotSearch()])
+  if (categoryResult.status === 'fulfilled') categories.value = categoryResult.value
+  else filterError.value = '资讯分类暂不可用'
+  if (searchResult.status === 'fulfilled' && searchResult.value.status === 1) {
+    suggestions.value = searchResult.value.data
+  }
+}
+
+onMounted(() => {
+  void searchNews()
+  void loadFilters()
+})
+</script>
+
+<style>
+.news { padding: 20px; }
+.field { margin-bottom: 12px; padding: 12px; border-width: 1px; border-color: #a2adbf; }
+.filters { flex-direction: row; flex-wrap: wrap; padding: 8px 0; }
+.article { padding: 12px; }
+.title { margin-bottom: 6px; font-size: 18px; font-weight: 700; }
+.error { margin-top: 12px; color: #a82020; }
+</style>

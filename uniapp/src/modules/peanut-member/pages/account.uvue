@@ -1,0 +1,158 @@
+<template>
+  <view class="account">
+    <view v-if="hasSession" class="section">
+      <image v-if="avatar" :src="avatar" class="avatar" mode="aspectFill" />
+      <text class="label">个人资料</text>
+      <text>昵称</text>
+      <input v-model="nickname" class="field" placeholder="昵称" />
+      <button :disabled="busy || !original" @click="saveProfile('nickname')">保存昵称</button>
+      <text>邮箱</text>
+      <input v-model="email" class="field" placeholder="邮箱" />
+      <button :disabled="busy || !original" @click="saveProfile('email')">保存邮箱</button>
+      <text>生日</text>
+      <input v-model="birthday" class="field" placeholder="YYYY-MM-DD" />
+      <button :disabled="busy || !original" @click="saveProfile('birthday')">保存生日</button>
+      <text>性别</text>
+      <radio-group class="field" @change="setSex">
+        <label><radio value="0" :checked="sex === 0" />未设置</label>
+        <label><radio value="1" :checked="sex === 1" />男</label>
+        <label><radio value="2" :checked="sex === 2" />女</label>
+      </radio-group>
+      <button :disabled="busy || !original" @click="saveProfile('sex')">保存性别</button>
+      <button :disabled="busy" @click="chooseAvatar">更换头像</button>
+      <text v-if="avatarSaved">头像已更新</text>
+      <navigator url="/pages/change_password/change_password"><text>修改密码</text></navigator>
+      <navigator url="/pages/bind_mobile/bind_mobile"><text>绑定手机号</text></navigator>
+      <navigator url="/packages/pages/user_wallet/user_wallet"><text>我的钱包</text></navigator>
+      <ModuleSlot name="oauth-binding" />
+      <button :disabled="busy" @click="leave">退出登录</button>
+    </view>
+    <view v-else class="section">
+      <input v-model="account" class="field" placeholder="账号" />
+      <input v-model="password" class="field" placeholder="密码" password />
+      <button :disabled="busy || !account.trim() || !password" @click="signIn">登录</button>
+      <ModuleSlot name="oauth-login" />
+      <navigator url="/pages/register/register"><text>注册账号</text></navigator>
+      <navigator url="/pages/forget_pwd/forget_pwd"><text>找回密码</text></navigator>
+    </view>
+    <text v-if="error" class="error">{{ error }}</text>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import ModuleSlot from '@/src/generated/ModuleSlot.uvue'
+import { captureSession, hasSession } from '@/network/session'
+import { loadMemberProfile, loginMember, logoutMember, updateAvatar, updateMemberField } from '@/src/modules/peanut-member/account'
+
+const account = ref('')
+const password = ref('')
+const nickname = ref('')
+const avatar = ref('')
+const email = ref('')
+const birthday = ref('')
+const sex = ref<0 | 1 | 2>(0)
+const original = ref<Awaited<ReturnType<typeof loadMemberProfile>> | null>(null)
+
+function setSex(event: UniRadioGroupChangeEvent) {
+  const value = event.detail.value
+  sex.value = value === '1' ? 1 : value === '2' ? 2 : 0
+}
+
+function saveProfile(field: 'nickname' | 'email' | 'birthday' | 'sex') {
+  const values = {
+    nickname: nickname.value.trim(),
+    email: email.value.trim(),
+    birthday: birthday.value.trim() || null,
+    sex: sex.value,
+  }
+  return run(async () => {
+    const session = captureSession()
+    await updateMemberField({ field, value: values[field] })
+    if (session.isCurrent()) uni.showToast({ title: '资料已保存' })
+  })
+}
+const busy = ref(false)
+const error = ref('')
+const avatarSaved = ref(false)
+
+async function run(action: () => Promise<void>) {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    await action()
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '请求失败，请重试'
+  } finally {
+    busy.value = false
+  }
+}
+
+function signIn() {
+  return run(async () => {
+    await loginMember(account.value.trim(), password.value)
+    password.value = ''
+  })
+}
+
+function leave() {
+  return run(logoutMember)
+}
+
+function chooseAvatar() {
+  const session = captureSession()
+  avatarSaved.value = false
+  uni.chooseImage({
+    count: 1,
+    success: ({ tempFilePaths }) => {
+      const filePath = tempFilePaths[0]
+      if (!filePath || !session.isCurrent()) return
+      void run(async () => {
+        const imageUrl = await updateAvatar(filePath)
+        if (imageUrl) {
+          avatar.value = imageUrl
+          avatarSaved.value = true
+        }
+      })
+    },
+    fail: (cause) => {
+      if (cause.errCode !== 1101001) error.value = '未能选择图片'
+    },
+  })
+}
+
+watch(hasSession, async (active, _, invalidate) => {
+  original.value = null
+  nickname.value = ''
+  avatar.value = ''
+  email.value = ''
+  birthday.value = ''
+  sex.value = 0
+  avatarSaved.value = false
+  if (!active) return
+  let stale = false
+  invalidate(() => { stale = true })
+  try {
+    const profile = await loadMemberProfile()
+    if (!stale) {
+      original.value = profile
+      email.value = profile.email
+      birthday.value = profile.birthday ?? ''
+      sex.value = profile.sex
+      nickname.value = profile.nickname
+      avatar.value = profile.avatar
+    }
+  } catch (cause) {
+    if (!stale) error.value = cause instanceof Error ? cause.message : '个人资料载入失败'
+  }
+}, { immediate: true })
+</script>
+
+<style>
+.account { padding: 24px; }
+.field { margin-bottom: 12px; padding: 12px; border-width: 1px; border-color: #a2adbf; }
+.label { margin-bottom: 12px; font-size: 20px; }
+.avatar { width: 72px; height: 72px; margin-bottom: 12px; border-radius: 36px; }
+.error { margin-top: 16px; color: #a82020; }
+</style>

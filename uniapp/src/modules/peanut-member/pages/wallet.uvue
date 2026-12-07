@@ -1,0 +1,71 @@
+<template>
+  <view class="wallet">
+    <text class="balance">余额 {{ balance }}</text>
+    <navigator v-if="modulePages.includes('packages/pages/recharge/recharge')" url="/packages/pages/recharge/recharge">
+      <text>账户充值</text>
+    </navigator>
+    <navigator v-if="modulePages.includes('packages/pages/recharge_record/recharge_record')" url="/packages/pages/recharge_record/recharge_record">
+      <text>充值记录</text>
+    </navigator>
+    <text v-if="error">{{ error }}</text>
+    <text v-if="!loading && !error && !items.length">暂无余额明细</text>
+    <view v-for="entry in items" :key="entry.id" class="entry">
+      <text>{{ entry.action === 1 ? '+' : '−' }}{{ entry.change_amount }}</text>
+      <text>{{ entry.create_time }}</text>
+    </view>
+    <button v-if="error || items.length < count" :disabled="loading" @click="load(page + 1)">
+      {{ error ? '重试' : '加载更多' }}
+    </button>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { captureSession, hasSession } from '@/network/session'
+import { modulePages } from '@/src/generated/module-pages'
+import { loadMemberAccountLogs, loadMemberProfile } from '@/src/modules/peanut-member/account'
+
+const balance = ref('')
+const items = ref<Awaited<ReturnType<typeof loadMemberAccountLogs>>['lists']>([])
+const count = ref(0)
+const page = ref(0)
+const loading = ref(false)
+const error = ref('')
+
+async function load(nextPage: number) {
+  if (loading.value) return
+  if (!hasSession.value) {
+    balance.value = ''
+    items.value = []
+    error.value = '请登录后查看钱包'
+    return
+  }
+  const session = captureSession()
+  loading.value = true
+  error.value = ''
+  try {
+    if (nextPage === 1) {
+      const profile = await loadMemberProfile()
+      if (!session.isCurrent()) return
+      balance.value = String(profile.balance)
+    }
+    const result = await loadMemberAccountLogs(nextPage)
+    if (!session.isCurrent()) return
+    items.value = nextPage === 1 ? result.lists : [...items.value, ...result.lists]
+    count.value = result.count
+    page.value = nextPage
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '钱包载入失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+onShow(() => { void load(1) })
+</script>
+
+<style>
+.wallet { padding: 20px; }
+.balance { margin-bottom: 16px; font-size: 24px; }
+.entry { padding: 12px; }
+</style>
