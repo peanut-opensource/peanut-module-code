@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use app\common\infrastructure\export\OperationLogExportProvider;
+use PeanutAdmin\Modules\ImportExport\Infrastructure\Export\OperationLogExportProvider;
 use PeanutAdmin\Modules\ImportExport\Contract\Dto\AsyncExportOperation;
 use PeanutAdmin\Modules\ImportExport\Contract\Dto\CsvExportOperation;
 use PeanutAdmin\Modules\ImportExport\Engine\Application\ImportExportException;

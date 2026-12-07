@@ -7,7 +7,7 @@ namespace PeanutAdmin\Modules\ImportExport;
 use app\common\services\audit\AuditContractHost;
 use PeanutAdmin\Modules\Identity\Audit\AuditService;
 use app\common\services\authorization\AdminAuthorizationService;
-use app\common\infrastructure\export\OperationLogExportProvider;
+use PeanutAdmin\Modules\ImportExport\Infrastructure\Export\OperationLogExportProvider;
 use PeanutAdmin\Modules\ImportExport\Service\ConfigurationTransferApplicationService;
 use PeanutAdmin\Modules\ImportExport\Service\ImportExportApplicationService;
 use PeanutAdmin\Modules\ImportExport\Service\ImportExportTaskWorkerDefinition;
