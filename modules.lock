@@ -938,11 +938,11 @@
         },
         {
             "key": "peanut.import-export",
-            "version": "1.0.38",
+            "version": "1.0.39",
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "a5b7dd8a161e12f753a0623fea7cd2ceb92d7c2efcd640494043f78e7318890f"
+                "sha256": "548b82ae7e2cc1d99b09cc584c7b8eb6a36b9995445740f4d24885015fe7139b"
             },
             "trust": {
                 "channel": "bundled",
@@ -958,7 +958,7 @@
                     "modules": [
                         {
                             "key": "peanut.import-export",
-                            "version": "1.0.38",
+                            "version": "1.0.39",
                             "kernel_constraint": "^1.0",
                             "dependencies": [
                                 {
@@ -993,22 +993,22 @@
             "composer": [
                 {
                     "name": "peanut-business/peanut-import-export",
-                    "version": "1.0.38",
-                    "sha256": "77b7feb3789a46ff0fd3c043e2485b7d8869373fee6cc427050d27fec21e78ea"
+                    "version": "1.0.39",
+                    "sha256": "c137b0221c45a0bd37281e43a3834bd430f8165750549a10ae6f61e43ae0e2ad"
                 }
             ],
             "npm": [
                 {
                     "name": "@peanut-admin/peanut-import-export",
-                    "version": "1.0.38",
-                    "integrity": "sha256-gInEoSYwtRZikpiVOXuiCcxCC6aSWpwHQfZa6Cqw9NQ="
+                    "version": "1.0.39",
+                    "integrity": "sha256-cL4GtDi+cFH1pKS6E9wooviejwUZXlGPeeEI20Lic/Q="
                 }
             ],
             "frontend": [
                 {
                     "client_key": "admin-web",
                     "package": "@peanut-admin/peanut-import-export",
-                    "version": "1.0.38",
+                    "version": "1.0.39",
                     "entry": "web/src/modules/peanut-import-export/contribution.ts",
                     "sha256": "98462e8a7accf81e065377f06fd47eeaee8c0269dd6c039595899d28c5e1500d"
                 }
@@ -1020,7 +1020,7 @@
                 }
             ],
             "manifest": "server/app/modules/peanut/import_export/module.json",
-            "manifest_sha256": "1eb802df65007b13933fbb67292b283cc3a813494a243fafb39054a6cd54bf75"
+            "manifest_sha256": "79deb58fa44a1bb611a1cd5d695d173d6fc9353f2026e04dff7ec9e767222efa"
         },
         {
             "key": "peanut.integration",
@@ -1388,11 +1388,11 @@
         },
         {
             "key": "peanut.ops",
-            "version": "1.0.36",
+            "version": "1.0.37",
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "802e9ef3cb2d53fbbe3d314e1011874183eb1dfbf51a887425fb466bcdbb2a5e"
+                "sha256": "5d105825ac21cae7b801b81ca1ed911a2203b73afc75180e6269ce26e6481558"
             },
             "trust": {
                 "channel": "bundled",
@@ -1408,7 +1408,7 @@
                     "modules": [
                         {
                             "key": "peanut.ops",
-                            "version": "1.0.36",
+                            "version": "1.0.37",
                             "kernel_constraint": "^1.0",
                             "dependencies": [
                                 {
@@ -1431,22 +1431,22 @@
             "composer": [
                 {
                     "name": "peanut-business/peanut-ops",
-                    "version": "1.0.36",
-                    "sha256": "0a930579e99efa9649e41842822a5d14fe474fd5553380244bfb2d470f9a8a75"
+                    "version": "1.0.37",
+                    "sha256": "a3d3f0abdc3cbeadb05343a456b841a5be3939204af28d8ac00a38a4faa92a4a"
                 }
             ],
             "npm": [
                 {
                     "name": "@peanut-admin/peanut-ops",
-                    "version": "1.0.36",
-                    "integrity": "sha256-i+WKZk2QUJewTN4F99bCpsVswW6/ISWAp6MijpCT8tI="
+                    "version": "1.0.37",
+                    "integrity": "sha256-Oop66vvu9Wq0KCWh7Ok1zF2xxRFelTeMM3InV5q62ho="
                 }
             ],
             "frontend": [
                 {
                     "client_key": "platform-web",
                     "package": "@peanut-admin/peanut-ops",
-                    "version": "1.0.36",
+                    "version": "1.0.37",
                     "entry": "platform/src/modules/peanut-ops/contribution.ts",
                     "sha256": "45a285f08ccefa5961bc2705a80561c8a4ca3a2736af5596597afadbc2c6430e"
                 }
@@ -1458,7 +1458,7 @@
                 }
             ],
             "manifest": "server/app/modules/peanut/ops/module.json",
-            "manifest_sha256": "762646447bce88523d6fc91c30c2f4a4db668f17eb048b53ad93d96b113d1567"
+            "manifest_sha256": "988d7c7db9c1d3c3f63222223a9ec7aac2b52df3670faedf22b1f6bb9060b182"
         },
         {
             "key": "peanut.payment",
