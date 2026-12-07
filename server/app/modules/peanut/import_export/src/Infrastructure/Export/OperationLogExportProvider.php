@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace app\common\infrastructure\export;
+namespace PeanutAdmin\Modules\ImportExport\Infrastructure\Export;
 
 use app\common\model\log\OperationLog;
 use PeanutAdmin\Modules\ImportExport\Engine\Application\ImportExportException;
