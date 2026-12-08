@@ -14,6 +14,8 @@ use PeanutAdmin\Kernel\Menu\MenuCatalogRepository;
 use PeanutAdmin\Kernel\Module\CompiledModuleRegistry;
 use PeanutAdmin\Kernel\Module\ManifestDocument;
 use PeanutAdmin\Modules\Settings\Service\SettingCatalogService;
+use PeanutAdmin\Modules\Document\Service\DocumentService;
+use PeanutAdmin\Modules\Task\Job\Persistence\TaskJobStore;
 use PeanutAdmin\Kernel\Module\ModuleException;
 use think\facade\Db;
 
@@ -250,6 +252,47 @@ final readonly class ModuleCatalogApplier
     public function invalidateTenantAuthorization(array $moduleKeys): void
     {
         $this->authorization->invalidateTenantAuthorization($moduleKeys);
+    }
+
+    /** The two old AI manifests declared no Setting definitions. Preserve any unexpected runtime state. */
+    public function assertAiModuleIdentityTransferReady(string $sourceKey): void
+    {
+        if ($this->settings->lifecycleReferences([$sourceKey])['definitions'] !== []) {
+            throw new ModuleLifecycleException('MODULE_KEY_REPLACEMENT_SETTINGS_PRESENT',
+                'Unexpected old AI Settings definitions require review of their keys and encrypted values.');
+        }
+        if ($sourceKey !== 'custom.ai-assistant') {
+            return;
+        }
+        $jobs = new TaskJobStore();
+        foreach (Db::name('tenant')->order('id')->column('id') as $tenantId) {
+            foreach (['queued', 'running'] as $status) {
+                for ($page = 1; ; ++$page) {
+                    $pending = $jobs->list((int) $tenantId, $status, $page, 100);
+                    foreach ($pending['items'] as $job) {
+                        if (in_array($job->taskType, ['custom.ai-assistant.generate', 'custom.ai-assistant.verify-manual'], true)) {
+                            throw new ModuleLifecycleException('MODULE_KEY_REPLACEMENT_TASKS_PENDING',
+                                'Stop accepting new AI Assistant tasks and drain the current jobs before replacing its key.');
+                        }
+                    }
+                    if ($page * $pending['page_size'] >= $pending['total']) {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    /** Called inside the same lifecycle transaction as the native installation and catalog update. */
+    public function transferAiModuleIdentity(string $sourceKey, ManifestDocument $target, string $now): void
+    {
+        $this->identityLifecycle->transferModuleCatalogIdentity($sourceKey, $target, $now);
+        if ($sourceKey === 'custom.ai-assistant') {
+            $documents = app(DocumentService::class);
+            foreach (Db::name('tenant')->order('id')->column('id') as $tenantId) {
+                $documents->transferAiTaskOwnerIdentity((int) $tenantId);
+            }
+        }
     }
 
     /** @param array<string,ManifestDocument> $manifests */
