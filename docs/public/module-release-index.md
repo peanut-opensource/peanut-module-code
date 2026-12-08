@@ -1,6 +1,6 @@
 # 官方模块增量发行
 
-官方作者仓为 `peanut-opensource/peanut-module-code`。只有 `peanut.*` 纳入官方目录，应用自有 `custom.*` 不参与官方发行。模块源码、模块版本、目录 Tag、宿主脚手架和 CLI 版本分别管理；不因宿主升级就给所有模块增加版本号。
+官方作者仓为 `peanut-opensource/peanut-module-code`。模块应用是基于 Scaffold 的作者工作台，用于开发和运行验证。消费者从官方目录选择独立的 `peanut.*` 模块包，在自己的应用内采用。应用自有 `custom.*` 按所属应用的渠道交付。模块业务版本、目录 Tag、宿主脚手架和 CLI 版本各自管理。模块实际交付内容变化时，才按模块更新业务版本。
 
 ## 单一入口及执行顺序
 
@@ -33,6 +33,26 @@ python3 scripts/build-module-release-index --plan-only \
 本地模块候选复用 Code 的[本地模块候选合同](https://github.com/peanut-business/peanut-admin-code/blob/dev/docs/public/module-development.md#本地模块候选)。作者应用先原生采用提供该能力的宿主版本，再通过现有 pack 的显式候选准备入口同步选中模块、Composer 和已声明客户端的版本；准备、原生锁与依赖更新、固定源码打包及消费者运行采用分别记录。普通 pack 不自动升版，已固定的同版本归档不覆盖；源码继续变化时使用后继 RC，不用文件名或 build metadata 冒充可升级版本。
 
 `custom.*` 可以按该合同准备私有本地候选，但不进入本工具的官方目录或正式发行工作流。`peanut.*` 的官方目录比较、稳定/预发行选择和不可变原件仍只由本页既有流程负责。本地候选 ready 不等于正式发行或下游已采用；开发候选与正式发行后的消费者交接按 Code 的[发行生产者约定](https://github.com/peanut-business/peanut-admin-code/blob/dev/docs/maintenance/release-producers.md)分别执行，不为通知新增发布器或自动升级。
+
+## 消费者入口与归属
+
+已创建的应用可用 `peanut module updates --root <APP>` 查询锁内模块的候选版本。新增模块用 `peanut module install peanut.<key>`，升级已安装模块用 `peanut module upgrade peanut.<key>`。可先指定 `--version` 和 `--dry-run`，由应用的原生入口预检。稳定渠道为默认，预发行须显式选择 `--channel prerelease`。新建应用可沿 `peanut create --module-release <tag>` 的组合流程固定目录和依赖闭包。
+
+CLI 发现结果中的 `installed_version` 来自 `modules.lock`。实例的实际安装状态以生命周期记录为准。开发者中心复用官方 Release 做发现和取包，并由平台权限、拟用制品确认和原生任务控制写入。
+
+| 对象 | 维护者与记录 |
+| --- | --- |
+| 模块版本和权限声明 | 模块作者维护 `module.json`、依赖和各端贡献，以及权限、菜单和迁移声明 |
+| 发行目录和归档 | 作者仓的 GitHub Releases 发布 `module-release-index.json`。每个 TAR 从其 `artifact_tag` 所指的 Release 获取，索引和原件分别校验 |
+| 应用依赖和运行状态 | 消费应用的原生采用入口生成 `modules.lock`。实例生命周期记录实际安装、启用或停用状态，应用继续负责租户开通与角色授权 |
+
+交付中心通过现有 `delivery.catalog` 消费作者发布的事实。官方目录导入和运行实例接入尚待实现，接入按以下交接约定验收。
+
+1. **作者发布。** 上游输入为作者仓已发布的 Release。目录记录固定 repository、Tag、commit、索引摘要和渠道。版本记录固定 key、version、artifact_tag、资产名、整包摘要、大小、许可、Edition、Kernel 和依赖。下载时使用原件 Release 的资产，按 GitHub API 摘要和索引记录分别核验。
+2. **交付中心读取。** 目录保存原件引用和来源；重复导入同一记录应保持幂等。同一 key 与 version 的原件身份冲突时阻塞推荐。推荐使用获授权实例的实际安装观测，显示观测时间、当前版本、固定目标和受阻原因。发现上游撤回时停止推荐该版本，并保留过去的发行和实例观测。
+3. **消费应用执行。** 交付中心给出固定目录、模块版本和摘要。消费应用复用原生安装或升级预检核对 Edition、依赖、迁移、源码和目标路径。涉及宿主升级时，先用数量有限的代表性应用验证脚手架文件边界。应用的 PHP 配置覆盖写入采用模板声明为 app-owned 的路径，以 `server/config/local/peanut.php` 为新版入口；通用默认值由 Scaffold 管理。安装、启停、租户开通及角色授权分别由消费应用记录。
+
+首批验收复用同一个正式官方模块及其原件，覆盖重复导入、同版异源拒绝、未安装状态、稳定渠道过滤和原生只读预检。交付中心的人工登记、实例上报和已核验的官方来源各保留来源标识。
 
 ## v2 目录与两种摘要
 

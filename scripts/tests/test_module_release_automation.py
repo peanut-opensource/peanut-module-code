@@ -414,5 +414,109 @@ class ModuleAutomationTest(unittest.TestCase):
             self.assertIn("if: steps.plan.outputs.release_required == 'true' && !inputs.plan_only", block)
 
 
+class ReleaseDraftTest(unittest.TestCase):
+    tag = 'v1.0.8'
+    index = {'tag': tag, 'commit': 'a' * 40}
+
+    def draft(self, **fields):
+        return dict({'id': 17, 'tag_name': self.tag, 'draft': True, 'prerelease': False,
+                     'immutable': False, 'published_at': None}, **fields)
+
+    def graph(self, *nodes):
+        connection = {'nodes': nodes, 'pageInfo': {'hasNextPage': False}}
+        repository = {'nameWithOwner': PUB['REPO'], 'releases': connection}
+        return json.dumps([{'data': {'repository': repository}}]).encode()
+
+    def test_create_uses_returned_rest_id_without_listing(self):
+        create = PUB['create_draft']
+        with patch.dict(create.__globals__, {
+            'gh': lambda *_: b'{"id": 17}',
+            'api': lambda path: self.draft() if path == PUB['API'] + '/releases/17' else self.fail(path),
+            'pages': lambda *_: self.fail('Creating a draft must never look up the ID through a listing'),
+        }):
+            self.assertEqual(create(self.index, 23), self.draft())
+
+    def test_creation_rejects_invalid_and_inconsistent_ids(self):
+        create = PUB['create_draft']
+        for bad in (None, True, '17', 0, -17):
+            with self.subTest(bad=bad), patch.dict(create.__globals__, {
+                'gh': lambda *_: json.dumps({'id': bad}).encode(),
+                'api': lambda *_: self.fail('Invalid release ID must never be queried'),
+            }):
+                with self.assertRaisesRegex(RuntimeError, 'RELEASE_ID_INVALID'):
+                    create(self.index, 23)
+        for wrong in (self.draft(id=18), self.draft(tag_name='v1.0.9'), self.draft(draft=False)):
+            with self.subTest(wrong=wrong), patch.dict(create.__globals__, {
+                'gh': lambda *_: b'{"id": 17}', 'api': lambda _: wrong,
+            }):
+                with self.assertRaisesRegex(RuntimeError, 'RELEASE_IDENTITY_MISMATCH'):
+                    create(self.index, 23)
+
+    def test_rest_listing_delay_recovers_the_unique_draft_by_id(self):
+        find = PUB['find_release']
+        node = {'databaseId': 17, 'tagName': self.tag, 'isDraft': True}
+        with patch.dict(find.__globals__, {
+            'gh': lambda *_: self.graph(node),
+            'api': lambda path: self.draft() if path == PUB['API'] + '/releases/17' else self.fail(path),
+        }):
+            self.assertEqual(find(self.tag, None), self.draft())
+            self.assertEqual(find(self.tag, self.draft()), self.draft())
+
+    def test_duplicate_or_unverifiable_discovery_stops_before_draft_writes(self):
+        find = PUB['find_release']
+        one = {'databaseId': 17, 'tagName': self.tag, 'isDraft': True}
+        two = {'databaseId': 18, 'tagName': self.tag, 'isDraft': False}
+        cases = (
+            (self.graph(one, dict(two, isDraft=True)), None, 'DUPLICATE_DRAFT_OR_RELEASE'),
+            (self.graph(one, two), None, 'DUPLICATE_DRAFT_OR_RELEASE'),
+            (self.graph(two), self.draft(), 'DUPLICATE_DRAFT_OR_RELEASE'),
+            (self.graph(dict(one, databaseId='17')), None, 'RELEASE_ID_INVALID'),
+            (self.graph(dict(one, isDraft=False)), self.draft(), 'DISCOVERY_INVALID'),
+            (b'[{"errors": [{"message": "forbidden"}]}]', None, 'DISCOVERY_INVALID'),
+        )
+        for result, listed, error in cases:
+            with self.subTest(result=result, listed=listed), patch.dict(find.__globals__, {
+                'gh': lambda *args: result if args[:2] == ('api', 'graphql') else self.fail(args),
+                'api': lambda *_: self.fail('Ambiguous release must never be used'),
+            }):
+                with self.assertRaisesRegex(RuntimeError, error):
+                    find(self.tag, listed)
+
+    def test_upload_and_publish_use_the_verified_release_id(self):
+        main = PUB['main']
+        commit, run_id = self.index['commit'], 23
+        index = dict(self.index, modules=[])
+        files = {PUB['INDEX']: b'qualified index'}
+        receipt = {'run_id': run_id, 'commit': commit, 'tag': self.tag, 'built_modules': [],
+                   'reused_modules': [], 'index_sha256': SHA(files[PUB['INDEX']]), 'plan_sha256': 'b' * 64}
+        run = {'status': 'completed', 'conclusion': 'success', 'event': 'workflow_dispatch',
+               'path': '.github/workflows/module-release.yml', 'head_sha': commit,
+               'repository': {'full_name': PUB['REPO']}}
+        draft = self.draft(body=PUB['draft_source_note'](commit, run_id))
+        route = PUB['API'] + '/releases/17'
+        writes = []
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / 'build-receipt.json').write_text(json.dumps(receipt))
+            argv = ['publish-module-release', '--directory', directory, '--mode', 'publish', '--run-id', str(run_id)]
+            env = {'GITHUB_ACTIONS': 'true', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
+                   'GITHUB_REPOSITORY': PUB['REPO'], 'GITHUB_REF': 'refs/heads/main',
+                   'MODULE_RELEASE_IMMUTABLE': 'true'}
+            with patch.object(sys, 'argv', argv), patch.dict(os.environ, env), patch.dict(main.__globals__, {
+                'local_catalog': lambda _: (index, files), 'history_check': lambda *_a, **_k: None,
+                'api': {PUB['API'] + f'/actions/runs/{run_id}': run, route: self.draft(draft=False)}.__getitem__,
+                'verify_main_source': lambda _: commit, 'ensure_source_tag': lambda *_a, **_k: None,
+                'find_release': lambda *_: draft, 'create_draft': lambda *_: self.fail('The draft already exists'),
+                'verify_partial_draft': lambda *_: [PUB['INDEX']], 'verify_remote': lambda *_: None,
+                'gh': lambda *args: writes.append(args),
+            }), contextlib.redirect_stdout(io.StringIO()):
+                main()
+            self.assertEqual(writes, [
+                ('api', '--method', 'POST', f'https://uploads.github.com/{route}/assets',
+                 '-f', 'name=' + PUB['INDEX'], '-H', 'Content-Type: application/octet-stream',
+                 '--input', str(Path(directory).resolve() / PUB['INDEX'])),
+                ('api', '--method', 'PATCH', route, '-F', 'draft=false', '-F', 'prerelease=false'),
+            ])
+
+
 if __name__ == '__main__':
     unittest.main()

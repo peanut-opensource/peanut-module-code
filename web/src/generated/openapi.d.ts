@@ -3555,431 +3555,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adminapi/custom.ai-access.catalog": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description 读取当前租户的 AI 服务商、可用模型和令牌配置状态。 */
-        get: operations["aiAccessCatalog"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-access.save": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 新增或更新租户 AI 服务商、令牌或模型。同一服务商的地址和 API 前缀在登记后固定。 */
-        post: operations["aiAccessSave"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-access.discover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 使用指定令牌读取服务商提供的模型候选。 */
-        post: operations["aiAccessDiscover"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-access.generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 同步生成文字或 PNG 图片。 */
-        post: operations["aiAccessGenerate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-access.request-status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description 根据请求标识查阅当前成员的调用状态。 */
-        get: operations["aiAccessRequestStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.textRoutes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description 按指定消费模块列出当前成员可使用的文本路由，各级配置均须启用，模型必须在有效期内。 */
-        get: operations["aiAssistantTextRoutes"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.generateText": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 当前登录成员确认后将本次主题、提纲和路由模板交给所选文本服务，同成员同请求只能发送一次。候选由消费者明确采用。 */
-        post: operations["aiAssistantGenerateText"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.overview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
-        get: operations["aiAssistantOverview"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.list": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
-        get: operations["aiAssistantList"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.detail": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
-        get: operations["aiAssistantDetail"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
-        get: operations["aiAssistantHistory"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.lookups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
-        get: operations["aiAssistantLookups"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.saveConfiguration": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
-        post: operations["aiAssistantSaveConfiguration"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.saveCredential": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 仅写入SecretProtector认证密文，绑定当前tenant/真实connection；响应仅已配置状态，密钥环不可用拒绝，无明文回显或请求体通用日志。 */
-        post: operations["aiAssistantSaveCredential"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.configurationState": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
-        post: operations["aiAssistantConfigurationState"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.createTask": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 先回读同request的既有任务；固定配置及Document版本准备在事务外，原生证明在CAS事务内关联。POST外发当前严格阻断；未知另发须确认可能重复消耗。 */
-        post: operations["aiAssistantCreateTask"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.taskStatus": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
-        get: operations["aiAssistantTaskStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.taskAction": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 原生Task read/manage独立权限。取消不冒称远端取消/退款；未知POST无已确认同job回执不能重发；有真实Gemini interaction ID才允许GET核对。 */
-        post: operations["aiAssistantTaskAction"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.collectCandidate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 实际Admin当前源Document/File、配置及任务范围重新授权后领取；必须原生Task succeeded和真实私有候选。输出MIME/SHA/尺寸复核，真实File/Document固定，未知写入同请求恢复不盲重传。 */
-        post: operations["aiAssistantCollectCandidate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.candidate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description 实际Admin当前源与配置授权下比较固定来源/已领取候选；纯文本规范化，不执行工具或HTML，不自动审批发布。 */
-        get: operations["aiAssistantCandidate"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.decide": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 真实人员按CAS留下接受/退回理由与固定结果；不更新新闻正文、业务审批或自动发布。 */
-        post: operations["aiAssistantDecide"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
-        post: operations["aiAssistantResolve"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.manualCandidate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 人工提供的文字/PNG/WAV/MP4，当前Admin真实File授权和固定源复核。另一个原生任务仅本地验证真实字节，标记manual_text_entry/manual_upload与provider_verified=false；不调用模型，不把原未知调用改成功。 */
-        post: operations["aiAssistantManualCandidate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.requestStatus": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description 仅原实际成员，在当前原动作和对象范围下核对同UUID的固定回执/准备锚点；未找到永不证明未执行，不读取或返回凭据。 */
-        get: operations["aiAssistantRequestStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/custom.ai-assistant.candidateLifecycle": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 当前 task.view/review 范围、原UUID及对象CAS；撤回只终止旧采纳可用性。重做先保留旧固定版本，再显式建立新Task；替代须指定另一当前已采纳任务及其版本，不自动批准制作或发起外部生成。 */
-        post: operations["aiAssistantCandidateLifecycle"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/adminapi/v1/ai/catalog/tasks": {
         parameters: {
             query?: never;
@@ -4144,6 +3719,431 @@ export interface paths {
         get: operations["peanutAiRequestStatus"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-access/catalog/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 读取当前租户的 AI 服务商、可用模型和令牌配置状态。 */
+        get: operations["aiAccessCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-access/catalog/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 新增或更新租户 AI 服务商、令牌或模型。同一服务商的地址和 API 前缀在登记后固定。 */
+        post: operations["aiAccessSave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-access/catalog/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 使用指定令牌读取服务商提供的模型候选。 */
+        post: operations["aiAccessDiscover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-access/catalog/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 同步生成文字或 PNG 图片。 */
+        post: operations["aiAccessGenerate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-access/catalog/request-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 根据请求标识查阅当前成员的调用状态。 */
+        get: operations["aiAccessRequestStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/text-routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 按指定消费模块列出当前成员可使用的文本路由，各级配置均须启用，模型必须在有效期内。 */
+        get: operations["aiAssistantTextRoutes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/generate-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 当前登录成员确认后将本次主题、提纲和路由模板交给所选文本服务，同成员同请求只能发送一次。候选由消费者明确采用。 */
+        post: operations["aiAssistantGenerateText"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
+        get: operations["aiAssistantOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/listing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
+        get: operations["aiAssistantList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
+        get: operations["aiAssistantDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
+        get: operations["aiAssistantHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/lookups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
+        get: operations["aiAssistantLookups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/save-configuration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
+        post: operations["aiAssistantSaveConfiguration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/save-credential": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 仅写入SecretProtector认证密文，绑定当前tenant/真实connection；响应仅已配置状态，密钥环不可用拒绝，无明文回显或请求体通用日志。 */
+        post: operations["aiAssistantSaveCredential"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/configuration-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
+        post: operations["aiAssistantConfigurationState"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/create-task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 先回读同request的既有任务；固定配置及Document版本准备在事务外，原生证明在CAS事务内关联。POST外发当前严格阻断；未知另发须确认可能重复消耗。 */
+        post: operations["aiAssistantCreateTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/task-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
+        get: operations["aiAssistantTaskStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/task-action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 原生Task read/manage独立权限。取消不冒称远端取消/退款；未知POST无已确认同job回执不能重发；有真实Gemini interaction ID才允许GET核对。 */
+        post: operations["aiAssistantTaskAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/collect-candidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 实际Admin当前源Document/File、配置及任务范围重新授权后领取；必须原生Task succeeded和真实私有候选。输出MIME/SHA/尺寸复核，真实File/Document固定，未知写入同请求恢复不盲重传。 */
+        post: operations["aiAssistantCollectCandidate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/candidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 实际Admin当前源与配置授权下比较固定来源/已领取候选；纯文本规范化，不执行工具或HTML，不自动审批发布。 */
+        get: operations["aiAssistantCandidate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 真实人员按CAS留下接受/退回理由与固定结果；不更新新闻正文、业务审批或自动发布。 */
+        post: operations["aiAssistantDecide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。 */
+        post: operations["aiAssistantResolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/manual-candidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 人工提供的文字/PNG/WAV/MP4，当前Admin真实File授权和固定源复核。另一个原生任务仅本地验证真实字节，标记manual_text_entry/manual_upload与provider_verified=false；不调用模型，不把原未知调用改成功。 */
+        post: operations["aiAssistantManualCandidate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/request-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 仅原实际成员，在当前原动作和对象范围下核对同UUID的固定回执/准备锚点；未找到永不证明未执行，不读取或返回凭据。 */
+        get: operations["aiAssistantRequestStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/custom/ai-assistant/ai/candidate-lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 当前 task.view/review 范围、原UUID及对象CAS；撤回只终止旧采纳可用性。重做先保留旧固定版本，再显式建立新Task；替代须指定另一当前已采纳任务及其版本，不自动批准制作或发起外部生成。 */
+        post: operations["aiAssistantCandidateLifecycle"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22621,6 +22621,474 @@ export interface operations {
             503: components["responses"]["ErrorResponse"];
         };
     };
+    peanutAiTasks: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description AI 任务列表 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            total: number;
+                            page_size: number;
+                            items: {
+                                task_id: number;
+                                request_key: string;
+                                /** @enum {string} */
+                                capability: "text" | "image" | "video";
+                                provider_key: string;
+                                model_key: string;
+                                credential_key: string;
+                                /** @enum {string} */
+                                status: "queued" | "running" | "succeeded" | "failed" | "unknown";
+                                error?: string;
+                                reconciling?: boolean;
+                                job_key?: string;
+                                /** @enum {string|null} */
+                                job_status: "queued" | "running" | "succeeded" | "dead" | "cancelled" | null;
+                                attempt_count: number | null;
+                                can_run: boolean;
+                                prompt_preview: string | null;
+                                has_image: boolean;
+                                queue_expires_at: number | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    peanutAiTaskThumbnails: {
+        parameters: {
+            query: {
+                task_ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PNG 缩略图 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            items: {
+                                task_id: number;
+                                /** Format: byte */
+                                image: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    peanutAiRunTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    task_id: number;
+                };
+            };
+        };
+        responses: {
+            /** @description 手动执行请求回执 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            accepted: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description 当前成员没有匹配任务 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    peanutAiCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description AI 接入目录 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            providers: Record<string, never>[];
+                            credentials: Record<string, never>[];
+                            models: {
+                                supports_streaming?: boolean;
+                            }[];
+                            authors: Record<string, never>[];
+                            definitions: Record<string, never>[];
+                            defaults: Record<string, never>[];
+                            can_configure: boolean;
+                            subscription_accounts?: Record<string, never>[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    peanutAiSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "provider" | "credential" | "author" | "definition" | "model" | "default";
+                    key: string;
+                    name: string;
+                    enabled: boolean;
+                    provider?: string;
+                    offering?: string;
+                    definition?: string;
+                    author?: string;
+                    capabilities?: ("text" | "image" | "video")[];
+                    origin?: string;
+                    api_prefix?: string;
+                    priority?: number;
+                    models?: string[];
+                    secret?: string;
+                    subscription_account?: string;
+                    remote_model?: string;
+                    first_credential?: {
+                        secret?: string;
+                        subscription_account?: string;
+                    };
+                    protocols?: {
+                        [key: string]: string;
+                    };
+                    input_limit_chars?: number;
+                    max_output_tokens?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description 已保存的配置 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: Record<string, never>;
+                    };
+                };
+            };
+        };
+    };
+    peanutAiDiscover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    provider: string;
+                    credential: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 远端模型候选 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            items: {
+                                id: string;
+                                owner: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    peanutAiGenerate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    capability: "text" | "image" | "video";
+                    prompt: string;
+                    request_key: string;
+                    provider?: string;
+                    model?: string;
+                    credential?: string;
+                    parameters?: {
+                        max_output_tokens?: number;
+                        size?: string;
+                        /** Format: uri */
+                        image_url?: string;
+                        /** @enum {string} */
+                        resolution?: "720P" | "1080P";
+                        duration?: number;
+                        prompt_extend?: boolean;
+                        watermark?: boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description 异步任务句柄 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            task_id: number;
+                        };
+                    };
+                };
+            };
+            /** @description 请求标识已用于不同参数或当前没有可用接入项 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    peanutAiGenerateText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    capability?: "text";
+                    prompt: string;
+                    request_key: string;
+                    provider?: string;
+                    model?: string;
+                    credential?: string;
+                    parameters?: {
+                        max_output_tokens?: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description 完整文字和生成回执 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            task_id: number;
+                            request_key: string;
+                            /** @enum {string} */
+                            capability: "text";
+                            provider_key: string;
+                            model_key: string;
+                            credential_key: string;
+                            /** @enum {string} */
+                            status: "succeeded";
+                            result: {
+                                text: string;
+                            };
+                            usage?: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description 请求标识冲突或已受理，接入仅支持后台任务，没有可用接入项，或未获得完整结果 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    peanutAiStreamText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    capability?: "text";
+                    prompt: string;
+                    request_key: string;
+                    provider?: string;
+                    model?: string;
+                    credential?: string;
+                    parameters?: {
+                        max_output_tokens?: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description 增量文字 SSE 流 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description 请求标识冲突或已受理，接入仅支持后台任务，没有可用接入项，或未获得完整结果 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    peanutAiRequestStatus: {
+        parameters: {
+            query?: {
+                task_id?: number;
+                request_key?: string;
+                /** @description 仅核对原始提示词时省略生成结果。 */
+                view?: "prompt";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 当前任务回执 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            task_id: number;
+                            request_key: string;
+                            /** @enum {string} */
+                            capability: "text" | "image" | "video";
+                            provider_key: string;
+                            model_key: string;
+                            credential_key: string;
+                            /** @enum {string} */
+                            status: "queued" | "running" | "succeeded" | "failed" | "unknown";
+                            result?: {
+                                text?: string;
+                                /** Format: byte */
+                                image?: string;
+                                /**
+                                 * Format: uri
+                                 * @description 服务商临时视频地址，Wan 链接有效期为 24 小时
+                                 */
+                                video?: string;
+                                mime_type?: string;
+                            };
+                            error?: string;
+                            usage?: Record<string, never>;
+                            reconciling?: boolean;
+                            /** @description 持久保留的原始提示词；未能恢复原文的历史任务省略此字段。 */
+                            original_prompt?: string;
+                            job_key?: string;
+                        };
+                    };
+                };
+            };
+            /** @description 当前成员没有匹配任务 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     aiAccessCatalog: {
         parameters: {
             query?: never;
@@ -23558,474 +24026,6 @@ export interface operations {
             403: components["responses"]["ErrorResponse"];
             404: components["responses"]["ErrorResponse"];
             409: components["responses"]["ErrorResponse"];
-        };
-    };
-    peanutAiTasks: {
-        parameters: {
-            query?: {
-                page?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description AI 任务列表 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: {
-                            total: number;
-                            page_size: number;
-                            items: {
-                                task_id: number;
-                                request_key: string;
-                                /** @enum {string} */
-                                capability: "text" | "image" | "video";
-                                provider_key: string;
-                                model_key: string;
-                                credential_key: string;
-                                /** @enum {string} */
-                                status: "queued" | "running" | "succeeded" | "failed" | "unknown";
-                                error?: string;
-                                reconciling?: boolean;
-                                job_key?: string;
-                                /** @enum {string|null} */
-                                job_status: "queued" | "running" | "succeeded" | "dead" | "cancelled" | null;
-                                attempt_count: number | null;
-                                can_run: boolean;
-                                prompt_preview: string | null;
-                                has_image: boolean;
-                                queue_expires_at: number | null;
-                            }[];
-                        };
-                    };
-                };
-            };
-        };
-    };
-    peanutAiTaskThumbnails: {
-        parameters: {
-            query: {
-                task_ids: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description PNG 缩略图 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: {
-                            items: {
-                                task_id: number;
-                                /** Format: byte */
-                                image: string;
-                            }[];
-                        };
-                    };
-                };
-            };
-        };
-    };
-    peanutAiRunTask: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    task_id: number;
-                };
-            };
-        };
-        responses: {
-            /** @description 手动执行请求回执 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: {
-                            accepted: boolean;
-                        };
-                    };
-                };
-            };
-            /** @description 当前成员没有匹配任务 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    peanutAiCatalog: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description AI 接入目录 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: {
-                            providers: Record<string, never>[];
-                            credentials: Record<string, never>[];
-                            models: {
-                                supports_streaming?: boolean;
-                            }[];
-                            authors: Record<string, never>[];
-                            definitions: Record<string, never>[];
-                            defaults: Record<string, never>[];
-                            can_configure: boolean;
-                            subscription_accounts?: Record<string, never>[];
-                        };
-                    };
-                };
-            };
-        };
-    };
-    peanutAiSave: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    kind: "provider" | "credential" | "author" | "definition" | "model" | "default";
-                    key: string;
-                    name: string;
-                    enabled: boolean;
-                    provider?: string;
-                    offering?: string;
-                    definition?: string;
-                    author?: string;
-                    capabilities?: ("text" | "image" | "video")[];
-                    origin?: string;
-                    api_prefix?: string;
-                    priority?: number;
-                    models?: string[];
-                    secret?: string;
-                    subscription_account?: string;
-                    remote_model?: string;
-                    first_credential?: {
-                        secret?: string;
-                        subscription_account?: string;
-                    };
-                    protocols?: {
-                        [key: string]: string;
-                    };
-                    input_limit_chars?: number;
-                    max_output_tokens?: number;
-                };
-            };
-        };
-        responses: {
-            /** @description 已保存的配置 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: Record<string, never>;
-                    };
-                };
-            };
-        };
-    };
-    peanutAiDiscover: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    provider: string;
-                    credential: string;
-                };
-            };
-        };
-        responses: {
-            /** @description 远端模型候选 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: {
-                            items: {
-                                id: string;
-                                owner: string;
-                            }[];
-                        };
-                    };
-                };
-            };
-        };
-    };
-    peanutAiGenerate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    capability: "text" | "image" | "video";
-                    prompt: string;
-                    request_key: string;
-                    provider?: string;
-                    model?: string;
-                    credential?: string;
-                    parameters?: {
-                        max_output_tokens?: number;
-                        size?: string;
-                        /** Format: uri */
-                        image_url?: string;
-                        /** @enum {string} */
-                        resolution?: "720P" | "1080P";
-                        duration?: number;
-                        prompt_extend?: boolean;
-                        watermark?: boolean;
-                    };
-                };
-            };
-        };
-        responses: {
-            /** @description 异步任务句柄 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: {
-                            task_id: number;
-                        };
-                    };
-                };
-            };
-            /** @description 请求标识已用于不同参数或当前没有可用接入项 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    peanutAiGenerateText: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    capability?: "text";
-                    prompt: string;
-                    request_key: string;
-                    provider?: string;
-                    model?: string;
-                    credential?: string;
-                    parameters?: {
-                        max_output_tokens?: number;
-                    };
-                };
-            };
-        };
-        responses: {
-            /** @description 完整文字和生成回执 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: {
-                            task_id: number;
-                            request_key: string;
-                            /** @enum {string} */
-                            capability: "text";
-                            provider_key: string;
-                            model_key: string;
-                            credential_key: string;
-                            /** @enum {string} */
-                            status: "succeeded";
-                            result: {
-                                text: string;
-                            };
-                            usage?: Record<string, never>;
-                        };
-                    };
-                };
-            };
-            /** @description 请求标识冲突或已受理，接入仅支持后台任务，没有可用接入项，或未获得完整结果 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    peanutAiStreamText: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    capability?: "text";
-                    prompt: string;
-                    request_key: string;
-                    provider?: string;
-                    model?: string;
-                    credential?: string;
-                    parameters?: {
-                        max_output_tokens?: number;
-                    };
-                };
-            };
-        };
-        responses: {
-            /** @description 增量文字 SSE 流 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/event-stream": string;
-                };
-            };
-            /** @description 请求标识冲突或已受理，接入仅支持后台任务，没有可用接入项，或未获得完整结果 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    peanutAiRequestStatus: {
-        parameters: {
-            query?: {
-                task_id?: number;
-                request_key?: string;
-                /** @description 仅核对原始提示词时省略生成结果。 */
-                view?: "prompt";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 当前任务回执 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: {
-                            task_id: number;
-                            request_key: string;
-                            /** @enum {string} */
-                            capability: "text" | "image" | "video";
-                            provider_key: string;
-                            model_key: string;
-                            credential_key: string;
-                            /** @enum {string} */
-                            status: "queued" | "running" | "succeeded" | "failed" | "unknown";
-                            result?: {
-                                text?: string;
-                                /** Format: byte */
-                                image?: string;
-                                /**
-                                 * Format: uri
-                                 * @description 服务商临时视频地址，Wan 链接有效期为 24 小时
-                                 */
-                                video?: string;
-                                mime_type?: string;
-                            };
-                            error?: string;
-                            usage?: Record<string, never>;
-                            reconciling?: boolean;
-                            /** @description 持久保留的原始提示词；未能恢复原文的历史任务省略此字段。 */
-                            original_prompt?: string;
-                            job_key?: string;
-                        };
-                    };
-                };
-            };
-            /** @description 当前成员没有匹配任务 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     getArticleHello: {

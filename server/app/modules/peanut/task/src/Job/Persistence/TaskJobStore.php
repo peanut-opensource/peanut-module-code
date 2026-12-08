@@ -103,6 +103,14 @@ final class TaskJobStore
         return false;
     }
 
+    /** @param non-empty-list<string> $taskTypes */
+    public function hasUnfinishedTaskTypes(int $tenantId, array $taskTypes): bool
+    {
+        $this->assertStorageMode();
+        return $this->query('task_job', $tenantId)->whereIn('status', ['queued', 'running'])
+            ->whereIn('task_type', $taskTypes)->value('id') !== null;
+    }
+
     /** @return array{items: list<JobRecord>, page: int, page_size: int, total: int} */
     public function list(int $tenantId, string $status, int $page, int $pageSize): array
     {
