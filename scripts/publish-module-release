@@ -243,9 +243,16 @@ def verify_main_source(source, *, resuming=False):
         raise RuntimeError('MODULE_RELEASE_MAIN_MOVED')
     if main == source:
         return main
-    prs = api(f'{API}/commits/{source}/pulls')
-    matches = [pr for pr in prs if pr.get('merge_commit_sha') and (
-        pr.get('head', {}).get('sha') == source or (resuming and pr['merge_commit_sha'] == source)
+    # GitHub associates a merged PR with its merge commit. A qualified dev
+    # commit may already be another PR's merge commit, so initial publication
+    # must discover the final dev -> main PR from the current main merge.
+    pr_lookup = source if resuming else main
+    prs = api(f'{API}/commits/{pr_lookup}/pulls')
+    matches = [pr for pr in prs if (
+        (resuming and pr.get('merge_commit_sha')
+         and (pr.get('head', {}).get('sha') == source or pr['merge_commit_sha'] == source))
+        or (not resuming and pr.get('merge_commit_sha') == main
+            and pr.get('head', {}).get('sha') == source)
     )]
     if len(matches) != 1:
         raise RuntimeError('MODULE_RELEASE_MERGED_SOURCE_PR_REQUIRED')
