@@ -427,6 +427,46 @@ class ReleaseDraftTest(unittest.TestCase):
         repository = {'nameWithOwner': PUB['REPO'], 'releases': connection}
         return json.dumps([{'data': {'repository': repository}}]).encode()
 
+    def test_first_publication_resolves_exact_main_merge_pr_not_prior_dev_pr(self):
+        source, main, base, tree = 'a' * 40, 'b' * 40, 'c' * 40, 'd' * 40
+        repo = PUB['REPO']
+        api_root = PUB['API']
+        pr = {'number': 27, 'merged': True, 'state': 'closed',
+              'merge_commit_sha': main,
+              'head': {'sha': source, 'ref': 'dev', 'repo': {'full_name': repo}},
+              'base': {'ref': 'main', 'repo': {'full_name': repo}}}
+        requested = []
+
+        def api(path):
+            requested.append(path)
+            values = {api_root + '/commits/main': {'sha': main},
+                      api_root + '/commits/' + main + '/pulls': [pr],
+                      api_root + '/pulls/27': pr}
+            if path not in values:
+                self.fail('Publisher must only look up the final main merge PR: ' + path)
+            return values[path]
+
+        git = {('remote', 'get-url', 'origin'): 'https://github.com/' + repo + '.git',
+               ('rev-parse', 'HEAD'): main,
+               ('show', '-s', '--format=%P', main): base + ' ' + source,
+               ('rev-parse', main + '^{tree}'): tree,
+               ('rev-parse', source + '^{tree}'): tree,
+               ('merge-base', '--is-ancestor', main, main): ''}
+        def run(args, **_):
+            self.assertEqual(args[0], 'git')
+            key = tuple(args[1:])
+            if key not in git:
+                self.fail('Unexpected git provenance operation: ' + str(key))
+            return git[key]
+
+        verify = PUB['verify_main_source']
+        with patch.dict(os.environ, {'GITHUB_SHA': main}), \
+             patch.object(subprocess, 'check_output', side_effect=run), \
+             patch.dict(verify.__globals__, {'api': api}):
+            self.assertEqual(verify(source, resuming=False), main)
+        self.assertIn(api_root + '/commits/' + main + '/pulls', requested)
+        self.assertNotIn(api_root + '/commits/' + source + '/pulls', requested)
+
     def test_create_uses_returned_rest_id_without_listing(self):
         create = PUB['create_draft']
         with patch.dict(create.__globals__, {
