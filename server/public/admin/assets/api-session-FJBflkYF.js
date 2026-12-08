@@ -1,0 +1,1 @@
+import{aY as a}from"./index-BJlfV-xh.js";const r="/adminapi/v1/custom/ai-assistant/ai/";async function i(t){const{generation:n}=a(),{data:s}=await t();if(n!==a().generation)throw new Error("会话已切换，请重新加载");return s}export{r as b,i as c};
