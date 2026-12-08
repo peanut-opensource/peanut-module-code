@@ -233,8 +233,8 @@ def verify_partial_draft(release, files):
     return sorted(set(files) - set(names))
 
 
-def verify_main_source(source):
-    """A protected PR merge M can publish the already-qualified source S."""
+def verify_main_source(source, *, resuming=False):
+    """Publish qualified source from main or from its protected dev merge."""
     git = lambda *args: subprocess.check_output(['git', *args], text=True).strip()
     if git('remote', 'get-url', 'origin') not in (f'https://github.com/{REPO}', f'https://github.com/{REPO}.git', f'git@github.com:{REPO}.git'):
         raise RuntimeError('MODULE_RELEASE_ORIGIN_INVALID')
@@ -244,20 +244,25 @@ def verify_main_source(source):
     if main == source:
         return main
     prs = api(f'{API}/commits/{source}/pulls')
-    matches = [pr for pr in prs if pr.get('head', {}).get('sha') == source and pr.get('merge_commit_sha')]
+    matches = [pr for pr in prs if pr.get('merge_commit_sha') and (
+        pr.get('head', {}).get('sha') == source or (resuming and pr['merge_commit_sha'] == source)
+    )]
     if len(matches) != 1:
         raise RuntimeError('MODULE_RELEASE_MERGED_SOURCE_PR_REQUIRED')
     pr = api(f"{API}/pulls/{matches[0]['number']}")
     merge = pr.get('merge_commit_sha')
+    head = pr.get('head', {}).get('sha')
     if (pr.get('merged') is not True or pr.get('state') != 'closed'
-            or pr.get('head', {}).get('sha') != source or pr.get('head', {}).get('ref') != 'dev'
+            or not isinstance(head, str) or not re.fullmatch(r'[a-f0-9]{40}', head)
+            or (head != source and not (resuming and merge == source))
+            or pr.get('head', {}).get('ref') != 'dev'
             or pr.get('base', {}).get('ref') != 'main'
             or pr.get('head', {}).get('repo', {}).get('full_name') != REPO
             or pr.get('base', {}).get('repo', {}).get('full_name') != REPO
             or not isinstance(merge, str) or not re.fullmatch(r'[a-f0-9]{40}', merge)):
         raise RuntimeError('MODULE_RELEASE_MERGED_SOURCE_PR_INVALID')
     parents = git('show', '-s', '--format=%P', merge).split()
-    if len(parents) != 2 or parents[1] != source or git('rev-parse', merge + '^{tree}') != git('rev-parse', source + '^{tree}'):
+    if len(parents) != 2 or parents[1] != head or git('rev-parse', merge + '^{tree}') != git('rev-parse', head + '^{tree}'):
         raise RuntimeError('MODULE_RELEASE_MERGE_SOURCE_TREE_MISMATCH')
     git('merge-base', '--is-ancestor', merge, main)
     return main
@@ -325,8 +330,9 @@ def main():
             or receipt.get('built_modules') != built or receipt.get('reused_modules') != reused
             or not re.fullmatch(r'[a-f0-9]{64}', receipt.get('plan_sha256', ''))):
         raise RuntimeError("MODULE_RELEASE_CI_ORIGINALS_REQUIRED")
-    main = verify_main_source(index["commit"])
     release = find_release(index["tag"], existing_draft)
+    resuming = release is not None
+    main = verify_main_source(index["commit"], resuming=resuming)
     ensure_source_tag(index, main, allow_create=release is None)
     if release is not None and release["draft"] is False:
         verify_remote(release, index, files, False)
@@ -345,7 +351,7 @@ def main():
            "--input", str(directory / name))
     # A failure leaves the exact draft/run handle; never delete, clobber or repackage.
     verify_remote(release, index, files, True)
-    if verify_main_source(index['commit']) != main:
+    if verify_main_source(index['commit'], resuming=resuming) != main:
         raise RuntimeError('MODULE_RELEASE_MAIN_MOVED')
     gh("api", "--method", "PATCH", f"{API}/releases/{release['id']}",
        "-F", "draft=false", "-F", f"prerelease={'true' if '-rc.' in index['tag'] else 'false'}")
