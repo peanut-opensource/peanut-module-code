@@ -14,8 +14,6 @@ use PeanutAdmin\Kernel\Menu\MenuCatalogRepository;
 use PeanutAdmin\Kernel\Module\CompiledModuleRegistry;
 use PeanutAdmin\Kernel\Module\ManifestDocument;
 use PeanutAdmin\Modules\Settings\Service\SettingCatalogService;
-use PeanutAdmin\Modules\Document\Service\DocumentOwnerLifecycle;
-use PeanutAdmin\Modules\Task\Contract\TaskJobRuntime;
 use PeanutAdmin\Kernel\Module\ModuleException;
 use think\facade\Db;
 
@@ -254,44 +252,23 @@ final readonly class ModuleCatalogApplier
         $this->authorization->invalidateTenantAuthorization($moduleKeys);
     }
 
-    /** The two old AI manifests declared no Setting definitions. Preserve any unexpected runtime state. */
-    public function assertAiModuleIdentityTransferReady(string $sourceKey): void
+    /** The admitted transition has no Settings transfer. Preserve any unexpected definitions and values. */
+    public function assertModuleKeyTransferReady(string $sourceKey): void
     {
-        if (!method_exists($this->identityLifecycle, 'transferModuleCatalogIdentity')
-            || ($sourceKey === 'custom.ai-assistant' && !method_exists(DocumentOwnerLifecycle::class, 'transferAiTaskOwnerIdentity'))) {
+        if (!method_exists($this->identityLifecycle, 'transferModuleCatalogIdentity')) {
             throw new ModuleLifecycleException('MODULE_KEY_REPLACEMENT_OWNER_REQUIRED',
-                'Adopt the Identity and, for AI Assistant, Document versions that provide the native owner transfer.');
+                'Adopt the Identity version that provides the native catalog transfer.');
         }
         if ($this->settings->lifecycleReferences([$sourceKey])['definitions'] !== []) {
             throw new ModuleLifecycleException('MODULE_KEY_REPLACEMENT_SETTINGS_PRESENT',
-                'Unexpected old AI Settings definitions require review of their keys and encrypted values.');
-        }
-        if ($sourceKey !== 'custom.ai-assistant') {
-            return;
-        }
-        $jobs = app(TaskJobRuntime::class)->jobs();
-        if (!method_exists($jobs, 'hasUnfinishedAiAssistantJobs')) {
-            throw new ModuleLifecycleException('MODULE_KEY_REPLACEMENT_OWNER_REQUIRED',
-                'Adopt the Task version that can verify AI Assistant work is drained.');
-        }
-        foreach (Db::name('tenant')->order('id')->column('id') as $tenantId) {
-            if ($jobs->hasUnfinishedAiAssistantJobs((int) $tenantId)) {
-                throw new ModuleLifecycleException('MODULE_KEY_REPLACEMENT_TASKS_PENDING',
-                    'Stop accepting new AI Assistant tasks and drain the current jobs before replacing its key.');
-            }
+                'Unexpected predecessor Settings definitions require review of their keys and encrypted values.');
         }
     }
 
     /** Called inside the same lifecycle transaction as the native installation and catalog update. */
-    public function transferAiModuleIdentity(string $sourceKey, ManifestDocument $target, string $now): void
+    public function transferModuleCatalogIdentity(string $sourceKey, ManifestDocument $target, string $now): void
     {
         $this->identityLifecycle->transferModuleCatalogIdentity($sourceKey, $target, $now);
-        if ($sourceKey === 'custom.ai-assistant') {
-            $documents = app(DocumentOwnerLifecycle::class);
-            foreach (Db::name('tenant')->order('id')->column('id') as $tenantId) {
-                $documents->transferAiTaskOwnerIdentity((int) $tenantId);
-            }
-        }
     }
 
     /** @param array<string,ManifestDocument> $manifests */

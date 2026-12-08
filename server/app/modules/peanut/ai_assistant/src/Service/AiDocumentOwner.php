@@ -8,9 +8,13 @@ use app\common\exception\BusinessException;
 use app\common\execution\CurrentExecutionContext;
 use PeanutAdmin\Modules\AiAssistant\Model\GenerationTask;
 use PeanutAdmin\Kernel\Auth\TenantContext;
+use PeanutAdmin\Kernel\Module\ModuleException;
 use PeanutAdmin\Modules\Document\Contract\DocumentOwnerPolicy;
 use PeanutAdmin\Modules\Document\Contract\DocumentOwnerReference;
 use PeanutAdmin\Modules\Document\Contract\DocumentOwnerState;
+use PeanutAdmin\Modules\Document\Service\DocumentOwnerLifecycle;
+use PeanutAdmin\Modules\Task\Contract\TaskJobRuntime;
+use think\facade\Db;
 
 final readonly class AiDocumentOwner implements DocumentOwnerPolicy
 {
@@ -50,5 +54,30 @@ final readonly class AiDocumentOwner implements DocumentOwnerPolicy
     public function stateRevision(DocumentOwnerState $owner): string
     {
         return $owner->revision;
+    }
+
+    /** Read-only admission for this owner's fixed key replacement. */
+    public function assertKeyReplacementReady(): void
+    {
+        $jobs = app()->make(TaskJobRuntime::class)->jobs();
+        if (!method_exists($jobs, 'hasUnfinishedAiAssistantJobs')
+            || !method_exists(DocumentOwnerLifecycle::class, 'transferAiTaskOwnerIdentity')) {
+            throw new ModuleException('MODULE_KEY_REPLACEMENT_OWNER_REQUIRED', 'Adopt the Task and Document owner versions for this transition.');
+        }
+        foreach (Db::name('tenant')->order('id')->column('id') as $tenantId) {
+            if ($jobs->hasUnfinishedAiAssistantJobs((int) $tenantId)) {
+                throw new ModuleException('MODULE_KEY_REPLACEMENT_TASKS_PENDING',
+                    'Stop accepting new AI Assistant tasks and drain the current jobs before replacing its key.');
+            }
+        }
+    }
+
+    /** Uses Document's owned storage within the host lifecycle transaction. */
+    public function transferKeyRecords(): void
+    {
+        $documents = app()->make(DocumentOwnerLifecycle::class);
+        foreach (Db::name('tenant')->order('id')->column('id') as $tenantId) {
+            $documents->transferAiTaskOwnerIdentity((int) $tenantId);
+        }
     }
 }

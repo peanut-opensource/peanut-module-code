@@ -159,7 +159,7 @@
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "a4b2118163df8945cea09ce34a6116b186428c25401a6dd99d8256fc7fad0d3a"
+                "sha256": "e7bb98fc89a83a2ed0cb9fd8dbea5c2388fa94167fabd350330a16f7f98de0da"
             },
             "trust": {
                 "channel": "bundled",
