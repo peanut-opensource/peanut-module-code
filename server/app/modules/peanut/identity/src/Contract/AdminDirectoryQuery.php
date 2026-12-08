@@ -84,6 +84,18 @@ final readonly class AdminDirectoryQuery
         return array_map('intval', $query->column('id'));
     }
 
+    /**
+     * Every tenant identity (including suspended/closed tenants) for a host-authorized
+     * module-key replacement within the native lifecycle transaction.
+     * Read-only metadata, not an authorization grant or tenant-scoped endpoint.
+     *
+     * @return list<int>
+     */
+    public function tenantIdsForModuleKeyReplacement(): array
+    {
+        return array_map('intval', Db::name('tenant')->order('id')->column('id'));
+    }
+
     public function countActiveTenantsForQualification(): int
     {
         return (int) Tenant::where('status', 'active')->count();
