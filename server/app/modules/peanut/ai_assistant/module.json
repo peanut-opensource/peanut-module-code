@@ -11,7 +11,7 @@
   "dependencies": [
     {
       "module_key": "peanut.identity",
-      "version": "^4.0.0-rc.32"
+      "version": "^4.0.6"
     },
     {
       "module_key": "peanut.settings",
@@ -19,11 +19,11 @@
     },
     {
       "module_key": "peanut.task",
-      "version": "^1.0.30"
+      "version": "^1.0.37"
     },
     {
       "module_key": "peanut.document",
-      "version": "^1.0.17"
+      "version": "^1.0.29"
     },
     {
       "module_key": "peanut.file",

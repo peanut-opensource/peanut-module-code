@@ -17,7 +17,8 @@
     }
   },
   "require": {
-    "peanut-business/peanut-identity": "^4.0.0-rc.32",
+    "peanut-admin/module-composition-host": "^1.2.0",
+    "peanut-business/peanut-identity": "^4.0.6",
     "peanut-business/peanut-settings": "^1.0.24"
   }
 }

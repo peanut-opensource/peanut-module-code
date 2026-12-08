@@ -17,10 +17,11 @@
     }
   },
   "require": {
-    "peanut-business/peanut-identity": "^4.0.0-rc.32",
+    "peanut-admin/module-composition-host": "^1.2.0",
+    "peanut-business/peanut-identity": "^4.0.6",
     "peanut-business/peanut-settings": "^1.0.24",
-    "peanut-business/peanut-task": "^1.0.30",
-    "peanut-business/peanut-document": "^1.0.17",
+    "peanut-business/peanut-task": "^1.0.37",
+    "peanut-business/peanut-document": "^1.0.29",
     "peanut-business/peanut-file": "^1.0.44"
   }
 }

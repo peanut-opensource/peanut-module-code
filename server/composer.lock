@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ffa0668dd6f0a55ebc312f4e666b5722",
+    "content-hash": "841ae9628013d72afef01da783ba827a",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
@@ -2353,10 +2353,11 @@
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/ai_access",
-                "reference": "632467200c8e9492b4aaee10ec5b541c345590e3"
+                "reference": "aacad00e80596195b26ac3b274666eb87808e13e"
             },
             "require": {
-                "peanut-business/peanut-identity": "^4.0.0-rc.32",
+                "peanut-admin/module-composition-host": "^1.2.0",
+                "peanut-business/peanut-identity": "^4.0.6",
                 "peanut-business/peanut-settings": "^1.0.24"
             },
             "type": "peanut-admin-module",
@@ -2387,14 +2388,15 @@
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/ai_assistant",
-                "reference": "47da1c3352332b140baa111cd4f23fb33806d319"
+                "reference": "ddfe15ed79311df4355e2b2261266fb391ef29e4"
             },
             "require": {
-                "peanut-business/peanut-document": "^1.0.17",
+                "peanut-admin/module-composition-host": "^1.2.0",
+                "peanut-business/peanut-document": "^1.0.29",
                 "peanut-business/peanut-file": "^1.0.44",
-                "peanut-business/peanut-identity": "^4.0.0-rc.32",
+                "peanut-business/peanut-identity": "^4.0.6",
                 "peanut-business/peanut-settings": "^1.0.24",
-                "peanut-business/peanut-task": "^1.0.30"
+                "peanut-business/peanut-task": "^1.0.37"
             },
             "type": "peanut-admin-module",
             "extra": {
