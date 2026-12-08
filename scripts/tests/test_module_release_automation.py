@@ -504,7 +504,7 @@ class ReleaseDraftTest(unittest.TestCase):
             with patch.object(sys, 'argv', argv), patch.dict(os.environ, env), patch.dict(main.__globals__, {
                 'local_catalog': lambda _: (index, files), 'history_check': lambda *_a, **_k: None,
                 'api': {PUB['API'] + f'/actions/runs/{run_id}': run, route: self.draft(draft=False)}.__getitem__,
-                'verify_main_source': lambda _: commit, 'ensure_source_tag': lambda *_a, **_k: None,
+                'verify_main_source': lambda _, *, resuming: commit if resuming else self.fail('Expected resumed draft'), 'ensure_source_tag': lambda *_a, **_k: None,
                 'find_release': lambda *_: draft, 'create_draft': lambda *_: self.fail('The draft already exists'),
                 'verify_partial_draft': lambda *_: [PUB['INDEX']], 'verify_remote': lambda *_: None,
                 'gh': lambda *args: writes.append(args),
