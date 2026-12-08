@@ -13,8 +13,8 @@ use PeanutAdmin\Modules\Document\Contract\DocumentOwnerPolicy;
 use PeanutAdmin\Modules\Document\Contract\DocumentOwnerReference;
 use PeanutAdmin\Modules\Document\Contract\DocumentOwnerState;
 use PeanutAdmin\Modules\Document\Service\DocumentOwnerLifecycle;
+use PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery;
 use PeanutAdmin\Modules\Task\Contract\TaskJobRuntime;
-use think\facade\Db;
 
 final readonly class AiDocumentOwner implements DocumentOwnerPolicy
 {
@@ -61,10 +61,11 @@ final readonly class AiDocumentOwner implements DocumentOwnerPolicy
     {
         $jobs = app()->make(TaskJobRuntime::class)->jobs();
         if (!method_exists($jobs, 'hasUnfinishedAiAssistantJobs')
-            || !method_exists(DocumentOwnerLifecycle::class, 'transferAiTaskOwnerIdentity')) {
+            || !method_exists(DocumentOwnerLifecycle::class, 'transferAiTaskOwnerIdentity')
+            || !method_exists(AdminDirectoryQuery::class, 'tenantIdsForModuleKeyReplacement')) {
             throw new ModuleException('MODULE_KEY_REPLACEMENT_OWNER_REQUIRED', 'Adopt the Task and Document owner versions for this transition.');
         }
-        foreach (Db::name('tenant')->order('id')->column('id') as $tenantId) {
+        foreach (app()->make(AdminDirectoryQuery::class)->tenantIdsForModuleKeyReplacement() as $tenantId) {
             if ($jobs->hasUnfinishedAiAssistantJobs((int) $tenantId)) {
                 throw new ModuleException('MODULE_KEY_REPLACEMENT_TASKS_PENDING',
                     'Stop accepting new AI Assistant tasks and drain the current jobs before replacing its key.');
@@ -76,7 +77,7 @@ final readonly class AiDocumentOwner implements DocumentOwnerPolicy
     public function transferKeyRecords(): void
     {
         $documents = app()->make(DocumentOwnerLifecycle::class);
-        foreach (Db::name('tenant')->order('id')->column('id') as $tenantId) {
+        foreach (app()->make(AdminDirectoryQuery::class)->tenantIdsForModuleKeyReplacement() as $tenantId) {
             $documents->transferAiTaskOwnerIdentity((int) $tenantId);
         }
     }
