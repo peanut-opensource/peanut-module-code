@@ -166,7 +166,7 @@
   >;
 
   const panels = import.meta.glob<Component>(
-    '/src/modules/custom-ai-assistant/optional-runtime/AiTextDraft.vue',
+    '/src/modules/peanut-ai-assistant/optional-runtime/AiTextDraft.vue',
     { import: 'default' }
   );
   const loadDraftPanel = Object.values(panels)[0];

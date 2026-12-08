@@ -1,1 +1,3 @@
-export { default } from '@/utils/random-uuid';
+import randomUuid from '@/utils/random-uuid';
+
+export default randomUuid;

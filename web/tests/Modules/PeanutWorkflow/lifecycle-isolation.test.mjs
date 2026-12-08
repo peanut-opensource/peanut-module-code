@@ -395,8 +395,9 @@ test('designer reads only with both exact GET grants in direct mode or its legac
     '/adminapi/v1/workflow/workflow-definition/detail/{moduleKey}/{workflowKey}';
   const scenario =
     '/adminapi/v1/workflow/workflow-definition/scenario/{moduleKey}/{workflowKey}';
-  const detailGrant = { method: 'GET', path: detail };
-  const scenarioGrant = { method: 'GET', path: scenario };
+  // The session API returns registered templates in lowercase.
+  const detailGrant = { method: 'GET', path: detail.toLowerCase() };
+  const scenarioGrant = { method: 'GET', path: scenario.toLowerCase() };
   const instanceDetailGrant = {
     method: 'GET',
     path: detail.replace('{moduleKey}/{workflowKey}', 'peanut.sample/approval'),

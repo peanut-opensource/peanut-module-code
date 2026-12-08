@@ -4,11 +4,11 @@
     "inputs": [
         {
             "path": "modules.lock",
-            "sha256": "99a9788a2945f22eaa852d24a3a001bb3c3571501930893d2a3accc08e433b56"
+            "sha256": "3c6dee15c8372d162dd05186d279bd17f73c13a42cd88dd4ca3e4a997c36c97c"
         },
         {
             "path": "release-versions.json",
-            "sha256": "1964486f9bb9dbaede33d27265279e01f24bbc1ef8b258855e25ce6ee00c65a7"
+            "sha256": "7701994ffa1467f01c46fc057fa51c4f762e13281466cd4725413c21eb070ebd"
         },
         {
             "path": "server/app/api/metadata/application/adminapi.php",
@@ -43,28 +43,28 @@
             "sha256": "bf26eb65666828a7df0f998511e74f9069f535fbe07133c019aea3a2666c64cb"
         },
         {
-            "path": "server/app/modules/custom/ai_access/api/metadata/openapi.php",
-            "sha256": "2b76e89596a68e3e2f8b51f4e45996b10ea9f6a384e2c0fc83d46f0ee5e9ce1f"
-        },
-        {
-            "path": "server/app/modules/custom/ai_access/route/app.php",
-            "sha256": "c089fb2bfe43ef6b6c2fc36c138da3fa03229516ad0d09dc35f4d016e658dfad"
-        },
-        {
-            "path": "server/app/modules/custom/ai_assistant/api/metadata/openapi.php",
-            "sha256": "23d537719ef21c57e26b60ad913acda770486b2ea9ae2123a4fa3c62b4ed4b0f"
-        },
-        {
-            "path": "server/app/modules/custom/ai_assistant/route/app.php",
-            "sha256": "cc0adb18c7a2ed584811635e5e7147bf0587909dcc9bb60cac8071dc81b45892"
-        },
-        {
             "path": "server/app/modules/peanut/ai/api/metadata/openapi.php",
             "sha256": "914e6af6f820ef8e2b75b983bdde6c43d5577b4b014555880a660c1ee1509e3c"
         },
         {
             "path": "server/app/modules/peanut/ai/route/app.php",
             "sha256": "5c5726e5f70d8c231c1846fa7027ca5e15d88314fbcad9ca88d603c7b69a5b8c"
+        },
+        {
+            "path": "server/app/modules/peanut/ai_access/api/metadata/openapi.php",
+            "sha256": "1e3cb30c7d72c4a4f532c60d85700c838130a16d5a790d9c64dbd0dfa24daab6"
+        },
+        {
+            "path": "server/app/modules/peanut/ai_access/route/app.php",
+            "sha256": "5dc57cf4efd55f72f4fccefc2a381feea7fd65cfb6cdcdee7bc4a669ef485779"
+        },
+        {
+            "path": "server/app/modules/peanut/ai_assistant/api/metadata/openapi.php",
+            "sha256": "d42c5dfa3bf8179437ad7a3644096fe61d981558aec51734b7557155942a971a"
+        },
+        {
+            "path": "server/app/modules/peanut/ai_assistant/route/app.php",
+            "sha256": "ea6c726b2c78dda4ed42b9803877380fe8037b6a2c28fb7a87c126c36a95863b"
         },
         {
             "path": "server/app/modules/peanut/article/api/metadata/openapi.php",
@@ -262,9 +262,9 @@
                 "application:api": 7,
                 "application:installation": 9,
                 "application:platform": 96,
-                "module:custom.ai-access": 5,
-                "module:custom.ai-assistant": 20,
                 "module:peanut.ai": 10,
+                "module:peanut.ai-access": 5,
+                "module:peanut.ai-assistant": 20,
                 "module:peanut.article": 39,
                 "module:peanut.collaboration": 11,
                 "module:peanut.document": 22,
@@ -289,9 +289,9 @@
         "application:api": 7,
         "application:installation": 9,
         "application:platform": 96,
-        "module:custom.ai-access": 5,
-        "module:custom.ai-assistant": 20,
         "module:peanut.ai": 10,
+        "module:peanut.ai-access": 5,
+        "module:peanut.ai-assistant": 20,
         "module:peanut.article": 39,
         "module:peanut.collaboration": 11,
         "module:peanut.document": 22,
@@ -556,902 +556,6 @@
             "sdk_consumers": [
                 "web/src/generated/openapi.d.ts",
                 "web/src/modules/peanut-settings/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "7f2b2a8d358c1af625ee3b4d742ba8e1ee8af33036d70f3aeabe44d3e29cb9e0",
-            "method": "GET",
-            "path": "/adminapi/custom.ai-access.catalog",
-            "runtime_path": "/adminapi/custom.ai-access.catalog",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-access"
-            },
-            "controller": "Custom\\Modules\\AiAccess\\Controller\\CatalogController",
-            "action": "catalog",
-            "summary": null,
-            "description": "读取当前租户的 AI 服务商、可用模型和令牌配置状态。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-access.view"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-access"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-access.view"
-                }
-            ],
-            "errors": [
-                401,
-                403
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-access",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_access/route/app.php",
-                "line": 16
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAccessCatalog",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-access/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "3fc37b115a35ab64a4d5313c95021ced31b59fbd3f0d5963d965734144ba088a",
-            "method": "GET",
-            "path": "/adminapi/custom.ai-access.request-status",
-            "runtime_path": "/adminapi/custom.ai-access.request-status",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-access"
-            },
-            "controller": "Custom\\Modules\\AiAccess\\Controller\\CatalogController",
-            "action": "requestStatus",
-            "summary": null,
-            "description": "根据请求标识查阅当前成员的调用状态。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-access.use"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-access"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-access.use"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-access",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_access/route/app.php",
-                "line": 24
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAccessRequestStatus",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-access/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "e9590605ee40ef77fc69c17baab5e2864a4418423215e4337ca0eb6b75cb1d4e",
-            "method": "GET",
-            "path": "/adminapi/custom.ai-assistant.candidate",
-            "runtime_path": "/adminapi/custom.ai-assistant.candidate",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "candidate",
-            "summary": null,
-            "description": "实际Admin当前源与配置授权下比较固定来源/已领取候选；纯文本规范化，不执行工具或HTML，不自动审批发布。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.view"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.view"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 16
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantCandidate",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "4f13d400adc085682ed3403f079c75f2ac2e25e3cc17730b8c333485a532f22b",
-            "method": "GET",
-            "path": "/adminapi/custom.ai-assistant.detail",
-            "runtime_path": "/adminapi/custom.ai-assistant.detail",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "detail",
-            "summary": null,
-            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.view"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.view"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 16
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantDetail",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "836b48cdf4d57209388b7e714c4d3b51ba66902e82840bc04a01ea643fb70441",
-            "method": "GET",
-            "path": "/adminapi/custom.ai-assistant.history",
-            "runtime_path": "/adminapi/custom.ai-assistant.history",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "history",
-            "summary": null,
-            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.view"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.view"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 16
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantHistory",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "0d2af9304c203c1aa5e4a8102ae4a7b1fcb3bebdcb8e57689a9e14380696d403",
-            "method": "GET",
-            "path": "/adminapi/custom.ai-assistant.list",
-            "runtime_path": "/adminapi/custom.ai-assistant.list",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "listing",
-            "summary": null,
-            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.view"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.view"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 16
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantList",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "f3cf45e39ae9f5eb371f8a39dbef50f50c5e784de6111f82a6491a306b035713",
-            "method": "GET",
-            "path": "/adminapi/custom.ai-assistant.lookups",
-            "runtime_path": "/adminapi/custom.ai-assistant.lookups",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "lookups",
-            "summary": null,
-            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.view"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.view"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 16
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantLookups",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "7a7c3e6f60b6dd765e2fb071952b63bfaba6dc4393be8399916203c0763bbb55",
-            "method": "GET",
-            "path": "/adminapi/custom.ai-assistant.overview",
-            "runtime_path": "/adminapi/custom.ai-assistant.overview",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "overview",
-            "summary": null,
-            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.view"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.view"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 16
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantOverview",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "c95e44c6f839a0b15cfe91b7c623aa3b899ed890f07a110aeb3b0688db1f8e1d",
-            "method": "GET",
-            "path": "/adminapi/custom.ai-assistant.requestStatus",
-            "runtime_path": "/adminapi/custom.ai-assistant.requestStatus",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "requestStatus",
-            "summary": null,
-            "description": "仅原实际成员，在当前原动作和对象范围下核对同UUID的固定回执/准备锚点；未找到永不证明未执行，不读取或返回凭据。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.view"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.view"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 16
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantRequestStatus",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "336b1bb1c3e28881b460df8933de567e2d8e460f81fc541f286bc0b8630086b9",
-            "method": "GET",
-            "path": "/adminapi/custom.ai-assistant.taskStatus",
-            "runtime_path": "/adminapi/custom.ai-assistant.taskStatus",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "taskStatus",
-            "summary": null,
-            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.view"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.view"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 16
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantTaskStatus",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "c38b6db9c27ea78c4e539971b1d7250b418173a0c6a8b06c6b89fcc1d46ec678",
-            "method": "GET",
-            "path": "/adminapi/custom.ai-assistant.textRoutes",
-            "runtime_path": "/adminapi/custom.ai-assistant.textRoutes",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "textRoutes",
-            "summary": null,
-            "description": "按指定消费模块列出当前成员可使用的文本路由，各级配置均须启用，模型必须在有效期内。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.use"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.use"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 18
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantTextRoutes",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
             ],
             "documentation": {
                 "status": "documented",
@@ -4679,6 +3783,902 @@
             "contract_quality": "complete",
             "sdk_consumers": [
                 "web/src/generated/openapi.d.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "1fd9a97e864ea6fcd03e6617a3e063de0293d9e534c03f670be54ff7efd068d6",
+            "method": "GET",
+            "path": "/adminapi/v1/custom/ai-access/catalog/catalog",
+            "runtime_path": "/adminapi/v1/custom/ai-access/catalog/catalog",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-access"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAccess\\Controller\\CatalogController",
+            "action": "catalog",
+            "summary": null,
+            "description": "读取当前租户的 AI 服务商、可用模型和令牌配置状态。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "peanut.ai-access.view"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-access"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "peanut.ai-access.view"
+                }
+            ],
+            "errors": [
+                401,
+                403
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-access",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_access/route/app.php",
+                "line": 16
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAccessCatalog",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-access/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "444b21e29246fe6aad430282c0ec50c364c9316f822f6d4710e73c2a7f8961ce",
+            "method": "GET",
+            "path": "/adminapi/v1/custom/ai-access/catalog/request-status",
+            "runtime_path": "/adminapi/v1/custom/ai-access/catalog/request-status",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-access"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAccess\\Controller\\CatalogController",
+            "action": "requestStatus",
+            "summary": null,
+            "description": "根据请求标识查阅当前成员的调用状态。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "peanut.ai-access.use"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-access"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "peanut.ai-access.use"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-access",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_access/route/app.php",
+                "line": 24
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAccessRequestStatus",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-access/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "afc258bf5c88a15698590d83ccdb089ba4d55f38c69d97b289c56985914d0d15",
+            "method": "GET",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/candidate",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/candidate",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "candidate",
+            "summary": null,
+            "description": "实际Admin当前源与配置授权下比较固定来源/已领取候选；纯文本规范化，不执行工具或HTML，不自动审批发布。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "peanut.ai-assistant.view"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "peanut.ai-assistant.view"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 15
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantCandidate",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "56aa993c29e4408d38e375fdc1d1c14df4b115c78144d16186522fc125a491ad",
+            "method": "GET",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/detail",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/detail",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "detail",
+            "summary": null,
+            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "peanut.ai-assistant.view"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "peanut.ai-assistant.view"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 15
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantDetail",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "b0c6b16c5e1beb7b1c39256aa1800ac3834ec413d8ba79d3437e2883dba587e1",
+            "method": "GET",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/history",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/history",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "history",
+            "summary": null,
+            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "peanut.ai-assistant.view"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "peanut.ai-assistant.view"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 15
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantHistory",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "f56e50d5e498d643192f8870909dfb92826cf361a096001f91a3ed02a2e79b99",
+            "method": "GET",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/listing",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/listing",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "listing",
+            "summary": null,
+            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "peanut.ai-assistant.view"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "peanut.ai-assistant.view"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 15
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantList",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "a91ea1f21a9207a60edf031c493fc56313430972b59aee63f3905269720e48d4",
+            "method": "GET",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/lookups",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/lookups",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "lookups",
+            "summary": null,
+            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "peanut.ai-assistant.view"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "peanut.ai-assistant.view"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 15
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantLookups",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "b4c16fc568cc6053c14338617976138124420c211a90cebd6b8fed63e3a43e2f",
+            "method": "GET",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/overview",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/overview",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "overview",
+            "summary": null,
+            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "peanut.ai-assistant.view"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "peanut.ai-assistant.view"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 15
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantOverview",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "98a9179d7851ced990dac4385da1276b6c4a9d3cc21aacccc5f35c640b25e67a",
+            "method": "GET",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/request-status",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/request-status",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "requestStatus",
+            "summary": null,
+            "description": "仅原实际成员，在当前原动作和对象范围下核对同UUID的固定回执/准备锚点；未找到永不证明未执行，不读取或返回凭据。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "peanut.ai-assistant.view"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "peanut.ai-assistant.view"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 15
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantRequestStatus",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "0e7de484193690f4ef0e5e5675829fbb15d990ce5a065737021c985bedbfe0a8",
+            "method": "GET",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/task-status",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/task-status",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "taskStatus",
+            "summary": null,
+            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "peanut.ai-assistant.view"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "peanut.ai-assistant.view"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 15
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantTaskStatus",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "39c53a0c41a0ac18c316b2a6bf3c70c0b2a07b86dc64ed2c51d6addf4eebd50d",
+            "method": "GET",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/text-routes",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/text-routes",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "textRoutes",
+            "summary": null,
+            "description": "按指定消费模块列出当前成员可使用的文本路由，各级配置均须启用，模型必须在有效期内。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "peanut.ai-assistant.use"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "peanut.ai-assistant.use"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 17
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantTextRoutes",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
             ],
             "documentation": {
                 "status": "documented",
@@ -17744,1152 +17744,6 @@
             }
         },
         {
-            "api_id": "4a23a7e680cc744a385678a46d9379ea478d0b68f5443824e73a38970a6f8476",
-            "method": "POST",
-            "path": "/adminapi/custom.ai-access.discover",
-            "runtime_path": "/adminapi/custom.ai-access.discover",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-access"
-            },
-            "controller": "Custom\\Modules\\AiAccess\\Controller\\CatalogController",
-            "action": "discover",
-            "summary": null,
-            "description": "使用指定令牌读取服务商提供的模型候选。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-access.configure"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-access"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-access.configure"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-access",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_access/route/app.php",
-                "line": 20
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAccessDiscover",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-access/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "dbfd9a52232405e924b011a49e795da5c1c1abc8522a19ed5a7f3e0fe0600344",
-            "method": "POST",
-            "path": "/adminapi/custom.ai-access.generate",
-            "runtime_path": "/adminapi/custom.ai-access.generate",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-access"
-            },
-            "controller": "Custom\\Modules\\AiAccess\\Controller\\CatalogController",
-            "action": "generate",
-            "summary": null,
-            "description": "同步生成文字或 PNG 图片。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-access.use"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-access"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-access.use"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-access",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_access/route/app.php",
-                "line": 22
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAccessGenerate",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-access/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "2fa6e7d8a7ae77f659a17a4cdecd085da155e22a7b29cc6204d960387c0e6b78",
-            "method": "POST",
-            "path": "/adminapi/custom.ai-access.save",
-            "runtime_path": "/adminapi/custom.ai-access.save",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-access"
-            },
-            "controller": "Custom\\Modules\\AiAccess\\Controller\\CatalogController",
-            "action": "save",
-            "summary": null,
-            "description": "新增或更新租户 AI 服务商、令牌或模型。同一服务商的地址和 API 前缀在登记后固定。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-access.configure"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-access"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-access.configure"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                409,
-                422
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-access",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_access/route/app.php",
-                "line": 18
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAccessSave",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-access/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "07c9b9fbf751de3a2b684dbf1585c9764fff51ddaf3b86fe902600e906e92a67",
-            "method": "POST",
-            "path": "/adminapi/custom.ai-assistant.candidateLifecycle",
-            "runtime_path": "/adminapi/custom.ai-assistant.candidateLifecycle",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "candidateLifecycle",
-            "summary": null,
-            "description": "当前 task.view/review 范围、原UUID及对象CAS；撤回只终止旧采纳可用性。重做先保留旧固定版本，再显式建立新Task；替代须指定另一当前已采纳任务及其版本，不自动批准制作或发起外部生成。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.review"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.review"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 20
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantCandidateLifecycle",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "af1250aeb68794ef82c3f262167a95a87228f8fe85c0fd796f3ebd9900410b64",
-            "method": "POST",
-            "path": "/adminapi/custom.ai-assistant.collectCandidate",
-            "runtime_path": "/adminapi/custom.ai-assistant.collectCandidate",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "collectCandidate",
-            "summary": null,
-            "description": "实际Admin当前源Document/File、配置及任务范围重新授权后领取；必须原生Task succeeded和真实私有候选。输出MIME/SHA/尺寸复核，真实File/Document固定，未知写入同请求恢复不盲重传。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.use"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.use"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 20
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantCollectCandidate",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "3d8da4429791c19878f067b7de028f90c01686a273f6ad1923aceb42daaecdb4",
-            "method": "POST",
-            "path": "/adminapi/custom.ai-assistant.configurationState",
-            "runtime_path": "/adminapi/custom.ai-assistant.configurationState",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "configurationState",
-            "summary": null,
-            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.configure"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.configure"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 20
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantConfigurationState",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "aaf26e2a14571cf09e37194dffa1c97d4fa8ef37b28a20bbec37ab588044a4c3",
-            "method": "POST",
-            "path": "/adminapi/custom.ai-assistant.createTask",
-            "runtime_path": "/adminapi/custom.ai-assistant.createTask",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "createTask",
-            "summary": null,
-            "description": "先回读同request的既有任务；固定配置及Document版本准备在事务外，原生证明在CAS事务内关联。POST外发当前严格阻断；未知另发须确认可能重复消耗。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.use"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.use"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 20
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantCreateTask",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "ef6bb19d37b1532d6fa81799597c4664277be753af60580c635a0e4cf9a72d9a",
-            "method": "POST",
-            "path": "/adminapi/custom.ai-assistant.decide",
-            "runtime_path": "/adminapi/custom.ai-assistant.decide",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "decide",
-            "summary": null,
-            "description": "真实人员按CAS留下接受/退回理由与固定结果；不更新新闻正文、业务审批或自动发布。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.review"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.review"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 20
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantDecide",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "cf5c0022f58225a4470afb02c7ab03c6539fca008b863488f9ddc06e7f87505b",
-            "method": "POST",
-            "path": "/adminapi/custom.ai-assistant.generateText",
-            "runtime_path": "/adminapi/custom.ai-assistant.generateText",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "generateText",
-            "summary": null,
-            "description": "当前登录成员确认后将本次主题、提纲和路由模板交给所选文本服务，同成员同请求只能发送一次。候选由消费者明确采用。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.use"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.use"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 20
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantGenerateText",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "3a94665fb14bab8be9198fdd1e34dc20e9c18923cba614c4e0bbad73069e2a70",
-            "method": "POST",
-            "path": "/adminapi/custom.ai-assistant.manualCandidate",
-            "runtime_path": "/adminapi/custom.ai-assistant.manualCandidate",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "manualCandidate",
-            "summary": null,
-            "description": "人工提供的文字/PNG/WAV/MP4，当前Admin真实File授权和固定源复核。另一个原生任务仅本地验证真实字节，标记manual_text_entry/manual_upload与provider_verified=false；不调用模型，不把原未知调用改成功。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.use"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.use"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 20
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantManualCandidate",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "ea7e841bab29a91b2688c6487e9b541081468717b417659efc40f3e55357cda1",
-            "method": "POST",
-            "path": "/adminapi/custom.ai-assistant.resolve",
-            "runtime_path": "/adminapi/custom.ai-assistant.resolve",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "resolve",
-            "summary": null,
-            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.view"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.view"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 20
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantResolve",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "e0b64e8fabbb57943188a73653cc518d9e20f06301b717d7ae7af6f14bd008b2",
-            "method": "POST",
-            "path": "/adminapi/custom.ai-assistant.saveConfiguration",
-            "runtime_path": "/adminapi/custom.ai-assistant.saveConfiguration",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "saveConfiguration",
-            "summary": null,
-            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.configure"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.configure"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 20
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantSaveConfiguration",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "d956b0ba908e70ab6c3ada461f4c057c4f697709ed56157328fb21576354070a",
-            "method": "POST",
-            "path": "/adminapi/custom.ai-assistant.saveCredential",
-            "runtime_path": "/adminapi/custom.ai-assistant.saveCredential",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "saveCredential",
-            "summary": null,
-            "description": "仅写入SecretProtector认证密文，绑定当前tenant/真实connection；响应仅已配置状态，密钥环不可用拒绝，无明文回显或请求体通用日志。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.configure"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.configure"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 20
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantSaveCredential",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
-            "api_id": "44e73d38aab736ea577308c54758589fcc0cf853cc7a40a2ad8e314826762eac",
-            "method": "POST",
-            "path": "/adminapi/custom.ai-assistant.taskAction",
-            "runtime_path": "/adminapi/custom.ai-assistant.taskAction",
-            "application": "adminapi",
-            "audience": "tenant",
-            "owner": {
-                "type": "module",
-                "key": "custom.ai-assistant"
-            },
-            "controller": "Custom\\Modules\\AiAssistant\\Controller\\AiController",
-            "action": "taskAction",
-            "summary": null,
-            "description": "原生Task read/manage独立权限。取消不冒称远端取消/退款；未知POST无已确认同job回执不能重发；有真实Gemini interaction ID才允许GET核对。",
-            "auth": {
-                "mode": "tenant_permission",
-                "exception_registration": null
-            },
-            "default_permission_keys": [
-                "custom.ai-assistant.use"
-            ],
-            "prerequisite_permission_keys": [],
-            "permissions": [
-                {
-                    "kind": "module_capability",
-                    "key": "custom.ai-assistant"
-                },
-                {
-                    "kind": "tenant_action",
-                    "key": "custom.ai-assistant.use"
-                }
-            ],
-            "errors": [
-                400,
-                401,
-                403,
-                404,
-                409
-            ],
-            "middleware": [
-                {
-                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
-                    "arguments": []
-                },
-                {
-                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
-                    "arguments": [
-                        "custom.ai-assistant",
-                        "http.admin"
-                    ]
-                },
-                {
-                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
-                    "arguments": []
-                }
-            ],
-            "source": {
-                "file": "server/app/modules/custom/ai_assistant/route/app.php",
-                "line": 20
-            },
-            "documented": true,
-            "openapi_operation_id": "aiAssistantTaskAction",
-            "contract_quality": "complete",
-            "sdk_consumers": [
-                "web/src/generated/openapi.d.ts",
-                "web/src/modules/custom-ai-assistant/generated/openapi.ts"
-            ],
-            "documentation": {
-                "status": "documented",
-                "automatic_metadata": [
-                    "route",
-                    "owner",
-                    "controller",
-                    "middleware",
-                    "auth",
-                    "permissions",
-                    "source"
-                ],
-                "requires_owner_contract": []
-            }
-        },
-        {
             "api_id": "a2daab5d3689e2a5f5eb6c9979420b39aaee97b85be717ee2fbb1c0e48c11321",
             "method": "POST",
             "path": "/adminapi/v1/ai/catalog/discover",
@@ -22664,6 +21518,1152 @@
             "contract_quality": "complete",
             "sdk_consumers": [
                 "web/src/generated/openapi.d.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "86c6a2616f9256af5b206899de35b5b90af0ec055e311cd7c6c68f6017e43fd0",
+            "method": "POST",
+            "path": "/adminapi/v1/custom/ai-access/catalog/discover",
+            "runtime_path": "/adminapi/v1/custom/ai-access/catalog/discover",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-access"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAccess\\Controller\\CatalogController",
+            "action": "discover",
+            "summary": null,
+            "description": "使用指定令牌读取服务商提供的模型候选。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "peanut.ai-access.configure"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-access"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "peanut.ai-access.configure"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-access",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_access/route/app.php",
+                "line": 20
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAccessDiscover",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-access/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "aaa8c3b837ddf080a342dd18758dffc9b1b26bf21368ecda3990600122fbaed4",
+            "method": "POST",
+            "path": "/adminapi/v1/custom/ai-access/catalog/generate",
+            "runtime_path": "/adminapi/v1/custom/ai-access/catalog/generate",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-access"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAccess\\Controller\\CatalogController",
+            "action": "generate",
+            "summary": null,
+            "description": "同步生成文字或 PNG 图片。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "peanut.ai-access.use"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-access"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "peanut.ai-access.use"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-access",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_access/route/app.php",
+                "line": 22
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAccessGenerate",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-access/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "4c7fb73a004b1ea1fbee644cd1785136e696f47cc588a0225f199656f66aa508",
+            "method": "POST",
+            "path": "/adminapi/v1/custom/ai-access/catalog/save",
+            "runtime_path": "/adminapi/v1/custom/ai-access/catalog/save",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-access"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAccess\\Controller\\CatalogController",
+            "action": "save",
+            "summary": null,
+            "description": "新增或更新租户 AI 服务商、令牌或模型。同一服务商的地址和 API 前缀在登记后固定。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "peanut.ai-access.configure"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-access"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "peanut.ai-access.configure"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                409,
+                422
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-access",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_access/route/app.php",
+                "line": 18
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAccessSave",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-access/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "40aedcd53b5e73ef2becabeae38360788e396fdc224dc25c1b22dac8613f0681",
+            "method": "POST",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/candidate-lifecycle",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/candidate-lifecycle",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "candidateLifecycle",
+            "summary": null,
+            "description": "当前 task.view/review 范围、原UUID及对象CAS；撤回只终止旧采纳可用性。重做先保留旧固定版本，再显式建立新Task；替代须指定另一当前已采纳任务及其版本，不自动批准制作或发起外部生成。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "custom.ai-assistant.review"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "custom.ai-assistant.review"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 19
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantCandidateLifecycle",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "20b8e3464cd76f6fa4f01e6f6aa4174067add8fa84f2040928259379d1b2d219",
+            "method": "POST",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/collect-candidate",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/collect-candidate",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "collectCandidate",
+            "summary": null,
+            "description": "实际Admin当前源Document/File、配置及任务范围重新授权后领取；必须原生Task succeeded和真实私有候选。输出MIME/SHA/尺寸复核，真实File/Document固定，未知写入同请求恢复不盲重传。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "custom.ai-assistant.use"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "custom.ai-assistant.use"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 19
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantCollectCandidate",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "955201260cbe86933ec9ee1120efe5a9de7fd4df0359c2cd35b1f0eef2352417",
+            "method": "POST",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/configuration-state",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/configuration-state",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "configurationState",
+            "summary": null,
+            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "custom.ai-assistant.configure"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "custom.ai-assistant.configure"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 19
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantConfigurationState",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "6e225f679a3e81f51f1d808eb7ed44cc0c190c7ba9119a75c89634546bc3dbdb",
+            "method": "POST",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/create-task",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/create-task",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "createTask",
+            "summary": null,
+            "description": "先回读同request的既有任务；固定配置及Document版本准备在事务外，原生证明在CAS事务内关联。POST外发当前严格阻断；未知另发须确认可能重复消耗。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "custom.ai-assistant.use"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "custom.ai-assistant.use"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 19
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantCreateTask",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "d34904642f1f5c5d1432d2a2b2dcf3c2fd3d6a2ec0fbbeac492d6e1f1218f79c",
+            "method": "POST",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/decide",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/decide",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "decide",
+            "summary": null,
+            "description": "真实人员按CAS留下接受/退回理由与固定结果；不更新新闻正文、业务审批或自动发布。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "custom.ai-assistant.review"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "custom.ai-assistant.review"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 19
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantDecide",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "26e9962049e284dffe0fe413d6aa6d1fa7ba69bcfd80dcc463344ab83618f4f2",
+            "method": "POST",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/generate-text",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/generate-text",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "generateText",
+            "summary": null,
+            "description": "当前登录成员确认后将本次主题、提纲和路由模板交给所选文本服务，同成员同请求只能发送一次。候选由消费者明确采用。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "custom.ai-assistant.use"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "custom.ai-assistant.use"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 19
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantGenerateText",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "fac098e03621410c508b5da1ee8ccf1ed51d1d8e6b5cb8c9a0921196a64c663f",
+            "method": "POST",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/manual-candidate",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/manual-candidate",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "manualCandidate",
+            "summary": null,
+            "description": "人工提供的文字/PNG/WAV/MP4，当前Admin真实File授权和固定源复核。另一个原生任务仅本地验证真实字节，标记manual_text_entry/manual_upload与provider_verified=false；不调用模型，不把原未知调用改成功。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "custom.ai-assistant.use"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "custom.ai-assistant.use"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 19
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantManualCandidate",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "70b2e1b2b381fdfafe23164c2fcbaf51b89a29c633fadf26b65c85707e75ba45",
+            "method": "POST",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/resolve",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/resolve",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "resolve",
+            "summary": null,
+            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "custom.ai-assistant.view"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "custom.ai-assistant.view"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 19
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantResolve",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "4a3f8f9630dac2db9f129714ae1644f222b6fdd1d5c1462e86f338723b29ee4f",
+            "method": "POST",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/save-configuration",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/save-configuration",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "saveConfiguration",
+            "summary": null,
+            "description": "每次核真实租户/成员/对象范围及Document固定来源授权；仅当实际Document实现未提供DocumentSourceGrants合同时返回SOURCE_AUTHORIZATION_BRIDGE_REQUIRED。已接入合同仍须通过当前来源授权、有效配置和明确发送确认，不以概览状态代替发送前检查。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "custom.ai-assistant.configure"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "custom.ai-assistant.configure"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 19
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantSaveConfiguration",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "7c246a5787b6aca8977b276772e1cec28454688a61192ef6a89b5936e92173cd",
+            "method": "POST",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/save-credential",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/save-credential",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "saveCredential",
+            "summary": null,
+            "description": "仅写入SecretProtector认证密文，绑定当前tenant/真实connection；响应仅已配置状态，密钥环不可用拒绝，无明文回显或请求体通用日志。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "custom.ai-assistant.configure"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "custom.ai-assistant.configure"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 19
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantSaveCredential",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "d14815f9ddf59b1b9f348390f48ec87564aaa4fd15e72437c37d01d26c299bfb",
+            "method": "POST",
+            "path": "/adminapi/v1/custom/ai-assistant/ai/task-action",
+            "runtime_path": "/adminapi/v1/custom/ai-assistant/ai/task-action",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ai-assistant"
+            },
+            "controller": "PeanutAdmin\\Modules\\AiAssistant\\Controller\\AiController",
+            "action": "taskAction",
+            "summary": null,
+            "description": "原生Task read/manage独立权限。取消不冒称远端取消/退款；未知POST无已确认同job回执不能重发；有真实Gemini interaction ID才允许GET核对。",
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "custom.ai-assistant.use"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ai-assistant"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "custom.ai-assistant.use"
+                }
+            ],
+            "errors": [
+                400,
+                401,
+                403,
+                404,
+                409
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ai-assistant",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ai_assistant/route/app.php",
+                "line": 19
+            },
+            "documented": true,
+            "openapi_operation_id": "aiAssistantTaskAction",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ai-assistant/generated/openapi.ts"
             ],
             "documentation": {
                 "status": "documented",

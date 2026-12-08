@@ -20,6 +20,7 @@ import useBrandStore from '../brand';
 
 const useUserStore = defineStore('user', {
   state: (): UserState => ({
+    id: undefined,
     username: undefined,
     name: undefined,
     avatar: undefined,
@@ -43,6 +44,7 @@ const useUserStore = defineStore('user', {
     permissions: [],
     action_bindings: [],
     api_access: [],
+    apiAccessGeneration: undefined,
     menu: [],
     canSwitchTenant: false,
     tenantName: '',
@@ -76,7 +78,15 @@ const useUserStore = defineStore('user', {
       const appStore = useAppStore();
       const brandStore = useBrandStore();
       appStore.setServerMenu(res.data.menu || []);
-      this.setInfo(res.data);
+      this.setInfo({
+        ...res.data,
+        authorization_source: res.data.authorization_source,
+        api_access: res.data.api_access ?? [],
+        apiAccessGeneration:
+          res.data.authorization_source === 'direct'
+            ? snapshot.generation
+            : undefined,
+      });
       brandStore.setTenantName(res.data.tenantName);
       brandStore.replace(res.data.website);
     },

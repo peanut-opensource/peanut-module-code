@@ -17,6 +17,14 @@ final readonly class TaskJobService
         private TaskJobStore $repository,
     ) {}
 
+    /** Native replacement preflight, after the host identifies the affected tenant. */
+    public function hasUnfinishedAiAssistantJobs(int $tenantId): bool
+    {
+        return $this->repository->hasUnfinishedTaskTypes($tenantId, [
+            'custom.ai-assistant.generate', 'custom.ai-assistant.verify-manual',
+        ]);
+    }
+
     public static function permits(\app\common\contract\authorization\AdminAuthorizationQuery $authorization, \PeanutAdmin\Kernel\Auth\TenantContext $tenant, string $action): bool
     {
         [$method, $route, $legacy] = match ($action) {

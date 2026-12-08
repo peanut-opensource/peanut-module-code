@@ -1,0 +1,24 @@
+{
+  "name": "peanut-business/peanut-ai-access",
+  "description": "Tenant AI provider, credential and model configuration and invocation",
+  "type": "peanut-admin-module",
+  "version": "1.0.1",
+  "license": "Apache-2.0",
+  "extra": {
+    "peanut": {
+      "editions": [
+        "multi-tenant"
+      ]
+    }
+  },
+  "autoload": {
+    "psr-4": {
+      "PeanutAdmin\\Modules\\AiAccess\\": "src/"
+    }
+  },
+  "require": {
+    "peanut-admin/module-composition-host": "^1.2.0",
+    "peanut-business/peanut-identity": "^4.0.6",
+    "peanut-business/peanut-settings": "^1.0.24"
+  }
+}
