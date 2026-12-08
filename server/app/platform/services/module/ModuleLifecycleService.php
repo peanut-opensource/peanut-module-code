@@ -29,11 +29,6 @@ use think\facade\Db;
 /** Deployment-scoped Plugin lifecycle; tenant license plans own commercial availability. */
 final class ModuleLifecycleService implements ModuleLifecycleCommands
 {
-    private const AI_KEY_REPLACEMENTS = [
-        'peanut.ai-access' => ['custom.ai-access', '1.0.1-rc.4', '1.0.1'],
-        'peanut.ai-assistant' => ['custom.ai-assistant', '1.2.5-rc.2', '1.2.5'],
-    ];
-
     private ?CompiledModuleRegistry $compiledRegistryCache = null;
 
     private ?string $compiledRegistryLockDigest = null;
@@ -144,7 +139,7 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
     /** Reconcile one supported installed AI identity after preparing the target source and API catalog. */
     public function replaceAiKey(string $targetKey, bool $dryRun): array
     {
-        [$sourceKey, $sourceVersion, $targetVersion] = self::AI_KEY_REPLACEMENTS[$targetKey]
+        [$sourceKey, $sourceVersion, $targetVersion] = ModuleLifecyclePolicy::AI_KEY_REPLACEMENTS[$targetKey]
             ?? throw new ModuleLifecycleException('MODULE_KEY_REPLACEMENT_UNSUPPORTED', 'This installed AI key replacement is not supported.');
 
         // Old and new package writers take their ordinary locks, in key order.
@@ -203,7 +198,7 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
 
     private function assertNoAiKeyPredecessor(string $targetKey): void
     {
-        $sourceKey = self::AI_KEY_REPLACEMENTS[$targetKey][0] ?? null;
+        $sourceKey = ModuleLifecyclePolicy::AI_KEY_REPLACEMENTS[$targetKey][0] ?? null;
         if ($sourceKey !== null && $this->pluginInstallation($sourceKey, false)) {
             throw new ModuleLifecycleException('MODULE_KEY_REPLACEMENT_REQUIRED',
                 'This installation has the old AI key. Use the explicit native key replacement to preserve its state.');
