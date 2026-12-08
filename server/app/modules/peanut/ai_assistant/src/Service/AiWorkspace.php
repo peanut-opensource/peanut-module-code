@@ -17,7 +17,7 @@ final readonly class AiWorkspace
         $this->access->authorize($c, 'view');
         $permissionKeys = [];
         foreach (D::OPERATIONS as $op) {
-            $permissionKeys[$op] = 'custom.ai-assistant.' . $op;
+            $permissionKeys[$op] = 'peanut.ai-assistant.' . $op;
         }
         $permissions = $this->access->permissions($c, $permissionKeys);
         foreach (['read', 'cancel', 'retry'] as $action) {

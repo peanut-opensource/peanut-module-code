@@ -6,6 +6,7 @@ namespace PeanutAdmin\Modules\Identity\Authorization;
 
 use PeanutAdmin\Kernel\Module\ManifestDocument;
 use PeanutAdmin\Kernel\Module\ModuleException;
+use PeanutAdmin\Kernel\Module\ModuleKey;
 use PeanutAdmin\Modules\Identity\Menu\MenuRemovalReferences;
 use think\facade\Db;
 
@@ -40,6 +41,77 @@ final readonly class CatalogLifecycleService
 
     /** Owners reserved for the platform, host and instance, not Module lifecycle. */
     public const NON_MODULE_OWNERS = ['core', 'platform', 'application', 'peanut.admin', 'instance.tenant', 'instance.platform', 'member', 'installation'];
+
+    /** Internal step of the native replacement transaction, before normal catalog synchronization. */
+    public function transferModuleCatalogIdentity(string $sourceKey, ManifestDocument $target, string $now): void
+    {
+        $targetKey = ModuleKey::fromString((string) $target->data['key'])->value();
+        $sourceKey = ModuleKey::fromString($sourceKey)->value();
+        if ($sourceKey === $targetKey || array_intersect([$sourceKey, $targetKey], self::NON_MODULE_OWNERS) !== []) {
+            throw new ModuleException('MODULE_CATALOG_TRANSFER_OWNER_INVALID', 'Catalog replacement requires distinct module owners.');
+        }
+        Db::transaction(function () use ($sourceKey, $targetKey, $now): void {
+            $permissions = Db::name('permission')->where('module_key', $sourceKey)->order('id')->lock(true)->select()->toArray();
+            foreach ($permissions as $permission) {
+                $oldKey = (string) $permission['key'];
+                if (!str_starts_with($oldKey, $sourceKey . '.')) {
+                    throw new ModuleException('MODULE_CATALOG_TRANSFER_PERMISSION_INVALID', "Permission is outside its recorded module namespace: {$oldKey}");
+                }
+                $newKey = $targetKey . substr($oldKey, strlen($sourceKey));
+                $this->transferPermissionIdentity($permission, $newKey, $targetKey, $now);
+                $direct = Db::name('tenant_direct_operation')->where('module_key', $sourceKey)
+                    ->where('capability_key', $oldKey)->lock(true)->find();
+                if ($direct !== null) {
+                    Db::name('tenant_direct_operation')->insert([
+                        'capability_key' => $newKey, 'module_key' => $targetKey, 'is_core' => $direct['is_core'],
+                    ]);
+                    Db::name('tenant_role_operation')->where('capability_key', $oldKey)->update(['capability_key' => $newKey]);
+                    Db::name('plan_node_capability')->where('capability_key', $oldKey)->update(['capability_key' => $newKey]);
+                    Db::name('tenant_direct_operation')->where('module_key', $sourceKey)->where('capability_key', $oldKey)->delete();
+                }
+                Db::name('tenant_node_capability')->where('module_key', $sourceKey)
+                    ->where('capability_key', $oldKey)->update(['capability_key' => $newKey]);
+            }
+
+            $menus = Db::name('system_menu')->where('module_key', $sourceKey)->where('source', 'module')
+                ->field('id,upstream_defaults_json')->order('id')->lock(true)->select()->toArray();
+            foreach ($menus as $menu) {
+                $baseline = json_decode((string) ($menu['upstream_defaults_json'] ?? 'null'), true, 32, JSON_THROW_ON_ERROR);
+                $patch = ['module_key' => $targetKey, 'updated_at' => $now];
+                if (is_array($baseline) && ($baseline['module_key'] ?? null) === $sourceKey) {
+                    $baseline['module_key'] = $targetKey;
+                    $patch['upstream_defaults_json'] = json_encode($baseline, JSON_THROW_ON_ERROR);
+                }
+                Db::name('system_menu')->where('id', (int) $menu['id'])->where('module_key', $sourceKey)->update($patch);
+            }
+            Db::name('tenant_node_capability')->where('module_key', $sourceKey)->update(['module_key' => $targetKey]);
+            Db::name('tenant_direct_operation')->where('module_key', $sourceKey)->update(['module_key' => $targetKey]);
+            Db::name('tenant_standalone_api')->where('required_module_key', $sourceKey)->update(['required_module_key' => $targetKey]);
+            Db::name('system_api')->where('module_key', $sourceKey)->update(['module_key' => $targetKey, 'updated_at' => $now]);
+        });
+    }
+
+    /** @param array<string,mixed> $permission */
+    private function transferPermissionIdentity(array $permission, string $targetPermission, string $targetKey, string $now): void
+    {
+        $id = (int) $permission['id'];
+        $oldKey = (string) $permission['key'];
+        $planGrants = Db::name('plan_permission')->where('permission_key', $oldKey)->field('plan_id')->lock(true)->select();
+        if (!$planGrants->isEmpty()) {
+            // A transactional pivot satisfies the string FK without replacing the permission ID used by role and menu grants.
+            $pivot = 'key-transfer.' . $id;
+            unset($permission['id']);
+            $pivotId = Db::name('permission')->insertGetId(array_replace($permission, ['key' => $pivot]));
+            Db::name('plan_permission')->where('permission_key', $oldKey)->update(['permission_key' => $pivot]);
+        }
+        Db::name('permission')->where('id', $id)->where('key', $oldKey)->update([
+            'key' => $targetPermission, 'module_key' => $targetKey, 'revision' => Db::raw('revision+1'), 'updated_at' => $now,
+        ]);
+        if (isset($pivotId)) {
+            Db::name('plan_permission')->where('permission_key', $pivot)->update(['permission_key' => $targetPermission]);
+            Db::name('permission')->where('id', $pivotId)->where('key', $pivot)->delete();
+        }
+    }
 
     /**
      * 已授权部署清单的首次登记；重复只接受相同且活动的身份，不能借重装覆盖版本或复活停用项。

@@ -55,7 +55,7 @@ final readonly class AiAccess
     {
         $op = $view ? 'view' : 'use';
         if (!$this->permitsEndpoint($c, $view ? 'GET' : 'POST',
-            '/adminapi/v1/custom/ai-assistant/ai/' . ($view ? 'candidate' : 'collect-candidate'), 'custom.ai-assistant.' . $op)) {
+            '/adminapi/v1/custom/ai-assistant/ai/' . ($view ? 'candidate' : 'collect-candidate'), 'peanut.ai-assistant.' . $op)) {
             throw BusinessException::forbidden('AI_PERMISSION_DENIED', '无权访问该候选文档');
         }
         return $this->scopedQuery($c, 'task', $op)->where('id', $id)->find()

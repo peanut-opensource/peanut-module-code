@@ -89,7 +89,12 @@ final readonly class DocumentService implements DocumentCommands, DocumentQuerie
                 if ($document->content_kind !== $contentKind) {
                     throw BusinessException::conflict('DOCUMENT_SLOT_OCCUPIED', '业务槽位已有其他类型文档');
                 }
-                $replay = $this->replay($document, 'create', $requestId, $input);
+                // The AI result creation identity predates its official module name. Keep the
+                // original receipt verifiable after the native owner transfer, under the same policy.
+                $previousOwnerInput = $owner->moduleKey === 'peanut.ai-assistant' && $owner->objectType === 'task'
+                    && preg_match('/^ai-result-create:[a-f0-9]{64}$/D', $requestId) === 1
+                    ? array_replace($input, [0 => 'custom.ai-assistant']) : null;
+                $replay = $this->replay($document, 'create', $requestId, $input, $previousOwnerInput);
                 if ($replay !== null) {
                     return $replay;
                 }
@@ -2347,14 +2352,16 @@ final readonly class DocumentService implements DocumentCommands, DocumentQuerie
             'created_at' => self::now(),'created_by_member_id' => $context->memberId,'reason' => $reason,'snapshot_sha256' => $digest]);
         return ['document_id' => (int) $document->id,'revision_id' => (int) $revision->id,'revision_no' => $number,'source_state_seq' => (int) $document->state_seq,'digest' => $digest];
     }
-    private function replay(Document $document, string $action, string $requestId, array $input): ?array
+    private function replay(Document $document, string $action, string $requestId, array $input, ?array $previousOwnerInput = null): ?array
     {
         self::requestKey($requestId);
         $row = DocumentOperation::where('document_id', $document->id)->where('operation_id', $requestId)->lock(true)->find();
         if ($row === null) {
             return null;
         }
-        if ($row->action !== $action || !hash_equals((string) $row->input_sha256, self::inputHash($input))) {
+        $storedHash = (string) $row->input_sha256;
+        if ($row->action !== $action || (!hash_equals($storedHash, self::inputHash($input))
+            && ($previousOwnerInput === null || !hash_equals($storedHash, self::inputHash($previousOwnerInput))))) {
             throw BusinessException::conflict('DOCUMENT_IDEMPOTENCY_CONFLICT', '同一请求标识不能改变动作或内容');
         }
         return self::json($row->result_json);

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "39e07e82220cffb7f627bfb3da53d1d6",
+    "content-hash": "ffa0668dd6f0a55ebc312f4e666b5722",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
@@ -2582,11 +2582,11 @@
         },
         {
             "name": "peanut-business/peanut-document",
-            "version": "1.0.28",
+            "version": "1.0.29",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/document",
-                "reference": "bd6e4e02ab8c5639179c5496e9aece0c01768621"
+                "reference": "1aff121fac2b08b9d05729716cd9b142f7aa09b7"
             },
             "require": {
                 "peanut-admin/module-composition-host": "^1.1",
@@ -2660,11 +2660,11 @@
         },
         {
             "name": "peanut-business/peanut-identity",
-            "version": "4.0.5",
+            "version": "4.0.6",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/identity",
-                "reference": "bee04fa561780d879ec3d56f8ffa2a60f71b2f49"
+                "reference": "82d1f9b0ca2216f4cad0f79161277f062b972bbf"
             },
             "require": {
                 "ext-bcmath": "*",
@@ -3073,11 +3073,11 @@
         },
         {
             "name": "peanut-business/peanut-task",
-            "version": "1.0.36",
+            "version": "1.0.37",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/task",
-                "reference": "8c1c5535436c0cf632670e22c813ff596746794a"
+                "reference": "1aa71b416accf0c5104cc3ef140ada48998b262a"
             },
             "require": {
                 "dragonmantank/cron-expression": "^3.3",
