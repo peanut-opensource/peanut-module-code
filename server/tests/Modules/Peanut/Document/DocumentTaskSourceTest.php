@@ -40,7 +40,7 @@ final class DocumentTaskSourceTest extends TestCase
     private StorageService $storage;
     private FileAuthorizationService $fileAuthorization;
     private bool $imageAssetsOnly = false;
-    private Custom\Modules\AiAssistant\Service\AiSources $sources;
+    private PeanutAdmin\Modules\AiAssistant\Service\AiSources $sources;
     private string $directory;
     private int $requests = 0;
     private int $handoffs = 0;
@@ -51,8 +51,8 @@ final class DocumentTaskSourceTest extends TestCase
     private ModuleRuntimeRepository $moduleRepository;
     private ?string $allowedTaskAction = null;
     private bool $manageAllowed = true;
-    private Custom\Modules\AiAssistant\Service\AiTasks $aiTasks;
-    private Custom\Modules\AiAssistant\Service\AiRequestStatus $aiRequestStatus;
+    private PeanutAdmin\Modules\AiAssistant\Service\AiTasks $aiTasks;
+    private PeanutAdmin\Modules\AiAssistant\Service\AiRequestStatus $aiRequestStatus;
     private SourceGrantFixture\DataEngine $aiEngine;
     private SourceGrantFixture\ObservedDefinition $observedAi;
     private int $providerCalls = 0;
@@ -222,7 +222,7 @@ final class DocumentTaskSourceTest extends TestCase
         );
         $this->app->instance(TaskSourceAuthorizations::class, $this->runtime);
         $this->app->instance(FileDocumentSourceChecks::class, $this->storage);
-        $this->sources = new Custom\Modules\AiAssistant\Service\AiSources($this->documents, $this->storage, $this->storage);
+        $this->sources = new PeanutAdmin\Modules\AiAssistant\Service\AiSources($this->documents, $this->storage, $this->storage);
         foreach ([DocumentService::class => 'peanut/document/src/Service/DocumentService.php',
             ThinkPhpTaskJobRuntime::class => 'peanut/task/src/Infrastructure/Runtime/ThinkPhpTaskJobRuntime.php',
             StorageService::class => 'peanut/file/src/Service/Storage/StorageService.php'] as $class => $path) {
@@ -651,7 +651,7 @@ final class DocumentTaskSourceTest extends TestCase
         SourceGrantFixture\aiSchema($server . '/app/modules/custom/ai_assistant/database/migrations/20261101150001_create_ai_assistant_business.php');
         $this->aiEngine = new SourceGrantFixture\DataEngine();
         $constraints = new PeanutAdmin\DataPermission\Constraint\ThinkPhpQueryConstraintApplier();
-        $access = new Custom\Modules\AiAssistant\Service\AiAccess($this->permissionQuery, $this->aiEngine, $constraints, $this->current, new SourceGrantFixture\Audit());
+        $access = new PeanutAdmin\Modules\AiAssistant\Service\AiAccess($this->permissionQuery, $this->aiEngine, $constraints, $this->current, new SourceGrantFixture\Audit());
         $secrets = $this->createStub(PeanutAdmin\Settings\Secret\SecretProtector::class);
         $secrets->method('reveal')->willReturnCallback(function (): string {
             ++$this->reveals;
@@ -660,9 +660,9 @@ final class DocumentTaskSourceTest extends TestCase
             }
             return 'synthetic-not-real-api-key';
         });
-        $configuration = new Custom\Modules\AiAssistant\Service\AiConfiguration($access, $secrets);
-        $quota = new Custom\Modules\AiAssistant\Service\AiQuota($access);
-        $private = new Custom\Modules\AiAssistant\Service\AiPrivateStore();
+        $configuration = new PeanutAdmin\Modules\AiAssistant\Service\AiConfiguration($access, $secrets);
+        $quota = new PeanutAdmin\Modules\AiAssistant\Service\AiQuota($access);
+        $private = new PeanutAdmin\Modules\AiAssistant\Service\AiPrivateStore();
         if (!is_dir($this->app->getRuntimePath())) {
             mkdir($this->app->getRuntimePath(), 0700, true);
         }
@@ -680,19 +680,19 @@ final class DocumentTaskSourceTest extends TestCase
             fclose($sink);
             return new app\common\value\http\OutboundHttpResponse(200, '', ['content-type' => 'application/json','x-request-id' => 'synthetic-provider-request']);
         });
-        $execution = new Custom\Modules\AiAssistant\Service\AiExecution(
+        $execution = new PeanutAdmin\Modules\AiAssistant\Service\AiExecution(
             $access,
             $this->sources,
             $configuration,
             $private,
             $quota,
-            new Custom\Modules\AiAssistant\Service\AiProtocol(),
-            new Custom\Modules\AiAssistant\Service\AiOutputVerifier(),
+            new PeanutAdmin\Modules\AiAssistant\Service\AiProtocol(),
+            new PeanutAdmin\Modules\AiAssistant\Service\AiOutputVerifier(),
             $transport,
             $this->current,
         );
-        $authorization = new Custom\Modules\AiAssistant\Service\AiTaskAuthorization($access, $this->sessions, $this->aiEngine, $constraints);
-        $native = new Custom\Modules\AiAssistant\Service\AiNativeTask($authorization, $execution);
+        $authorization = new PeanutAdmin\Modules\AiAssistant\Service\AiTaskAuthorization($access, $this->sessions, $this->aiEngine, $constraints);
+        $native = new PeanutAdmin\Modules\AiAssistant\Service\AiNativeTask($authorization, $execution);
         $this->app->instance($execution::class, $execution);
         $this->app->instance($authorization::class, $authorization);
         $this->app->instance($native::class, $native);
@@ -718,8 +718,8 @@ final class DocumentTaskSourceTest extends TestCase
             new SourceGrantFixture\Entitlements(),
         );
         $this->app->instance(TaskSourceAuthorizations::class, $this->runtime);
-        $this->aiTasks = new Custom\Modules\AiAssistant\Service\AiTasks($access, $configuration, $this->sources, $quota, $private, $this->runtime, $authorization);
-        $this->aiRequestStatus = new Custom\Modules\AiAssistant\Service\AiRequestStatus($access, $this->sources);
+        $this->aiTasks = new PeanutAdmin\Modules\AiAssistant\Service\AiTasks($access, $configuration, $this->sources, $quota, $private, $this->runtime, $authorization);
+        $this->aiRequestStatus = new PeanutAdmin\Modules\AiAssistant\Service\AiRequestStatus($access, $this->sources);
         foreach ([$this->aiTasks::class => 'AiTasks.php', $execution::class => 'AiExecution.php', $authorization::class => 'AiTaskAuthorization.php'] as $class => $file) {
             self::assertSame(realpath($server . '/app/modules/custom/ai_assistant/src/Service/' . $file), (new ReflectionClass($class))->getFileName());
         }
@@ -758,7 +758,7 @@ final class DocumentTaskSourceTest extends TestCase
 
     private function aiCommand(array $payload): array
     {
-        $input = Custom\Modules\AiAssistant\Validation\AiInput::taskAction($payload);
+        $input = PeanutAdmin\Modules\AiAssistant\Validation\AiInput::taskAction($payload);
         return $this->admin(1, fn($actor) => $this->aiTasks->command($actor, $input['id'], $input['action'], $input['job_revision'], $input['request_id'], $input['version']));
     }
 
@@ -856,10 +856,10 @@ final class DocumentTaskSourceTest extends TestCase
         self::assertSame(0, $this->providerCalls);
         $invalid = $payload;
         $invalid['job_revision'] = 1;
-        $this->denied(fn() => Custom\Modules\AiAssistant\Validation\AiInput::taskAction($invalid), 'AI_INPUT_INVALID');
+        $this->denied(fn() => PeanutAdmin\Modules\AiAssistant\Validation\AiInput::taskAction($invalid), 'AI_INPUT_INVALID');
         $invalid = $payload;
         $invalid['action'] = 'retry';
-        $this->denied(fn() => Custom\Modules\AiAssistant\Validation\AiInput::taskAction($invalid), 'AI_INPUT_INVALID');
+        $this->denied(fn() => PeanutAdmin\Modules\AiAssistant\Validation\AiInput::taskAction($invalid), 'AI_INPUT_INVALID');
         $this->grantInsertFailure(false);
         self::assertSame('cancelled', $this->aiCreate('cancel-ai-preparation')['status']);
     }

@@ -3555,6 +3555,176 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/adminapi/v1/ai/catalog/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 分页读取当前租户成员的 AI 任务及关联作业状态。列表省略生成内容及请求参数。 */
+        get: operations["peanutAiTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/task-thumbnails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 读取当前成员已完成图片任务的 PNG 缩略图，每次最多四个任务。 */
+        get: operations["peanutAiTaskThumbnails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/run-task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 请求执行当前成员已有、尚未尝试的 AI 作业。受理后由原生 Worker 领取原作业，执行结果请查询原任务。 */
+        post: operations["peanutAiRunTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 读取租户 AI 目录。令牌内容始终省略。维护人员可查看自己的可用订阅账户。 */
+        get: operations["peanutAiCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 新增或更新租户服务商、凭据、模型厂商、模型定义、接入项和默认模型。凭据的令牌字段只写。 */
+        post: operations["peanutAiSave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 使用已启用的 API Key 或已授权订阅账户发现服务商模型。 */
+        post: operations["peanutAiDiscover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 异步提交文字、PNG 或 Wan 视频任务。租户和成员内相同请求标识与参数返回同一任务。 */
+        post: operations["peanutAiGenerate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/generate-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 等待并返回完整文字。同一租户成员使用相同请求标识及参数，可读取已保存的完整结果。 */
+        post: operations["peanutAiGenerateText"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/stream-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description POST SSE。delta 携带 JSON {text}，done 携带除 result 外的完整回执，error 携带 JSON {message}。重复请求返回 409，可使用原 request_key 查询结果。 */
+        post: operations["peanutAiStreamText"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adminapi/v1/ai/catalog/request-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 按 task_id 或 request_key 查询当前成员的任务。两个标识都提供时须匹配同一任务。 */
+        get: operations["peanutAiRequestStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/adminapi/v1/custom/ai-access/catalog/catalog": {
         parameters: {
             query?: never;
@@ -3974,176 +4144,6 @@ export interface paths {
         put?: never;
         /** @description 当前 task.view/review 范围、原UUID及对象CAS；撤回只终止旧采纳可用性。重做先保留旧固定版本，再显式建立新Task；替代须指定另一当前已采纳任务及其版本，不自动批准制作或发起外部生成。 */
         post: operations["aiAssistantCandidateLifecycle"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/v1/ai/catalog/tasks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description 分页读取当前租户成员的 AI 任务及关联作业状态。列表省略生成内容及请求参数。 */
-        get: operations["peanutAiTasks"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/v1/ai/catalog/task-thumbnails": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description 读取当前成员已完成图片任务的 PNG 缩略图，每次最多四个任务。 */
-        get: operations["peanutAiTaskThumbnails"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/v1/ai/catalog/run-task": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 请求执行当前成员已有、尚未尝试的 AI 作业。受理后由原生 Worker 领取原作业，执行结果请查询原任务。 */
-        post: operations["peanutAiRunTask"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/v1/ai/catalog/catalog": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description 读取租户 AI 目录。令牌内容始终省略。维护人员可查看自己的可用订阅账户。 */
-        get: operations["peanutAiCatalog"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/v1/ai/catalog/save": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 新增或更新租户服务商、凭据、模型厂商、模型定义、接入项和默认模型。凭据的令牌字段只写。 */
-        post: operations["peanutAiSave"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/v1/ai/catalog/discover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 使用已启用的 API Key 或已授权订阅账户发现服务商模型。 */
-        post: operations["peanutAiDiscover"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/v1/ai/catalog/generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 异步提交文字、PNG 或 Wan 视频任务。租户和成员内相同请求标识与参数返回同一任务。 */
-        post: operations["peanutAiGenerate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/v1/ai/catalog/generate-text": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description 等待并返回完整文字。同一租户成员使用相同请求标识及参数，可读取已保存的完整结果。 */
-        post: operations["peanutAiGenerateText"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/v1/ai/catalog/stream-text": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description POST SSE。delta 携带 JSON {text}，done 携带除 result 外的完整回执，error 携带 JSON {message}。重复请求返回 409，可使用原 request_key 查询结果。 */
-        post: operations["peanutAiStreamText"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adminapi/v1/ai/catalog/request-status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description 按 task_id 或 request_key 查询当前成员的任务。两个标识都提供时须匹配同一任务。 */
-        get: operations["peanutAiRequestStatus"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -22621,6 +22621,474 @@ export interface operations {
             503: components["responses"]["ErrorResponse"];
         };
     };
+    peanutAiTasks: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description AI 任务列表 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            total: number;
+                            page_size: number;
+                            items: {
+                                task_id: number;
+                                request_key: string;
+                                /** @enum {string} */
+                                capability: "text" | "image" | "video";
+                                provider_key: string;
+                                model_key: string;
+                                credential_key: string;
+                                /** @enum {string} */
+                                status: "queued" | "running" | "succeeded" | "failed" | "unknown";
+                                error?: string;
+                                reconciling?: boolean;
+                                job_key?: string;
+                                /** @enum {string|null} */
+                                job_status: "queued" | "running" | "succeeded" | "dead" | "cancelled" | null;
+                                attempt_count: number | null;
+                                can_run: boolean;
+                                prompt_preview: string | null;
+                                has_image: boolean;
+                                queue_expires_at: number | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    peanutAiTaskThumbnails: {
+        parameters: {
+            query: {
+                task_ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PNG 缩略图 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            items: {
+                                task_id: number;
+                                /** Format: byte */
+                                image: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    peanutAiRunTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    task_id: number;
+                };
+            };
+        };
+        responses: {
+            /** @description 手动执行请求回执 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            accepted: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description 当前成员没有匹配任务 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    peanutAiCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description AI 接入目录 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            providers: Record<string, never>[];
+                            credentials: Record<string, never>[];
+                            models: {
+                                supports_streaming?: boolean;
+                            }[];
+                            authors: Record<string, never>[];
+                            definitions: Record<string, never>[];
+                            defaults: Record<string, never>[];
+                            can_configure: boolean;
+                            subscription_accounts?: Record<string, never>[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    peanutAiSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "provider" | "credential" | "author" | "definition" | "model" | "default";
+                    key: string;
+                    name: string;
+                    enabled: boolean;
+                    provider?: string;
+                    offering?: string;
+                    definition?: string;
+                    author?: string;
+                    capabilities?: ("text" | "image" | "video")[];
+                    origin?: string;
+                    api_prefix?: string;
+                    priority?: number;
+                    models?: string[];
+                    secret?: string;
+                    subscription_account?: string;
+                    remote_model?: string;
+                    first_credential?: {
+                        secret?: string;
+                        subscription_account?: string;
+                    };
+                    protocols?: {
+                        [key: string]: string;
+                    };
+                    input_limit_chars?: number;
+                    max_output_tokens?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description 已保存的配置 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: Record<string, never>;
+                    };
+                };
+            };
+        };
+    };
+    peanutAiDiscover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    provider: string;
+                    credential: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 远端模型候选 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            items: {
+                                id: string;
+                                owner: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    peanutAiGenerate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    capability: "text" | "image" | "video";
+                    prompt: string;
+                    request_key: string;
+                    provider?: string;
+                    model?: string;
+                    credential?: string;
+                    parameters?: {
+                        max_output_tokens?: number;
+                        size?: string;
+                        /** Format: uri */
+                        image_url?: string;
+                        /** @enum {string} */
+                        resolution?: "720P" | "1080P";
+                        duration?: number;
+                        prompt_extend?: boolean;
+                        watermark?: boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description 异步任务句柄 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            task_id: number;
+                        };
+                    };
+                };
+            };
+            /** @description 请求标识已用于不同参数或当前没有可用接入项 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    peanutAiGenerateText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    capability?: "text";
+                    prompt: string;
+                    request_key: string;
+                    provider?: string;
+                    model?: string;
+                    credential?: string;
+                    parameters?: {
+                        max_output_tokens?: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description 完整文字和生成回执 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            task_id: number;
+                            request_key: string;
+                            /** @enum {string} */
+                            capability: "text";
+                            provider_key: string;
+                            model_key: string;
+                            credential_key: string;
+                            /** @enum {string} */
+                            status: "succeeded";
+                            result: {
+                                text: string;
+                            };
+                            usage?: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description 请求标识冲突或已受理，接入仅支持后台任务，没有可用接入项，或未获得完整结果 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    peanutAiStreamText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    capability?: "text";
+                    prompt: string;
+                    request_key: string;
+                    provider?: string;
+                    model?: string;
+                    credential?: string;
+                    parameters?: {
+                        max_output_tokens?: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description 增量文字 SSE 流 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description 请求标识冲突或已受理，接入仅支持后台任务，没有可用接入项，或未获得完整结果 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    peanutAiRequestStatus: {
+        parameters: {
+            query?: {
+                task_id?: number;
+                request_key?: string;
+                /** @description 仅核对原始提示词时省略生成结果。 */
+                view?: "prompt";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 当前任务回执 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        msg: string;
+                        data: {
+                            task_id: number;
+                            request_key: string;
+                            /** @enum {string} */
+                            capability: "text" | "image" | "video";
+                            provider_key: string;
+                            model_key: string;
+                            credential_key: string;
+                            /** @enum {string} */
+                            status: "queued" | "running" | "succeeded" | "failed" | "unknown";
+                            result?: {
+                                text?: string;
+                                /** Format: byte */
+                                image?: string;
+                                /**
+                                 * Format: uri
+                                 * @description 服务商临时视频地址，Wan 链接有效期为 24 小时
+                                 */
+                                video?: string;
+                                mime_type?: string;
+                            };
+                            error?: string;
+                            usage?: Record<string, never>;
+                            reconciling?: boolean;
+                            /** @description 持久保留的原始提示词；未能恢复原文的历史任务省略此字段。 */
+                            original_prompt?: string;
+                            job_key?: string;
+                        };
+                    };
+                };
+            };
+            /** @description 当前成员没有匹配任务 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     aiAccessCatalog: {
         parameters: {
             query?: never;
@@ -23558,474 +24026,6 @@ export interface operations {
             403: components["responses"]["ErrorResponse"];
             404: components["responses"]["ErrorResponse"];
             409: components["responses"]["ErrorResponse"];
-        };
-    };
-    peanutAiTasks: {
-        parameters: {
-            query?: {
-                page?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description AI 任务列表 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: {
-                            total: number;
-                            page_size: number;
-                            items: {
-                                task_id: number;
-                                request_key: string;
-                                /** @enum {string} */
-                                capability: "text" | "image" | "video";
-                                provider_key: string;
-                                model_key: string;
-                                credential_key: string;
-                                /** @enum {string} */
-                                status: "queued" | "running" | "succeeded" | "failed" | "unknown";
-                                error?: string;
-                                reconciling?: boolean;
-                                job_key?: string;
-                                /** @enum {string|null} */
-                                job_status: "queued" | "running" | "succeeded" | "dead" | "cancelled" | null;
-                                attempt_count: number | null;
-                                can_run: boolean;
-                                prompt_preview: string | null;
-                                has_image: boolean;
-                                queue_expires_at: number | null;
-                            }[];
-                        };
-                    };
-                };
-            };
-        };
-    };
-    peanutAiTaskThumbnails: {
-        parameters: {
-            query: {
-                task_ids: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description PNG 缩略图 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: {
-                            items: {
-                                task_id: number;
-                                /** Format: byte */
-                                image: string;
-                            }[];
-                        };
-                    };
-                };
-            };
-        };
-    };
-    peanutAiRunTask: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    task_id: number;
-                };
-            };
-        };
-        responses: {
-            /** @description 手动执行请求回执 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: {
-                            accepted: boolean;
-                        };
-                    };
-                };
-            };
-            /** @description 当前成员没有匹配任务 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    peanutAiCatalog: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description AI 接入目录 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: {
-                            providers: Record<string, never>[];
-                            credentials: Record<string, never>[];
-                            models: {
-                                supports_streaming?: boolean;
-                            }[];
-                            authors: Record<string, never>[];
-                            definitions: Record<string, never>[];
-                            defaults: Record<string, never>[];
-                            can_configure: boolean;
-                            subscription_accounts?: Record<string, never>[];
-                        };
-                    };
-                };
-            };
-        };
-    };
-    peanutAiSave: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    kind: "provider" | "credential" | "author" | "definition" | "model" | "default";
-                    key: string;
-                    name: string;
-                    enabled: boolean;
-                    provider?: string;
-                    offering?: string;
-                    definition?: string;
-                    author?: string;
-                    capabilities?: ("text" | "image" | "video")[];
-                    origin?: string;
-                    api_prefix?: string;
-                    priority?: number;
-                    models?: string[];
-                    secret?: string;
-                    subscription_account?: string;
-                    remote_model?: string;
-                    first_credential?: {
-                        secret?: string;
-                        subscription_account?: string;
-                    };
-                    protocols?: {
-                        [key: string]: string;
-                    };
-                    input_limit_chars?: number;
-                    max_output_tokens?: number;
-                };
-            };
-        };
-        responses: {
-            /** @description 已保存的配置 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: Record<string, never>;
-                    };
-                };
-            };
-        };
-    };
-    peanutAiDiscover: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    provider: string;
-                    credential: string;
-                };
-            };
-        };
-        responses: {
-            /** @description 远端模型候选 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: {
-                            items: {
-                                id: string;
-                                owner: string;
-                            }[];
-                        };
-                    };
-                };
-            };
-        };
-    };
-    peanutAiGenerate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    capability: "text" | "image" | "video";
-                    prompt: string;
-                    request_key: string;
-                    provider?: string;
-                    model?: string;
-                    credential?: string;
-                    parameters?: {
-                        max_output_tokens?: number;
-                        size?: string;
-                        /** Format: uri */
-                        image_url?: string;
-                        /** @enum {string} */
-                        resolution?: "720P" | "1080P";
-                        duration?: number;
-                        prompt_extend?: boolean;
-                        watermark?: boolean;
-                    };
-                };
-            };
-        };
-        responses: {
-            /** @description 异步任务句柄 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: {
-                            task_id: number;
-                        };
-                    };
-                };
-            };
-            /** @description 请求标识已用于不同参数或当前没有可用接入项 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    peanutAiGenerateText: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    capability?: "text";
-                    prompt: string;
-                    request_key: string;
-                    provider?: string;
-                    model?: string;
-                    credential?: string;
-                    parameters?: {
-                        max_output_tokens?: number;
-                    };
-                };
-            };
-        };
-        responses: {
-            /** @description 完整文字和生成回执 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: {
-                            task_id: number;
-                            request_key: string;
-                            /** @enum {string} */
-                            capability: "text";
-                            provider_key: string;
-                            model_key: string;
-                            credential_key: string;
-                            /** @enum {string} */
-                            status: "succeeded";
-                            result: {
-                                text: string;
-                            };
-                            usage?: Record<string, never>;
-                        };
-                    };
-                };
-            };
-            /** @description 请求标识冲突或已受理，接入仅支持后台任务，没有可用接入项，或未获得完整结果 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    peanutAiStreamText: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    capability?: "text";
-                    prompt: string;
-                    request_key: string;
-                    provider?: string;
-                    model?: string;
-                    credential?: string;
-                    parameters?: {
-                        max_output_tokens?: number;
-                    };
-                };
-            };
-        };
-        responses: {
-            /** @description 增量文字 SSE 流 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/event-stream": string;
-                };
-            };
-            /** @description 请求标识冲突或已受理，接入仅支持后台任务，没有可用接入项，或未获得完整结果 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    peanutAiRequestStatus: {
-        parameters: {
-            query?: {
-                task_id?: number;
-                request_key?: string;
-                /** @description 仅核对原始提示词时省略生成结果。 */
-                view?: "prompt";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 当前任务回执 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code: number;
-                        msg: string;
-                        data: {
-                            task_id: number;
-                            request_key: string;
-                            /** @enum {string} */
-                            capability: "text" | "image" | "video";
-                            provider_key: string;
-                            model_key: string;
-                            credential_key: string;
-                            /** @enum {string} */
-                            status: "queued" | "running" | "succeeded" | "failed" | "unknown";
-                            result?: {
-                                text?: string;
-                                /** Format: byte */
-                                image?: string;
-                                /**
-                                 * Format: uri
-                                 * @description 服务商临时视频地址，Wan 链接有效期为 24 小时
-                                 */
-                                video?: string;
-                                mime_type?: string;
-                            };
-                            error?: string;
-                            usage?: Record<string, never>;
-                            reconciling?: boolean;
-                            /** @description 持久保留的原始提示词；未能恢复原文的历史任务省略此字段。 */
-                            original_prompt?: string;
-                            job_key?: string;
-                        };
-                    };
-                };
-            };
-            /** @description 当前成员没有匹配任务 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     getArticleHello: {

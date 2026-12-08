@@ -12,7 +12,7 @@ const ts = require('typescript');
 const { parse, compileScript, compileTemplate } = require('vue/compiler-sfc');
 
 const root = path.resolve(__dirname, '..');
-const moduleRoot = path.join(root, 'src/modules/custom-ai-assistant');
+const moduleRoot = path.join(root, 'src/modules/peanut-ai-assistant');
 const modules = new Map();
 function sourceModule(name) {
   if (modules.has(name)) return modules.get(name);

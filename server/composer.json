@@ -19,14 +19,14 @@
         },
         {
             "type": "path",
-            "url": "app/modules/custom/ai_access",
+            "url": "app/modules/peanut/ai_access",
             "options": {
                 "symlink": false
             }
         },
         {
             "type": "path",
-            "url": "app/modules/custom/ai_assistant",
+            "url": "app/modules/peanut/ai_assistant",
             "options": {
                 "symlink": false
             }
@@ -221,7 +221,7 @@
         "peanut-business/peanut-reference-codes": "1.0.29",
         "peanut-business/peanut-settings": "1.0.30",
         "peanut-business/peanut-chart": "1.0.4",
-        "peanut-business/peanut-article": "1.0.24",
+        "peanut-business/peanut-article": "1.0.25",
         "peanut-business/artifact-revision": "4.0.1",
         "peanut-business/peanut-collaboration": "1.0.21",
         "peanut-business/peanut-document": "1.0.28",
@@ -234,8 +234,8 @@
         "peanut-business/peanut-rich-text": "1.0.19",
         "peanut-business/workflow": "4.0.5",
         "peanut-business/peanut-chart-examples": "1.0.5",
-        "custom/custom-ai-access": "1.0.1-rc.4",
-        "custom/custom-ai-assistant": "1.2.5-rc.2",
+        "peanut-business/peanut-ai-access": "1.0.1",
+        "peanut-business/peanut-ai-assistant": "1.2.5",
         "peanut-business/peanut-ai": "1.0.1-rc.10"
     },
     "require-dev": {

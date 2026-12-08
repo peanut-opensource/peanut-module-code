@@ -2,166 +2,6 @@
     "schema_version": 1,
     "modules": [
         {
-            "key": "custom.ai-access",
-            "version": "1.0.1-rc.4",
-            "source": {
-                "type": "canonical-contents",
-                "reference": "canonical-plugin-contents-v1",
-                "sha256": "17351dbd8c347306746a2b8630cb06fda0f108247c8710b023b6654a4ece96f1"
-            },
-            "trust": {
-                "channel": "bundled",
-                "origin": {
-                    "type": "repository-contents",
-                    "reference": "canonical-plugin-contents-v1"
-                },
-                "license": {
-                    "identifier": "Apache-2.0",
-                    "status": "declared"
-                },
-                "compatibility": {
-                    "modules": [
-                        {
-                            "key": "custom.ai-access",
-                            "version": "1.0.1-rc.4",
-                            "kernel_constraint": "^1.0",
-                            "dependencies": [
-                                {
-                                    "module_key": "peanut.identity",
-                                    "version": "^4.0.0-rc.32"
-                                },
-                                {
-                                    "module_key": "peanut.settings",
-                                    "version": "^1.0.24"
-                                }
-                            ],
-                            "permissions": {
-                                "path": "resources/permissions.json",
-                                "sha256": "3e177eda8ec7bf42ca588ccc0cf91e22cc4334f6e1aea59cb742319576ae1e78"
-                            }
-                        }
-                    ]
-                }
-            },
-            "composer": [
-                {
-                    "name": "custom/custom-ai-access",
-                    "version": "1.0.1-rc.4",
-                    "sha256": "832c36b7adc0557bcbb160c545c9093a99250aeacc14875435f4fecacaf87f85"
-                }
-            ],
-            "npm": [
-                {
-                    "name": "@custom/custom-ai-access",
-                    "version": "1.0.1-rc.4",
-                    "integrity": "sha256-qSfLMNlrPJ0xrLjGnwMEIBX/bBUn6IG2kUgXwQ1bk6s="
-                }
-            ],
-            "frontend": [
-                {
-                    "client_key": "admin-web",
-                    "package": "@custom/custom-ai-access",
-                    "version": "1.0.1-rc.4",
-                    "entry": "web/src/modules/custom-ai-access/contribution.ts",
-                    "sha256": "0d6e028c9aee3f3e13de099e22dcd7c3a6e6b8e049213ed3778fdf716ae77a28"
-                }
-            ],
-            "modules": [
-                {
-                    "key": "custom.ai-access",
-                    "root": "server/app/modules/custom/ai_access"
-                }
-            ],
-            "manifest": "server/app/modules/custom/ai_access/module.json",
-            "manifest_sha256": "3cc6c2cfc0324f6f54eba77a17ffe2a3a24218044a6c74358b796af14dd3fc9b"
-        },
-        {
-            "key": "custom.ai-assistant",
-            "version": "1.2.5-rc.2",
-            "source": {
-                "type": "canonical-contents",
-                "reference": "canonical-plugin-contents-v1",
-                "sha256": "db836e59244c9660653fe281557d02f9c601065b729f9b09656eb949f91e6b70"
-            },
-            "trust": {
-                "channel": "bundled",
-                "origin": {
-                    "type": "repository-contents",
-                    "reference": "canonical-plugin-contents-v1"
-                },
-                "license": {
-                    "identifier": "Apache-2.0",
-                    "status": "declared"
-                },
-                "compatibility": {
-                    "modules": [
-                        {
-                            "key": "custom.ai-assistant",
-                            "version": "1.2.5-rc.2",
-                            "kernel_constraint": "^1.0",
-                            "dependencies": [
-                                {
-                                    "module_key": "peanut.document",
-                                    "version": "^1.0.17"
-                                },
-                                {
-                                    "module_key": "peanut.file",
-                                    "version": "^1.0.44"
-                                },
-                                {
-                                    "module_key": "peanut.identity",
-                                    "version": "^4.0.0-rc.32"
-                                },
-                                {
-                                    "module_key": "peanut.settings",
-                                    "version": "^1.0.24"
-                                },
-                                {
-                                    "module_key": "peanut.task",
-                                    "version": "^1.0.30"
-                                }
-                            ],
-                            "permissions": {
-                                "path": "resources/permissions.json",
-                                "sha256": "320187263040e884933e1344562a912e0d245dfae3e4adcca763e6199c02a44e"
-                            }
-                        }
-                    ]
-                }
-            },
-            "composer": [
-                {
-                    "name": "custom/custom-ai-assistant",
-                    "version": "1.2.5-rc.2",
-                    "sha256": "e216af6eab563fe2a9172bd0ed30069396764d9941e3d1814613d28c5197191c"
-                }
-            ],
-            "npm": [
-                {
-                    "name": "@custom/custom-ai-assistant",
-                    "version": "1.2.5-rc.2",
-                    "integrity": "sha256-zMzqeiDGN5NJrGpo9YtE7IxFOLWkTB76fKH8A9HA5DE="
-                }
-            ],
-            "frontend": [
-                {
-                    "client_key": "admin-web",
-                    "package": "@custom/custom-ai-assistant",
-                    "version": "1.2.5-rc.2",
-                    "entry": "web/src/modules/custom-ai-assistant/contribution.ts",
-                    "sha256": "4825e4e92cbe7813047a8403d16d7e074e7cbdffd1ae2439346ec084c0e6f07a"
-                }
-            ],
-            "modules": [
-                {
-                    "key": "custom.ai-assistant",
-                    "root": "server/app/modules/custom/ai_assistant"
-                }
-            ],
-            "manifest": "server/app/modules/custom/ai_assistant/module.json",
-            "manifest_sha256": "9e20818e3838e8b928dd4a19bfe3aac8a2fbac832c83f9f50a0dec54d008faca"
-        },
-        {
             "key": "peanut.ai",
             "version": "1.0.1-rc.10",
             "source": {
@@ -240,12 +80,172 @@
             "manifest_sha256": "48508d5f66bbeefd4cf5c982fc1a7c3052be7d7d5f89c69ea89dd0f9c6f8a626"
         },
         {
-            "key": "peanut.article",
-            "version": "1.0.24",
+            "key": "peanut.ai-access",
+            "version": "1.0.1",
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "dd2446069fe5d7a14f83a6451f6866b99253707a3c70c76c72f5c255541469bd"
+                "sha256": "0abf56bae02708471f810e191dd2561cd22ecd9ed0da94df04c678fce744ff9f"
+            },
+            "trust": {
+                "channel": "bundled",
+                "origin": {
+                    "type": "repository-contents",
+                    "reference": "canonical-plugin-contents-v1"
+                },
+                "license": {
+                    "identifier": "Apache-2.0",
+                    "status": "declared"
+                },
+                "compatibility": {
+                    "modules": [
+                        {
+                            "key": "peanut.ai-access",
+                            "version": "1.0.1",
+                            "kernel_constraint": "^1.0",
+                            "dependencies": [
+                                {
+                                    "module_key": "peanut.identity",
+                                    "version": "^4.0.0-rc.32"
+                                },
+                                {
+                                    "module_key": "peanut.settings",
+                                    "version": "^1.0.24"
+                                }
+                            ],
+                            "permissions": {
+                                "path": "resources/permissions.json",
+                                "sha256": "2827ba74132ade5ba6bc90f9a0b0d21a1c5af8f3ec7a94db546f48231e693cf3"
+                            }
+                        }
+                    ]
+                }
+            },
+            "composer": [
+                {
+                    "name": "peanut-business/peanut-ai-access",
+                    "version": "1.0.1",
+                    "sha256": "a4c897429a01958cc861a5c4f128a7b94af9063a795bed2bdf00f46ee8c8141d"
+                }
+            ],
+            "npm": [
+                {
+                    "name": "@peanut-business/peanut-ai-access",
+                    "version": "1.0.1",
+                    "integrity": "sha256-rHlhf9CSYqsNkYMSbPeCHOXsne+A0zo7VC02X7QhEug="
+                }
+            ],
+            "frontend": [
+                {
+                    "client_key": "admin-web",
+                    "package": "@peanut-business/peanut-ai-access",
+                    "version": "1.0.1",
+                    "entry": "web/src/modules/peanut-ai-access/contribution.ts",
+                    "sha256": "a8b5a09169b4106b295e65954a52b511d4204aa691f6b16e2a4a3fcdc2d71bec"
+                }
+            ],
+            "modules": [
+                {
+                    "key": "peanut.ai-access",
+                    "root": "server/app/modules/peanut/ai_access"
+                }
+            ],
+            "manifest": "server/app/modules/peanut/ai_access/module.json",
+            "manifest_sha256": "83d7ee2429743def3763c3c1bbbbc359562ca4c46681730fe2a47c1a5dfa7102"
+        },
+        {
+            "key": "peanut.ai-assistant",
+            "version": "1.2.5",
+            "source": {
+                "type": "canonical-contents",
+                "reference": "canonical-plugin-contents-v1",
+                "sha256": "9a02ace6f3bcfc70f84c3fe5c9a02b741d56fce840c3fc5e90c6e3b2619f9a84"
+            },
+            "trust": {
+                "channel": "bundled",
+                "origin": {
+                    "type": "repository-contents",
+                    "reference": "canonical-plugin-contents-v1"
+                },
+                "license": {
+                    "identifier": "Apache-2.0",
+                    "status": "declared"
+                },
+                "compatibility": {
+                    "modules": [
+                        {
+                            "key": "peanut.ai-assistant",
+                            "version": "1.2.5",
+                            "kernel_constraint": "^1.0",
+                            "dependencies": [
+                                {
+                                    "module_key": "peanut.document",
+                                    "version": "^1.0.17"
+                                },
+                                {
+                                    "module_key": "peanut.file",
+                                    "version": "^1.0.44"
+                                },
+                                {
+                                    "module_key": "peanut.identity",
+                                    "version": "^4.0.0-rc.32"
+                                },
+                                {
+                                    "module_key": "peanut.settings",
+                                    "version": "^1.0.24"
+                                },
+                                {
+                                    "module_key": "peanut.task",
+                                    "version": "^1.0.30"
+                                }
+                            ],
+                            "permissions": {
+                                "path": "resources/permissions.json",
+                                "sha256": "e824efb949b213f118c2598542009cfec45a2b56655b349a9f597f6b61615675"
+                            }
+                        }
+                    ]
+                }
+            },
+            "composer": [
+                {
+                    "name": "peanut-business/peanut-ai-assistant",
+                    "version": "1.2.5",
+                    "sha256": "407e7412a58d759e656e4aa39d3677fa3fff531748a187674fbd2d4d289dc176"
+                }
+            ],
+            "npm": [
+                {
+                    "name": "@peanut-business/peanut-ai-assistant",
+                    "version": "1.2.5",
+                    "integrity": "sha256-/N9y4+ggwA8bX3AlSeVaWiAygX5pNyFWdFYXCzBM+B4="
+                }
+            ],
+            "frontend": [
+                {
+                    "client_key": "admin-web",
+                    "package": "@peanut-business/peanut-ai-assistant",
+                    "version": "1.2.5",
+                    "entry": "web/src/modules/peanut-ai-assistant/contribution.ts",
+                    "sha256": "16a07cdd9274f2155cfa4b386b68b2bdf5adb15564a9393565ee4e27e722cf59"
+                }
+            ],
+            "modules": [
+                {
+                    "key": "peanut.ai-assistant",
+                    "root": "server/app/modules/peanut/ai_assistant"
+                }
+            ],
+            "manifest": "server/app/modules/peanut/ai_assistant/module.json",
+            "manifest_sha256": "143b0c7da42959822c53077e0583f2e634c6b837b1eef8768618f7b531c76f34"
+        },
+        {
+            "key": "peanut.article",
+            "version": "1.0.25",
+            "source": {
+                "type": "canonical-contents",
+                "reference": "canonical-plugin-contents-v1",
+                "sha256": "99e18a0b06d3aaf5d5d7f9516a57df3352a6996b7a02e5161ad1393daa23d033"
             },
             "trust": {
                 "channel": "bundled",
@@ -261,7 +261,7 @@
                     "modules": [
                         {
                             "key": "peanut.article",
-                            "version": "1.0.24",
+                            "version": "1.0.25",
                             "kernel_constraint": "^1.0",
                             "dependencies": [
                                 {
@@ -296,15 +296,15 @@
             "composer": [
                 {
                     "name": "peanut-business/peanut-article",
-                    "version": "1.0.24",
-                    "sha256": "978050cc77db5209722a68c697ef019affd2741783b451055935b4f6dba81aa4"
+                    "version": "1.0.25",
+                    "sha256": "79f42bc8976d65e888ab9bcec54d4bd7f2526e8fb35dfb1de13707eefebd3fa6"
                 }
             ],
             "npm": [
                 {
                     "name": "@peanut-admin/peanut-article",
-                    "version": "1.0.24",
-                    "integrity": "sha256-FuYR/81uz7ooeiSokd/Aat6L6ZiqRyhW1Kzmx23iAyA="
+                    "version": "1.0.25",
+                    "integrity": "sha256-jT8oe+jFEhO1QHBUVlzJkhFlKUK1eZ5I2jO1bed09GA="
                 },
                 {
                     "name": "@peanut-admin/peanut-article-pc",
@@ -335,7 +335,7 @@
                 {
                     "client_key": "admin-web",
                     "package": "@peanut-admin/peanut-article",
-                    "version": "1.0.24",
+                    "version": "1.0.25",
                     "entry": "web/src/modules/peanut-article/contribution.ts",
                     "sha256": "6921867d4803f36217171c80863faa273f8a06de8c3d6275f0fe888a7f8daaec"
                 }
@@ -347,7 +347,7 @@
                 }
             ],
             "manifest": "server/app/modules/peanut/article/module.json",
-            "manifest_sha256": "6279d73b979f6b1192f30435f0e5d64a0c1497f7de911a4ab93e902717cd3fa2"
+            "manifest_sha256": "af023d6ed704bfcb7e4ea6d8e2ea5cdde2e1954a659e7e83b3e6ecb925e17a37"
         },
         {
             "key": "peanut.artifact-revision",

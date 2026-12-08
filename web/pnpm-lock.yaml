@@ -199,11 +199,11 @@ importers:
         specifier: 3.2.5
         version: 3.2.5(typescript@5.9.3)
 
-  src/modules/custom-ai-access: {}
-
-  src/modules/custom-ai-assistant: {}
-
   src/modules/peanut-ai: {}
+
+  src/modules/peanut-ai-access: {}
+
+  src/modules/peanut-ai-assistant: {}
 
   src/modules/peanut-article:
     dependencies:

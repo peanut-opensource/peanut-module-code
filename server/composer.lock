@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6ab663840fac8ae74b0ee71f9d8ded27",
+    "content-hash": "39e07e82220cffb7f627bfb3da53d1d6",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
@@ -278,77 +278,6 @@
                 }
             ],
             "time": "2025-08-20T19:15:30+00:00"
-        },
-        {
-            "name": "custom/custom-ai-access",
-            "version": "1.0.1-rc.4",
-            "dist": {
-                "type": "path",
-                "url": "app/modules/custom/ai_access",
-                "reference": "d4b856be30d2ba0dcc92f000ca2a4fde22d0b901"
-            },
-            "require": {
-                "peanut-business/peanut-identity": "^4.0.0-rc.32",
-                "peanut-business/peanut-settings": "^1.0.24"
-            },
-            "type": "peanut-admin-module",
-            "extra": {
-                "peanut": {
-                    "editions": [
-                        "multi-tenant"
-                    ]
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "Custom\\Modules\\AiAccess\\": "src/"
-                }
-            },
-            "license": [
-                "Apache-2.0"
-            ],
-            "description": "Tenant AI provider, credential and model configuration and invocation",
-            "transport-options": {
-                "symlink": false,
-                "relative": true
-            }
-        },
-        {
-            "name": "custom/custom-ai-assistant",
-            "version": "1.2.5-rc.2",
-            "dist": {
-                "type": "path",
-                "url": "app/modules/custom/ai_assistant",
-                "reference": "e0a7295fbac17c987591468b7c029a30ae1b8442"
-            },
-            "require": {
-                "peanut-business/peanut-document": "^1.0.17",
-                "peanut-business/peanut-file": "^1.0.44",
-                "peanut-business/peanut-identity": "^4.0.0-rc.32",
-                "peanut-business/peanut-settings": "^1.0.24",
-                "peanut-business/peanut-task": "^1.0.30"
-            },
-            "type": "peanut-admin-module",
-            "extra": {
-                "peanut": {
-                    "editions": [
-                        "multi-tenant"
-                    ]
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "Custom\\Modules\\AiAssistant\\": "src/"
-                }
-            },
-            "license": [
-                "Apache-2.0"
-            ],
-            "description": "AI production configuration, native tasks, protected candidates and human adoption.",
-            "transport-options": {
-                "symlink": false,
-                "relative": true
-            }
         },
         {
             "name": "dragonmantank/cron-expression",
@@ -2419,12 +2348,83 @@
             }
         },
         {
+            "name": "peanut-business/peanut-ai-access",
+            "version": "1.0.1",
+            "dist": {
+                "type": "path",
+                "url": "app/modules/peanut/ai_access",
+                "reference": "632467200c8e9492b4aaee10ec5b541c345590e3"
+            },
+            "require": {
+                "peanut-business/peanut-identity": "^4.0.0-rc.32",
+                "peanut-business/peanut-settings": "^1.0.24"
+            },
+            "type": "peanut-admin-module",
+            "extra": {
+                "peanut": {
+                    "editions": [
+                        "multi-tenant"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "PeanutAdmin\\Modules\\AiAccess\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Tenant AI provider, credential and model configuration and invocation",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "peanut-business/peanut-ai-assistant",
+            "version": "1.2.5",
+            "dist": {
+                "type": "path",
+                "url": "app/modules/peanut/ai_assistant",
+                "reference": "47da1c3352332b140baa111cd4f23fb33806d319"
+            },
+            "require": {
+                "peanut-business/peanut-document": "^1.0.17",
+                "peanut-business/peanut-file": "^1.0.44",
+                "peanut-business/peanut-identity": "^4.0.0-rc.32",
+                "peanut-business/peanut-settings": "^1.0.24",
+                "peanut-business/peanut-task": "^1.0.30"
+            },
+            "type": "peanut-admin-module",
+            "extra": {
+                "peanut": {
+                    "editions": [
+                        "multi-tenant"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "PeanutAdmin\\Modules\\AiAssistant\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "AI production configuration, native tasks, protected candidates and human adoption.",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
             "name": "peanut-business/peanut-article",
-            "version": "1.0.24",
+            "version": "1.0.25",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/article",
-                "reference": "9abb9e848057520d9b55f312fb18963f5857fe54"
+                "reference": "f8a9847b188bd5b70e95dce02fb90672443e9494"
             },
             "require": {
                 "peanut-admin/core": "^5.1.3-rc.4",
@@ -7098,8 +7098,6 @@
     "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {
-        "custom/custom-ai-access": 5,
-        "custom/custom-ai-assistant": 5,
         "peanut-business/peanut-ai": 5
     },
     "prefer-stable": false,
@@ -7108,5 +7106,5 @@
         "php": "^8.3"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.6.0"
 }
