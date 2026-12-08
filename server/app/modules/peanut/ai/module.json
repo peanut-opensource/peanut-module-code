@@ -3,7 +3,7 @@
   "key": "peanut.ai",
   "name": "Peanut AI",
   "description": "租户 AI 目录、凭据及异步生成任务",
-  "version": "1.0.1-rc.10",
+  "version": "1.0.1",
   "kernel_constraint": "^1.0",
   "license": "Apache-2.0",
   "php_package": "peanut-business/peanut-ai",

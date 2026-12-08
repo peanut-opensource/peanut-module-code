@@ -236,7 +236,7 @@
         "peanut-business/peanut-chart-examples": "1.0.5",
         "peanut-business/peanut-ai-access": "1.0.1",
         "peanut-business/peanut-ai-assistant": "1.2.5",
-        "peanut-business/peanut-ai": "1.0.1-rc.10"
+        "peanut-business/peanut-ai": "1.0.1"
     },
     "require-dev": {
         "phpunit/phpunit": "12.5.31",
