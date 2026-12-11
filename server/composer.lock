@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9ea256d482ee8f87e221221de596e668",
+    "content-hash": "d6e3e61ab7f17516c8d1a1d8d4047817",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
@@ -495,22 +495,22 @@
         },
         {
             "name": "guzzlehttp/guzzle",
-            "version": "7.16.5",
+            "version": "7.17.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/guzzle.git",
-                "reference": "b0605f32e77a13cf98bc5e75b1d71877b6814e17"
+                "reference": "12219cc5a3dbfa40f1795d1aefc8a610c2be2dc3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/b0605f32e77a13cf98bc5e75b1d71877b6814e17",
-                "reference": "b0605f32e77a13cf98bc5e75b1d71877b6814e17",
+                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/12219cc5a3dbfa40f1795d1aefc8a610c2be2dc3",
+                "reference": "12219cc5a3dbfa40f1795d1aefc8a610c2be2dc3",
                 "shasum": ""
             },
             "require": {
                 "ext-json": "*",
-                "guzzlehttp/promises": "^2.6.1",
-                "guzzlehttp/psr7": "^2.13.5",
+                "guzzlehttp/promises": "^2.6.2",
+                "guzzlehttp/psr7": "^2.13.7",
                 "php": "^7.2.5 || ^8.0",
                 "psr/http-client": "^1.0",
                 "symfony/deprecation-contracts": "^2.5 || ^3.0",
@@ -603,7 +603,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/guzzle/issues",
-                "source": "https://github.com/guzzle/guzzle/tree/7.16.5"
+                "source": "https://github.com/guzzle/guzzle/tree/7.17.4"
             },
             "funding": [
                 {
@@ -619,7 +619,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-20T22:56:33+00:00"
+            "time": "2026-12-07T03:06:33+00:00"
         },
         {
             "name": "guzzlehttp/guzzle-services",
@@ -797,16 +797,16 @@
         },
         {
             "name": "guzzlehttp/psr7",
-            "version": "2.13.6",
+            "version": "2.13.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/psr7.git",
-                "reference": "2bd3dccf56e99cdacf74b1ad5e06a08a5a7739f2"
+                "reference": "efbd6638fa19e42cefbe89ed4f3467ed473991bb"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/psr7/zipball/2bd3dccf56e99cdacf74b1ad5e06a08a5a7739f2",
-                "reference": "2bd3dccf56e99cdacf74b1ad5e06a08a5a7739f2",
+                "url": "https://api.github.com/repos/guzzle/psr7/zipball/efbd6638fa19e42cefbe89ed4f3467ed473991bb",
+                "reference": "efbd6638fa19e42cefbe89ed4f3467ed473991bb",
                 "shasum": ""
             },
             "require": {
@@ -896,7 +896,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/psr7/issues",
-                "source": "https://github.com/guzzle/psr7/tree/2.13.6"
+                "source": "https://github.com/guzzle/psr7/tree/2.13.7"
             },
             "funding": [
                 {
@@ -912,7 +912,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-21T23:48:40+00:00"
+            "time": "2026-12-06T00:13:21+00:00"
         },
         {
             "name": "guzzlehttp/uri-template",
@@ -2927,11 +2927,11 @@
         },
         {
             "name": "peanut-business/peanut-payment",
-            "version": "1.0.31",
+            "version": "1.0.32",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/payment",
-                "reference": "8f772092a225361de5ad3cc62179fcb3de4cc0b7"
+                "reference": "e7924f9800218733bb6da48c2b969524bdf38c76"
             },
             "require": {
                 "hyperf/pimple": "^2.2",
@@ -2943,7 +2943,7 @@
                 "peanut-business/peanut-task": "^1.0.29",
                 "php": "^8.3",
                 "symfony/event-dispatcher": "^7.4",
-                "yansongda/pay": "3.7.20"
+                "yansongda/pay": "3.7.21"
             },
             "type": "library",
             "extra": {
@@ -4113,16 +4113,16 @@
         },
         {
             "name": "symfony/lock",
-            "version": "v7.4.24",
+            "version": "v7.4.26",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/lock.git",
-                "reference": "74160e8ba65794fe0e894f854b0db592a36fbd7d"
+                "reference": "d91b83e6626302ea9ae41b3247a29e1e504097c5"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/lock/zipball/74160e8ba65794fe0e894f854b0db592a36fbd7d",
-                "reference": "74160e8ba65794fe0e894f854b0db592a36fbd7d",
+                "url": "https://api.github.com/repos/symfony/lock/zipball/d91b83e6626302ea9ae41b3247a29e1e504097c5",
+                "reference": "d91b83e6626302ea9ae41b3247a29e1e504097c5",
                 "shasum": ""
             },
             "require": {
@@ -4172,7 +4172,7 @@
                 "semaphore"
             ],
             "support": {
-                "source": "https://github.com/symfony/lock/tree/v7.4.24"
+                "source": "https://github.com/symfony/lock/tree/v7.4.26"
             },
             "funding": [
                 {
@@ -4192,7 +4192,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-23T09:58:07+00:00"
+            "time": "2026-12-08T20:27:02+00:00"
         },
         {
             "name": "symfony/options-resolver",
@@ -4519,16 +4519,16 @@
         },
         {
             "name": "symfony/rate-limiter",
-            "version": "v7.4.24",
+            "version": "v7.4.26",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/rate-limiter.git",
-                "reference": "363f4fe1491bb2757405f4ad555457298e84c1dd"
+                "reference": "c539337f41580a222b8ac3dd7c23122a463d2ddf"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/rate-limiter/zipball/363f4fe1491bb2757405f4ad555457298e84c1dd",
-                "reference": "363f4fe1491bb2757405f4ad555457298e84c1dd",
+                "url": "https://api.github.com/repos/symfony/rate-limiter/zipball/c539337f41580a222b8ac3dd7c23122a463d2ddf",
+                "reference": "c539337f41580a222b8ac3dd7c23122a463d2ddf",
                 "shasum": ""
             },
             "require": {
@@ -4569,7 +4569,7 @@
                 "rate-limiter"
             ],
             "support": {
-                "source": "https://github.com/symfony/rate-limiter/tree/v7.4.24"
+                "source": "https://github.com/symfony/rate-limiter/tree/v7.4.26"
             },
             "funding": [
                 {
@@ -4589,7 +4589,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-10T01:07:41+00:00"
+            "time": "2026-12-10T10:43:58+00:00"
         },
         {
             "name": "topthink/framework",
@@ -5083,16 +5083,16 @@
         },
         {
             "name": "yansongda/pay",
-            "version": "v3.7.20",
+            "version": "v3.7.21",
             "source": {
                 "type": "git",
                 "url": "https://github.com/yansongda/pay.git",
-                "reference": "26987ebf789f1e7f0a85febb640986ab4289fd7f"
+                "reference": "d4943ef23dd7988ce988e867e6aacd59bd0bdbfc"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/yansongda/pay/zipball/26987ebf789f1e7f0a85febb640986ab4289fd7f",
-                "reference": "26987ebf789f1e7f0a85febb640986ab4289fd7f",
+                "url": "https://api.github.com/repos/yansongda/pay/zipball/d4943ef23dd7988ce988e867e6aacd59bd0bdbfc",
+                "reference": "d4943ef23dd7988ce988e867e6aacd59bd0bdbfc",
                 "shasum": ""
             },
             "require": {
@@ -5152,7 +5152,7 @@
                 "issues": "https://github.com/yansongda/pay/issues",
                 "source": "https://github.com/yansongda/pay"
             },
-            "time": "2026-03-23T07:33:29+00:00"
+            "time": "2026-11-29T16:25:01+00:00"
         },
         {
             "name": "yansongda/supports",

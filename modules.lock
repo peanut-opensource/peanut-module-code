@@ -1462,11 +1462,11 @@
         },
         {
             "key": "peanut.payment",
-            "version": "1.0.31",
+            "version": "1.0.32",
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "db0e68503e247cbd20f451b0a82be6c073916702b01e622b2ff617314191d84a"
+                "sha256": "0d6cdfe1320b81e642ddc6c61f176ae01bb6304d516f11739580a0cfed259039"
             },
             "trust": {
                 "channel": "bundled",
@@ -1482,7 +1482,7 @@
                     "modules": [
                         {
                             "key": "peanut.payment",
-                            "version": "1.0.31",
+                            "version": "1.0.32",
                             "kernel_constraint": "^1.0",
                             "dependencies": [
                                 {
@@ -1525,46 +1525,46 @@
             "composer": [
                 {
                     "name": "peanut-business/peanut-payment",
-                    "version": "1.0.31",
-                    "sha256": "6669029b83b53bc4dd0285ec9067a32f91a99f04cc2fe19587c76157d808f5fb"
+                    "version": "1.0.32",
+                    "sha256": "79591ad70d7ad312f674fd3412c4f0a1cb2a27536a095065ff4df3ca6c0cc621"
                 }
             ],
             "npm": [
                 {
                     "name": "@peanut-admin/peanut-payment",
-                    "version": "1.0.31",
-                    "integrity": "sha256-hKeKn1h7SPzaTJHSlLd7B6vHVxkf9tbPY5im1hBxBWg="
+                    "version": "1.0.32",
+                    "integrity": "sha256-q0W2XClPxL2hoc9m9vpzv6PMctdVW0V8Z2qcQumkBec="
                 },
                 {
                     "name": "@peanut-admin/peanut-payment-pc",
-                    "version": "1.0.31",
-                    "integrity": "sha256-KIxDBJwPp4zpujCCJxBlrVoR53ndelzw4qXRdaC1Cv8="
+                    "version": "1.0.32",
+                    "integrity": "sha256-ls6/LTj6VCyaJEoJpb5uydxh3iCPNFIkyvGujmvFI9c="
                 },
                 {
                     "name": "@peanut-admin/peanut-payment-uniapp",
-                    "version": "1.0.31",
-                    "integrity": "sha256-o8embSvL1lyjUfqvgzhxXRYfoRN2Ph9DU8DtHmWo99o="
+                    "version": "1.0.32",
+                    "integrity": "sha256-b8r1CjTn38zjFWiS5ySD2gWw6sCdpJMts3WZpKEel50="
                 }
             ],
             "frontend": [
                 {
                     "client_key": "pc-web",
                     "package": "@peanut-admin/peanut-payment-pc",
-                    "version": "1.0.31",
+                    "version": "1.0.32",
                     "entry": "pc/modules/peanut-payment/contribution.ts",
                     "sha256": "1b47daf74220b43fd6b36c6c061dda79269d758c6d604bf1c15540f0a7089823"
                 },
                 {
                     "client_key": "uniapp",
                     "package": "@peanut-admin/peanut-payment-uniapp",
-                    "version": "1.0.31",
+                    "version": "1.0.32",
                     "entry": "uniapp/src/modules/peanut-payment/contribution.ts",
                     "sha256": "b7940f35c72ec7c57061558e784881da9ae36ebdd0d96fda604fca79cd606b22"
                 },
                 {
                     "client_key": "admin-web",
                     "package": "@peanut-admin/peanut-payment",
-                    "version": "1.0.31",
+                    "version": "1.0.32",
                     "entry": "web/src/modules/peanut-payment/contribution.ts",
                     "sha256": "c22a90c382c0ef2b77148f2e8d77b2e0ee4aa863c27863b96a1e610862e8ad65"
                 }
@@ -1576,7 +1576,7 @@
                 }
             ],
             "manifest": "server/app/modules/peanut/payment/module.json",
-            "manifest_sha256": "b6578b74bc33454f072085e84b91e5cc9421b36bf9f6d2aa19723cd82d235c3d"
+            "manifest_sha256": "456b2c85fbd66aa2b53837d5c44e4561b94dcd376819c29d43d7f00a14971d71"
         },
         {
             "key": "peanut.reference-codes",
