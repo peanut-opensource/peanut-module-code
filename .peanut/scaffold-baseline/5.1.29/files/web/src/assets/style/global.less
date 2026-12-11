@@ -1,0 +1,348 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  background-color: var(--color-bg-1);
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
+}
+
+.general-card {
+  min-width: 0;
+  border-radius: 8px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-bg-color-overlay);
+  & > .el-card__header {
+    height: auto;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    background: var(--el-fill-color-extra-light);
+    color: var(--el-text-color-primary);
+    font-weight: 600;
+    line-height: 24px;
+  }
+  & > .el-card__body {
+    min-width: 0;
+    padding: 24px;
+  }
+}
+
+// Match EP's two-class shadow selector, only for the application card opt-in.
+.general-card.el-card {
+  box-shadow: var(--pa-shell-panel-shadow);
+}
+
+.pa-page-tabs {
+  min-width: 0;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-bg-color-overlay);
+  box-shadow: var(--pa-shell-panel-shadow);
+
+  > .el-tabs__header {
+    margin: 0;
+    padding-inline: var(--pa-page-inset);
+  }
+
+  > .el-tabs__content {
+    padding: var(--pa-page-inset);
+  }
+}
+
+.tenant-content > .pa-list-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pa-page-section-gap);
+
+  > .pa-page-header:first-child {
+    margin-bottom: 0;
+  }
+
+  > .el-card {
+    margin: 0;
+  }
+
+  > .el-card > .el-card__body {
+    padding: var(--pa-page-inset);
+  }
+}
+
+.pa-page-panel {
+  min-width: 0;
+  padding: var(--pa-page-inset);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-bg-color-overlay);
+  box-shadow: var(--pa-shell-panel-shadow);
+}
+
+// Keep one inset divider below the query controls.
+.pa-page-query,
+.pa-page-filter-panel > .el-card__body > .pa-page-toolbar {
+  margin-block-end: var(--pa-space-md);
+  padding-block-end: var(--pa-space-md);
+  border-block-end: 1px solid var(--el-border-color-lighter);
+}
+
+// Queries keep compact inline controls; editor forms follow Shell density.
+.pa-page-filters {
+  --el-component-size: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  width: 100%;
+
+  .el-form-item {
+    min-width: 0;
+    margin: 0;
+  }
+  > .el-form-item:not(.pa-page-filters__actions) {
+    flex: 0 1 var(--pa-filter-field-width, 240px);
+    max-width: 100%;
+  }
+  > .el-form-item.pa-page-filter-range {
+    flex-basis: var(--pa-filter-range-width, 340px);
+  }
+  .el-form-item__label {
+    height: auto;
+    margin-bottom: 0;
+    padding-inline-end: 8px;
+    color: var(--el-text-color-regular);
+    line-height: 28px;
+    font-size: 13px;
+  }
+  .el-form-item__content,
+  .el-select,
+  .el-range-editor {
+    min-width: 0;
+    width: 100%;
+  }
+  .el-form-item__content {
+    line-height: 28px;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    gap: 8px;
+    white-space: nowrap;
+
+    .el-form-item__content,
+    .el-space {
+      flex-wrap: nowrap;
+    }
+    .el-form-item__content {
+      gap: 8px;
+    }
+
+    .el-button + .el-button {
+      margin-left: 0;
+    }
+  }
+}
+
+// EP's compiled default button/select heights do not consume component-size.
+// Adapt only Page regions; explicit sizes and link/text actions keep EP behavior.
+:where(.pa-page-header__actions, .pa-page-filters, .pa-shell-settings)
+  .el-button:not(.el-button--small):not(.el-button--large):not(.is-link):not(
+    .is-text
+  ) {
+  height: var(--el-component-size);
+}
+
+:where(.pa-page-filters, .pa-page-form-grid, .pa-shell-settings)
+  .el-select:not(.el-select--small):not(.el-select--large)
+  > .el-select__wrapper {
+  min-height: var(--el-component-size);
+}
+
+.pa-page-results-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pa-shell-gap);
+  flex-wrap: wrap;
+  margin-top: var(--pa-shell-spacing);
+  padding-block: var(--pa-shell-gap);
+  border-top: 1px solid var(--el-border-color-lighter);
+  color: var(--el-text-color-secondary);
+}
+
+.pa-page-results-toolbar--standalone {
+  margin-top: 0;
+  margin-block-end: var(--pa-space-sm);
+  padding: 0;
+  min-block-size: 40px;
+  border-top: 0;
+  flex-wrap: wrap;
+}
+
+.pa-page-results-hint {
+  min-width: 0;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.pa-page-results-toolbar > .el-button + .el-button,
+.pa-page-results-actions > .el-button + .el-button {
+  margin-inline-start: 0;
+}
+
+.pa-page-results-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+
+.pa-page-results-toolbar > .pa-page-results-actions--right {
+  margin-inline-start: auto;
+  justify-content: flex-end;
+}
+
+.pa-page-results-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+
+  > h2 {
+    margin: 0;
+    color: var(--el-text-color-primary);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+  }
+}
+
+.pa-page-list-error {
+  margin-bottom: var(--pa-shell-gap);
+}
+
+.pa-page-form-section {
+  min-width: 0;
+  margin: 0 0 24px;
+  padding: 0;
+  border: 0;
+
+  > legend {
+    width: 100%;
+    margin-bottom: 16px;
+    padding: 0 0 10px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    color: var(--el-text-color-primary);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 24px;
+  }
+}
+
+.pa-page-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 20px;
+
+  .el-form-item {
+    min-width: 0;
+  }
+  .el-select {
+    width: 100%;
+  }
+  .pa-page-form-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.el-dialog {
+  max-width: calc(100vw - 24px);
+  overflow-wrap: anywhere;
+}
+
+.pa-page-form-dialog {
+  display: flex;
+  max-height: calc(100dvh - var(--el-dialog-margin-top, 15vh) - 16px);
+  flex-direction: column;
+  margin-bottom: 16px;
+
+  &.is-align-center {
+    max-height: calc(100dvh - 32px);
+    margin-bottom: auto;
+  }
+
+  > .el-dialog__body {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  > .el-dialog__header,
+  > .el-dialog__footer {
+    flex-shrink: 0;
+  }
+}
+
+.pa-page-form-help {
+  margin: 0 0 16px;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+:where(.pa-page-content) .general-card > .el-card__body {
+  padding: var(--pa-shell-spacing);
+}
+
+@media (max-width: 768px) {
+  :where(.tenant-content > .pa-page-content) > .pa-page-header:first-child {
+    padding-block: 16px;
+  }
+  .pa-page-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pa-page-filters {
+    gap: 12px;
+    > .el-form-item:not(.pa-page-filters__actions) {
+      flex-basis: 100%;
+    }
+  }
+  .general-card {
+    & > .el-card__header {
+      padding: 14px;
+    }
+    & > .el-card__body {
+      padding: 14px;
+    }
+  }
+  :where(.pa-page-content) .general-card > .el-card__body {
+    padding: 16px;
+  }
+}
+
+.split-line {
+  border-color: rgb(var(--gray-2));
+}
+
+.el-table__cell {
+  .circle {
+    display: inline-block;
+    margin-right: 4px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: var(--el-color-primary);
+    &.pass {
+      background-color: var(--el-color-success);
+    }
+  }
+}

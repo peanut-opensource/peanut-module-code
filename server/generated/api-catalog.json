@@ -4,11 +4,11 @@
     "inputs": [
         {
             "path": "modules.lock",
-            "sha256": "3c6dee15c8372d162dd05186d279bd17f73c13a42cd88dd4ca3e4a997c36c97c"
+            "sha256": "d47ad9229bb9d88a69b25980d2caf7f9dcf8fe4a0670a70470bbd197e99aa75b"
         },
         {
             "path": "release-versions.json",
-            "sha256": "7701994ffa1467f01c46fc057fa51c4f762e13281466cd4725413c21eb070ebd"
+            "sha256": "297581f7632b872711a4202d3982fb7aa8418d4903a7ae3a543ae3e592d4f3a4"
         },
         {
             "path": "server/app/api/metadata/application/adminapi.php",
@@ -20,7 +20,7 @@
         },
         {
             "path": "server/app/api/metadata/application/installation.php",
-            "sha256": "9176a966d659d0dc0b4c59fd206977d9b10b40b6fa4043b6e8ecab378eff1647"
+            "sha256": "60ad48ed92211dd5734fc46a03e14a2fa1c69b2ed3c01d8935a0481c7641b29f"
         },
         {
             "path": "server/app/api/metadata/application/menu-api-binding.php",
@@ -13973,7 +13973,7 @@
             "controller": "app\\installation\\controller\\InstallationController",
             "action": "configuration",
             "summary": null,
-            "description": "只读首次实例配置状态；不会写配置、数据库或安装身份。",
+            "description": "只读首次实例配置状态。优先使用当前生效的本地连接；响应不包含数据库账号或密码。",
             "auth": {
                 "mode": "public",
                 "exception_registration": null
@@ -34908,7 +34908,7 @@
             "controller": "app\\installation\\controller\\InstallationController",
             "action": "configure",
             "summary": null,
-            "description": "仅同源首次配置；Authorization Bearer 使用一次性 setup token。生成受保护实例 registry 与 server/.env，不修改发行 identity。",
+            "description": "仅同源首次配置；Authorization Bearer 使用一次性 setup token。创建私有配置，或补齐普通本地配置中缺失的数据库连接，不修改发行 identity。",
             "auth": {
                 "mode": "installation_setup",
                 "exception_registration": null

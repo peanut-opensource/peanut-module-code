@@ -1,7 +1,7 @@
 packages:
-  - "src/modules/peanut-ai"
   - "src/modules/peanut-ai-access"
   - "src/modules/peanut-ai-assistant"
+  - "src/modules/peanut-ai"
   - "src/modules/peanut-chart-examples"
   - "src/modules/peanut-article"
   - "src/modules/peanut-document"

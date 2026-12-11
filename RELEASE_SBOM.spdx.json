@@ -5,7 +5,7 @@
     "name": "Peanut Module Code 1.0.0 generated dependency SBOM",
     "documentNamespace": "https://example.invalid/peanut-module-code/sbom/1.0.0",
     "creationInfo": {
-        "created": "2026-12-07T00:00:00Z",
+        "created": "2026-12-11T00:00:00Z",
         "creators": [
             "Organization: application owner",
             "Tool: scripts/generate-release-legal.mjs"
@@ -46,7 +46,7 @@
                 {
                     "referenceCategory": "PACKAGE-MANAGER",
                     "referenceType": "purl",
-                    "referenceLocator": "pkg:github/peanut-business/peanut-admin-code@5.1.25"
+                    "referenceLocator": "pkg:github/peanut-business/peanut-admin-code@5.1.29"
                 }
             ]
         },
@@ -71,8 +71,8 @@
         },
         {
             "name": "guzzlehttp/guzzle",
-            "SPDXID": "SPDXRef-Package-composer-555094d78296d6435048",
-            "versionInfo": "7.16.5",
+            "SPDXID": "SPDXRef-Package-composer-c6406ac536cb20a8ff77",
+            "versionInfo": "7.17.4",
             "downloadLocation": "https://github.com/guzzle/guzzle.git",
             "filesAnalyzed": false,
             "licenseConcluded": "NOASSERTION",
@@ -84,7 +84,7 @@
                 {
                     "referenceCategory": "PACKAGE-MANAGER",
                     "referenceType": "purl",
-                    "referenceLocator": "pkg:composer/guzzlehttp/guzzle@7.16.5"
+                    "referenceLocator": "pkg:composer/guzzlehttp/guzzle@7.17.4"
                 }
             ]
         },
@@ -109,8 +109,8 @@
         },
         {
             "name": "guzzlehttp/psr7",
-            "SPDXID": "SPDXRef-Package-composer-d30b0569a4b7842ac143",
-            "versionInfo": "2.13.6",
+            "SPDXID": "SPDXRef-Package-composer-cb7be4f0f35706ae52ca",
+            "versionInfo": "2.13.7",
             "downloadLocation": "https://github.com/guzzle/psr7.git",
             "filesAnalyzed": false,
             "licenseConcluded": "NOASSERTION",
@@ -122,7 +122,7 @@
                 {
                     "referenceCategory": "PACKAGE-MANAGER",
                     "referenceType": "purl",
-                    "referenceLocator": "pkg:composer/guzzlehttp/psr7@2.13.6"
+                    "referenceLocator": "pkg:composer/guzzlehttp/psr7@2.13.7"
                 }
             ]
         },
@@ -964,8 +964,8 @@
         },
         {
             "name": "symfony/lock",
-            "SPDXID": "SPDXRef-Package-composer-643f64508a97eb2d91cf",
-            "versionInfo": "v7.4.24",
+            "SPDXID": "SPDXRef-Package-composer-54928c1976fc6f0ed081",
+            "versionInfo": "v7.4.26",
             "downloadLocation": "https://github.com/symfony/lock.git",
             "filesAnalyzed": false,
             "licenseConcluded": "NOASSERTION",
@@ -977,7 +977,7 @@
                 {
                     "referenceCategory": "PACKAGE-MANAGER",
                     "referenceType": "purl",
-                    "referenceLocator": "pkg:composer/symfony/lock@v7.4.24"
+                    "referenceLocator": "pkg:composer/symfony/lock@v7.4.26"
                 }
             ]
         },
@@ -1040,8 +1040,8 @@
         },
         {
             "name": "symfony/rate-limiter",
-            "SPDXID": "SPDXRef-Package-composer-ea882cd59ec6c1674e65",
-            "versionInfo": "v7.4.24",
+            "SPDXID": "SPDXRef-Package-composer-fc37d32cb570df24be12",
+            "versionInfo": "v7.4.26",
             "downloadLocation": "https://github.com/symfony/rate-limiter.git",
             "filesAnalyzed": false,
             "licenseConcluded": "NOASSERTION",
@@ -1053,7 +1053,7 @@
                 {
                     "referenceCategory": "PACKAGE-MANAGER",
                     "referenceType": "purl",
-                    "referenceLocator": "pkg:composer/symfony/rate-limiter@v7.4.24"
+                    "referenceLocator": "pkg:composer/symfony/rate-limiter@v7.4.26"
                 }
             ]
         },
@@ -48530,7 +48530,7 @@
         {
             "spdxElementId": "SPDXRef-Package-Peanut-Admin",
             "relationshipType": "DEPENDS_ON",
-            "relatedSpdxElement": "SPDXRef-Package-composer-555094d78296d6435048",
+            "relatedSpdxElement": "SPDXRef-Package-composer-c6406ac536cb20a8ff77",
             "comment": "composer; runtime"
         },
         {
@@ -48542,7 +48542,7 @@
         {
             "spdxElementId": "SPDXRef-Package-Peanut-Admin",
             "relationshipType": "DEPENDS_ON",
-            "relatedSpdxElement": "SPDXRef-Package-composer-d30b0569a4b7842ac143",
+            "relatedSpdxElement": "SPDXRef-Package-composer-cb7be4f0f35706ae52ca",
             "comment": "composer; runtime"
         },
         {
@@ -48812,7 +48812,7 @@
         {
             "spdxElementId": "SPDXRef-Package-Peanut-Admin",
             "relationshipType": "DEPENDS_ON",
-            "relatedSpdxElement": "SPDXRef-Package-composer-643f64508a97eb2d91cf",
+            "relatedSpdxElement": "SPDXRef-Package-composer-54928c1976fc6f0ed081",
             "comment": "composer; runtime"
         },
         {
@@ -48836,7 +48836,7 @@
         {
             "spdxElementId": "SPDXRef-Package-Peanut-Admin",
             "relationshipType": "DEPENDS_ON",
-            "relatedSpdxElement": "SPDXRef-Package-composer-ea882cd59ec6c1674e65",
+            "relatedSpdxElement": "SPDXRef-Package-composer-fc37d32cb570df24be12",
             "comment": "composer; runtime"
         },
         {
