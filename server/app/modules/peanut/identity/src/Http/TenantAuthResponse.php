@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Identity\Http;
 
+use DateTimeImmutable;
+
 final readonly class TenantAuthResponse
 {
     /**
@@ -16,5 +18,6 @@ final readonly class TenantAuthResponse
         public ?array $body,
         public array $headers = [],
         public array $cookies = [],
+        public ?DateTimeImmutable $refreshExpiresAt = null,
     ) {}
 }

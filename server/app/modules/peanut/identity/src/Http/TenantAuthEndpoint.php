@@ -154,7 +154,7 @@ final readonly class TenantAuthEndpoint
         ], cookies: [
             ...SessionRefreshCookie::clear($expiredCookieNames),
             $this->refreshCookieName($authentication->tokens->access->expose()) => $authentication->tokens->refresh->expose(),
-        ]);
+        ], refreshExpiresAt: $authentication->tokens->refreshExpiresAt);
     }
 
     public function refreshCookieName(#[SensitiveParameter] string $accessToken): string

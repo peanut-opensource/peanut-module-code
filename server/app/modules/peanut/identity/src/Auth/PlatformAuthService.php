@@ -114,7 +114,7 @@ final class PlatformAuthService
                     $now,
                 );
             }
-            $refreshExpiry = $now->modify('+24 hours');
+            $refreshExpiry = SessionLifetime::refreshExpiry($now, 'platform-web');
             $tokens = $this->issuePair($now, $refreshExpiry, SessionLifetime::newSessionExpiry($now, $refreshExpiry));
             $session = $this->repository->createSession(
                 $principal,
@@ -391,7 +391,7 @@ final class PlatformAuthService
         DateTimeImmutable $refreshExpiry,
         DateTimeImmutable $sessionExpiry,
     ): PlatformTokenPair {
-        $accessExpiry = SessionLifetime::accessExpiry($now, $sessionExpiry);
+        $accessExpiry = SessionLifetime::accessExpiry($now, $sessionExpiry, 'platform-web');
         return new PlatformTokenPair(
             $this->tokens->platformAccess(),
             $this->tokens->platformRefresh(),

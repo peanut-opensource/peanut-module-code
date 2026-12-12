@@ -280,7 +280,7 @@ final class ThinkPhpTenantAuthRepository implements TenantAuthRepository
         if ((int) $principal['account_id'] !== (int) $accountId) {
             throw new DomainException('AUTH_SESSION_BINDING_CHANGED');
         }
-        $idleExpiresAt = SessionLifetime::idleExpiry($now, $tokens->accessExpiresAt, $tokens->refreshExpiresAt);
+        $idleExpiresAt = SessionLifetime::idleExpiry($now, $tokens->accessExpiresAt, $tokens->refreshExpiresAt, $clientKey);
         $sessionId = (int) TenantSession::insertGetId([
             'session_key' => $sessionKey,
             'tenant_id' => $choice->tenantId,
@@ -388,7 +388,7 @@ final class ThinkPhpTenantAuthRepository implements TenantAuthRepository
         ]);
         TenantSession::where('id', $refresh->sessionId)->update([
             'last_seen_at' => $this->format($now),
-            'idle_expires_at' => $this->format(SessionLifetime::idleExpiry($now, $tokens->accessExpiresAt, $tokens->refreshExpiresAt)),
+            'idle_expires_at' => $this->format(SessionLifetime::idleExpiry($now, $tokens->accessExpiresAt, $tokens->refreshExpiresAt, $refresh->clientKey)),
             'updated_at' => $this->format($now),
         ]);
     }

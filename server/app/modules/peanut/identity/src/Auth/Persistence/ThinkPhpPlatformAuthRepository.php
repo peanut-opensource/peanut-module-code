@@ -188,7 +188,7 @@ final class ThinkPhpPlatformAuthRepository implements PlatformAuthRepository
             'operator_security_revision' => $principal->operatorSecurityRevision,
             'issued_at' => $this->format($now),
             'last_seen_at' => $this->format($now),
-            'idle_expires_at' => $this->format(SessionLifetime::idleExpiry($now, $tokens->accessExpiresAt, $tokens->refreshExpiresAt)),
+            'idle_expires_at' => $this->format(SessionLifetime::idleExpiry($now, $tokens->accessExpiresAt, $tokens->refreshExpiresAt, 'platform-web')),
             'absolute_expires_at' => $this->format(max($tokens->accessExpiresAt, $tokens->refreshExpiresAt)),
             'ip_address' => $ipAddress,
             'user_agent_hash' => $userAgentHash,
@@ -301,7 +301,7 @@ final class ThinkPhpPlatformAuthRepository implements PlatformAuthRepository
         ]);
         PlatformSession::where('id', $refresh->sessionId)->update([
             'last_seen_at' => $this->format($now),
-            'idle_expires_at' => $this->format(SessionLifetime::idleExpiry($now, $tokens->accessExpiresAt, $tokens->refreshExpiresAt)),
+            'idle_expires_at' => $this->format(SessionLifetime::idleExpiry($now, $tokens->accessExpiresAt, $tokens->refreshExpiresAt, 'platform-web')),
             'updated_at' => $this->format($now),
         ]);
     }

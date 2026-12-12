@@ -16,7 +16,6 @@ use SensitiveParameter;
 
 final class TenantAuthService
 {
-    private const REFRESH_LIFETIME = '+24 hours';
     private const CHALLENGE_LIFETIME = '+5 minutes';
     private const RATE_WINDOW = '-15 minutes';
     private const RATE_LIMIT = 20;
@@ -741,7 +740,7 @@ final class TenantAuthService
         string $requestId,
         DateTimeImmutable $now,
     ): TenantAuthentication {
-        $refreshExpiry = $now->modify(self::REFRESH_LIFETIME);
+        $refreshExpiry = SessionLifetime::refreshExpiry($now, $this->client->key);
         $tokens = $this->issuePair($now, $refreshExpiry, SessionLifetime::newSessionExpiry($now, $refreshExpiry));
         $session = $this->repository->createSession(
             $choice,
@@ -787,7 +786,7 @@ final class TenantAuthService
         DateTimeImmutable $refreshExpiry,
         DateTimeImmutable $sessionExpiry,
     ): TenantTokenPair {
-        $accessExpiry = SessionLifetime::accessExpiry($now, $sessionExpiry);
+        $accessExpiry = SessionLifetime::accessExpiry($now, $sessionExpiry, $this->client->key);
         return new TenantTokenPair(
             $this->tokens->tenantAccess(),
             $this->tokens->tenantRefresh(),
