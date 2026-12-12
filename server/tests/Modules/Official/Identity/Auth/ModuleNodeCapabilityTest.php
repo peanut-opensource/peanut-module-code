@@ -22,6 +22,27 @@ require_once dirname(__DIR__, 4) . '/Support/ThinkPhpTestConnection.php';
 #[PreserveGlobalState(false)]
 final class ModuleNodeCapabilityTest extends TestCase
 {
+    public function testWebsiteAgreementHasSeparateReadAndWriteBindings(): void
+    {
+        $page = CoreMenuCatalog::tenantPageDefaults()['peanut.settings.website'];
+        self::assertContains(['GET', '/adminapi/v1/config/config/get-website'], $page);
+        self::assertContains(['GET', '/adminapi/v1/config/config/get-agreement'], $page);
+        self::assertNotContains(['POST', '/adminapi/v1/config/config/save-agreement'], $page);
+        $operations = [];
+        foreach (CoreMenuCatalog::tenantSettingsOperations() as $entry) {
+            self::assertArrayNotHasKey($entry['definition']->key, $operations);
+            $operations[$entry['definition']->key] = $entry;
+        }
+        $save = $operations['peanut.settings.website.save'];
+        $agreement = $operations['peanut.settings.website.save-agreement'];
+        self::assertSame([['POST', '/adminapi/v1/config/config/save-website']], $save['endpoints']);
+        self::assertSame([['POST', '/adminapi/v1/config/config/save-agreement']], $agreement['endpoints']);
+        self::assertSame('peanut.settings.website', $agreement['definition']->parentKey);
+        self::assertSame('peanut.settings', $agreement['definition']->moduleKey);
+        self::assertSame('peanut.settings.manage', $agreement['definition']->requiredPermission);
+        self::assertSame('tenant', $agreement['definition']->scope);
+    }
+
     public function testSyncRevokesOnlyAuthorEdgesEvenIfTheNodeSurvivesRemoval(): void
     {
         new \think\App(sys_get_temp_dir());

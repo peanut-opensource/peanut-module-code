@@ -17,7 +17,7 @@
       "PeanutAdmin\\Modules\\Identity\\": "src/"
     }
   },
-  "version": "4.0.6",
+  "version": "4.0.7",
   "extra": {
     "peanut": {
       "editions": [

@@ -6,12 +6,13 @@ ARG PEANUT_MOBILE_COMPILER_PLATFORM=linux/amd64
 
 FROM node:22.23.2-bookworm-slim AS client-base
 RUN corepack enable
+COPY scripts/development-https-proxy.mjs /build/scripts/
 
 # Development locks may select local Core archives. A formal Edition has registry
 # locks and no local archives; copy development inputs only when they exist.
 RUN --mount=type=bind,source=.,target=/build-context,readonly \
+    mkdir -p /build/packages/core-web; \
     if [ -d /build-context/packages/core-web ]; then \
-        mkdir -p /build/packages/core-web; \
         find /build-context/packages/core-web -maxdepth 1 -type f -name '*.tgz' \
             -exec cp -t /build/packages/core-web/ {} +; \
     fi

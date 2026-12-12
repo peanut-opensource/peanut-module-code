@@ -8,10 +8,26 @@ use DateTimeImmutable;
 
 final class SessionLifetime
 {
-    public static function accessExpiry(DateTimeImmutable $now, DateTimeImmutable $sessionExpiry): DateTimeImmutable
+    public static function accessExpiry(
+        DateTimeImmutable $now,
+        DateTimeImmutable $sessionExpiry,
+        string $clientKey,
+        DateTimeImmutable $refreshExpiry,
+    ): DateTimeImmutable
     {
-        $duration = self::isLocalDevelopment() ? '+7 days' : '+15 minutes';
+        $longAdminSession = self::adminSetting($clientKey, 'refresh_seconds', 86400) > 86400;
+        // A bounded session has the same persisted refresh/absolute deadline.
+        // Only the historical loopback policy has a shorter refresh deadline
+        // than its access session. Disabling opt-in cannot turn a bounded
+        // session into a historical seven-day access credential.
+        $duration = self::isLocalDevelopment() && !$longAdminSession && $refreshExpiry < $sessionExpiry
+            ? '+7 days' : '+15 minutes';
         return min($now->modify($duration), $sessionExpiry);
+    }
+
+    public static function refreshExpiry(DateTimeImmutable $now, string $clientKey): DateTimeImmutable
+    {
+        return $now->modify('+' . self::adminSetting($clientKey, 'refresh_seconds', 86400) . ' seconds');
     }
 
     public static function newSessionExpiry(DateTimeImmutable $now, DateTimeImmutable $refreshExpiry): DateTimeImmutable
@@ -23,9 +39,19 @@ final class SessionLifetime
         DateTimeImmutable $now,
         DateTimeImmutable $accessExpiry,
         DateTimeImmutable $refreshExpiry,
+        string $clientKey,
     ): DateTimeImmutable {
         // A local development credential stays usable through its fixed access deadline.
-        return $accessExpiry > $refreshExpiry ? $accessExpiry : min($now->modify('+8 hours'), $refreshExpiry);
+        $idleSeconds = self::adminSetting($clientKey, 'idle_seconds', 28800);
+        return $accessExpiry > $refreshExpiry
+            ? $accessExpiry : min($now->modify('+' . $idleSeconds . ' seconds'), $refreshExpiry);
+    }
+
+    private static function adminSetting(string $clientKey, string $setting, int $default): int
+    {
+        return function_exists('config') && in_array($clientKey, ['admin-web', 'platform-web'], true)
+            ? (int) config('peanut.development_admin_session.' . $setting, $default)
+            : $default;
     }
 
     private static function isLocalDevelopment(): bool

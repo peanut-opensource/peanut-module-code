@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "306c7a59803ae3b0241eb34fc3cdb5d1",
+    "content-hash": "c460a2fb9204a1bb5b55e05a7f7a9905",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
@@ -2662,11 +2662,11 @@
         },
         {
             "name": "peanut-business/peanut-identity",
-            "version": "4.0.6",
+            "version": "4.0.7",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/identity",
-                "reference": "82d1f9b0ca2216f4cad0f79161277f062b972bbf"
+                "reference": "dcaf0ddc9e673c1413b093d3629939fb930969d5"
             },
             "require": {
                 "ext-bcmath": "*",
