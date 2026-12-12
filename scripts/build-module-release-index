@@ -33,6 +33,10 @@ SEMVER = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
 TAG = re.compile(r"^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc\.(0|[1-9][0-9]*))?$")
 SECRET_MARKERS = (".env", ".pem", ".key", "id_rsa", "secrets.json", "credentials.json")
 KEY = re.compile(r"^peanut\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
+# Canonical complete Apache-2.0 text already shipped by the official Settings,
+# Integration and ReferenceCodes source packages. The private APP's root
+# LICENSE is intentionally not the license of an independently released Module.
+APACHE_LICENSE_SHA256 = 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30'
 
 def run(args, cwd, data=None):
     result = subprocess.run(args, cwd=cwd, input=data, capture_output=True, text=True, check=False)
@@ -92,9 +96,28 @@ def source_ready(root, commit):
         if not path.startswith(".peanut/scaffold-baseline/"):
             raise RuntimeError("MODULE_RELEASE_SOURCE_DIRTY: " + path)
 
-def archive_check(archive, module_root, manifest=None):
+def legal_payload_ready(files):
+    notice = files.get('NOTICE', b'').decode('utf8', errors='replace')
+    return (digest(files.get('LICENSE', b'')) == APACHE_LICENSE_SHA256
+            and bool(notice.strip())
+            and ('Apache-2.0' in notice or 'Apache License, Version 2.0' in notice))
+
+
+def source_legal_ready(root, commit, key):
+    backend = 'server/app/modules/peanut/' + key[7:].replace('-', '_')
+    files = {}
+    for name in ('LICENSE', 'NOTICE'):
+        result = subprocess.run(['git', 'show', f'{commit}:{backend}/{name}'], cwd=root, capture_output=True)
+        if result.returncode != 0:
+            return False
+        files[name] = result.stdout
+    return legal_payload_ready(files)
+
+
+def archive_check(archive, module_root, manifest=None, *, require_legal=False):
     with tarfile.open(archive, "r") as package:
         seen, proof, actual = set(), None, {}
+        legal_files = {}
         for member in package.getmembers():
             path = member.name
             if not member.isfile() or member.issym() or member.islnk():
@@ -105,6 +128,8 @@ def archive_check(archive, module_root, manifest=None):
                 raise RuntimeError("MODULE_RELEASE_UNSAFE_TAR_PATH")
             seen.add(path)
             data = package.extractfile(member).read()
+            if path in (module_root + '/LICENSE', module_root + '/NOTICE'):
+                legal_files[path.rsplit('/', 1)[-1]] = data
             if path == "META-INF/files.sha256":
                 proof = data
                 continue
@@ -141,6 +166,8 @@ def archive_check(archive, module_root, manifest=None):
         roots = {"/".join(x.split("/")[:5]) for x in actual if x.startswith("server/app/modules/")}
         if roots != {module_root}:
             raise RuntimeError("MODULE_RELEASE_MULTI_MODULE_ARCHIVE")
+        if require_legal and not legal_payload_ready(legal_files):
+            raise RuntimeError('MODULE_RELEASE_LEGAL_FILES_REQUIRED: ' + module_root)
         return archive_manifest
 
 def source_paths_at(root, commit, key):
@@ -257,6 +284,13 @@ def make_plan(root, commit, baseline_bytes, channel='prerelease'):
             break
         affected = next_affected
     blocked = [x for x in changes if x['status'] in ('version_bump_required', 'version_downgrade', 'removed_requires_review')]
+    # Only new payloads need the complete legal files. An unchanged immutable
+    # historical artifact remains a reference, even when its old format omitted
+    # those files. Never force unrelated Module version bumps or repacks.
+    for key in sorted(changed):
+        if not source_legal_ready(root, commit, key):
+            blocked.append({'key': key, 'status': 'legal_files_required',
+                            'required': ['LICENSE (canonical Apache-2.0)', 'NOTICE (Module attribution)']})
     keys = set(current)
     for record in records:
         for dep in record['dependencies']:
@@ -464,7 +498,7 @@ def build(root, output, tag, channel, commit, plan=None, resume=False, store=Non
             data = archive.read_bytes()
             if not 0 < len(data) <= 67108864:
                 raise RuntimeError('MODULE_RELEASE_PACKAGE_SIZE_INVALID: ' + key)
-            archive_check(archive, module_root, manifest)
+            archive_check(archive, module_root, manifest, require_legal=True)
             if saved.get('status') != 'checked' or saved.get('validation_environment') != validation:
                 check_archive(root, key, version, archive, digest(data))
                 counters['check_commands'] += 1

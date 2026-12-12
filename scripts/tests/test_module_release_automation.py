@@ -63,6 +63,11 @@ class Fixture:
             'peanut': {'editions': ['standalone', 'multi-tenant']}}}) + '\n')
         self.write(backend + '/source.php', '<?php return 1;\n')
         self.write(f'web/src/modules/peanut-{name}/contribution.ts', 'export const feature = 1;\n')
+        # Original historical payloads deliberately lack these files; only
+        # newly authored versions must meet the new legal contract.
+        if version != '1.0.0':
+            self.write(backend + '/LICENSE', (ROOT / 'server/app/modules/peanut/settings/LICENSE').read_text())
+            self.write(backend + '/NOTICE', f'peanut.{name}\nLicensed under Apache-2.0.\n')
 
     def commit(self, label):
         self.git('add', '.')
@@ -344,6 +349,31 @@ class ModuleAutomationTest(unittest.TestCase):
         self.f.manifest('file', '0.9.0')
         self.f.commit('bad downgrade')
         self.assertIn('version_downgrade', [r['status'] for r in self.plan()['modules']])
+
+    def test_new_payload_requires_complete_module_legal_files_before_pack(self):
+        self.f.manifest('file', '1.0.1')
+        backend = 'server/app/modules/peanut/file'
+        (self.f.root / backend / 'NOTICE').unlink()
+        self.f.commit('new version missing notice')
+        plan = self.plan()
+        self.assertEqual(plan['status'], 'blocked')
+        self.assertIn('legal_files_required', [row['status'] for row in plan['blockers']])
+        self.assertEqual(self.f.calls, [])
+        self.f.write(backend + '/NOTICE', 'peanut.file\nLicensed under Apache-2.0.\n')
+        self.f.write(backend + '/LICENSE', 'Apache License Version 2.0\n')
+        self.f.commit('incomplete license')
+        self.assertEqual(self.plan()['status'], 'blocked')
+        self.f.manifest('file', '1.0.1')
+        self.f.commit('complete legal payload')
+        plan = self.plan()
+        self.assertEqual(plan['status'], 'changes')
+        index = self.build(plan)
+        self.assertEqual([c for c in self.f.calls if c[0] == 'pack'], [('pack', 'peanut.file')])
+        old = Path(self.temp.name) / 'old.tar'
+        old.write_bytes(self.f.archives['task'])
+        self.assertIsNotNone(P['archive_check'](old, 'server/app/modules/peanut/task'))
+        with self.assertRaisesRegex(RuntimeError, 'LEGAL_FILES_REQUIRED'):
+            P['archive_check'](old, 'server/app/modules/peanut/task', require_legal=True)
 
     def test_failed_check_resumes_without_repacking(self):
         plan = self.changed()
