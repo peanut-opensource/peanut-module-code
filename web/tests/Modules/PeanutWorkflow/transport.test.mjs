@@ -2,8 +2,35 @@ import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { createWorkflowApi } from '../../../src/modules/peanut-workflow/api';
 import { createWorkflowTransport } from '../../../src/modules/peanut-workflow/transport';
+import { createHostWorkflowApi } from '../../../src/modules/peanut-workflow/host-api';
+import { tenantSessionFetch } from '@/api/tenant-session-fetch';
 
 vi.mock('@/api/tenant-session-fetch', () => ({ tenantSessionFetch: vi.fn() }));
+vi.mock('@/utils/auth', () => ({
+  getSessionSnapshot: () => ({ generation: 1, token: 'synthetic-test-token' }),
+}));
+
+test('host workflow API delegates authenticated requests to the tenant session fetch boundary', async () => {
+  vi.stubGlobal('window', { location: { origin: 'https://workflow.example.test' } });
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('raw fetch bypasses tenant session recovery'); }));
+  vi.stubEnv('VITE_API_BASE_URL', '/');
+  vi.mocked(tenantSessionFetch).mockImplementationOnce(async (request) => {
+    assert.equal(request.url, 'https://workflow.example.test/adminapi/v1/workflow/workflow/inbox?filter=assigned&page=1&page_size=20');
+    assert.equal(request.method, 'GET');
+    return Response.json({ data: { items: [] }, meta: { total: 0, page: 1, page_size: 20 } });
+  });
+  const api = createHostWorkflowApi();
+  try {
+    assert.equal((await api.inbox('assigned', 1)).count, 0);
+    assert.equal(vi.mocked(tenantSessionFetch).mock.calls.length, 1);
+    assert.equal(fetch.mock.calls.length, 0);
+  } finally {
+    api.dispose();
+    vi.mocked(tenantSessionFetch).mockReset();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});
 
 const task = {
   work_item_key: '9007199254740993',

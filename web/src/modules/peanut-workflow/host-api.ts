@@ -1,3 +1,4 @@
+import { tenantSessionFetch } from '@/api/tenant-session-fetch';
 import { getSessionSnapshot } from '@/utils/auth';
 import { createWorkflowApi } from './api';
 import { createWorkflowTransport } from './transport';
@@ -11,6 +12,7 @@ export function createHostWorkflowApi() {
         window.location.origin
       ).href,
       session: getSessionSnapshot,
+      fetch: tenantSessionFetch,
     })
   );
 }

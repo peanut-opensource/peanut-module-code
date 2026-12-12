@@ -1872,11 +1872,11 @@
         },
         {
             "key": "peanut.workflow",
-            "version": "4.0.5",
+            "version": "4.0.6",
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "6e1b546a4fbe7d034910e7bd64a1e8427efcd4b5a665d8a0aa1d0f3096e3dd14"
+                "sha256": "1e3497adb79c06dbb614f8fe0159c16c228e30a63ed65534f5855dcf5210afc4"
             },
             "trust": {
                 "channel": "bundled",
@@ -1892,7 +1892,7 @@
                     "modules": [
                         {
                             "key": "peanut.workflow",
-                            "version": "4.0.5",
+                            "version": "4.0.6",
                             "kernel_constraint": "^1.0",
                             "dependencies": [
                                 {
@@ -1911,22 +1911,22 @@
             "composer": [
                 {
                     "name": "peanut-business/workflow",
-                    "version": "4.0.5",
-                    "sha256": "62bdd44a740462accad1161c3c67f8db99ba5bed0402394d599a2413556f44ef"
+                    "version": "4.0.6",
+                    "sha256": "bd7149ae1a5eb60325808ed60d7145ab1d2bc58d7553469b9d80bdbb09aca707"
                 }
             ],
             "npm": [
                 {
                     "name": "@peanut-modules/workflow-web",
-                    "version": "4.0.5",
-                    "integrity": "sha256-aryafRJIFyw4dZ5rMYQLBH4CJihnsee/bEZRuVeo9fk="
+                    "version": "4.0.6",
+                    "integrity": "sha256-em6whGnKuGZp7548roanBsc7vhso7xcF7Spn4lBFYXU="
                 }
             ],
             "frontend": [
                 {
                     "client_key": "admin-web",
                     "package": "@peanut-modules/workflow-web",
-                    "version": "4.0.5",
+                    "version": "4.0.6",
                     "entry": "web/src/modules/peanut-workflow/contribution.ts",
                     "sha256": "cc25b17dc402e1ef112fa5dd4a013a5ab6a3b5bc99102c97400f9696bac328f4"
                 }
@@ -1938,7 +1938,7 @@
                 }
             ],
             "manifest": "server/app/modules/peanut/workflow/module.json",
-            "manifest_sha256": "3111f3217685261a76606adcfea43907acc1c67880eaeb358a3f0cbc0f01aa2e"
+            "manifest_sha256": "2c87a08c0e8463b0f2de93d4e3bb05b3cbbdac822be8325a850d3b98d0ffb532"
         }
     ]
 }
