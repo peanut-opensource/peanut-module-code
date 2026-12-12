@@ -115,7 +115,7 @@ final class PlatformAuthService
                 );
             }
             $refreshExpiry = SessionLifetime::refreshExpiry($now, 'platform-web');
-            $tokens = $this->issuePair($now, $refreshExpiry, SessionLifetime::newSessionExpiry($now, $refreshExpiry));
+            $tokens = $this->issuePair($now, $refreshExpiry, SessionLifetime::newSessionExpiry($now, $refreshExpiry, 'platform-web'));
             $session = $this->repository->createSession(
                 $principal,
                 $this->tokens->key($now),
@@ -205,7 +205,8 @@ final class PlatformAuthService
                 return $failure;
             }
 
-            $tokens = $this->issuePair($now, min($record->tokenExpiresAt, $record->absoluteExpiresAt), $record->absoluteExpiresAt);
+            $refreshExpiry = SessionLifetime::renewedRefreshExpiry($now, 'platform-web', $record->tokenExpiresAt, $record->absoluteExpiresAt);
+            $tokens = $this->issuePair($now, $refreshExpiry, max($refreshExpiry, $record->absoluteExpiresAt));
             $this->repository->rotateTokens($record, $tokens, $now);
             $this->repository->recordEvent(
                 'token_refreshed',

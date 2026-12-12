@@ -57,12 +57,12 @@ $out = ['sapi' => PHP_SAPI, 'remote' => $_SERVER['REMOTE_ADDR'], 'host' => $_SER
 foreach (['platform-web', 'admin-web'] as $client) {
     $GLOBALS['long_session'] = true;
     $refresh = SessionLifetime::refreshExpiry($now, $client);
-    $absolute = SessionLifetime::newSessionExpiry($now, $refresh);
+    $absolute = SessionLifetime::newSessionExpiry($now, $refresh, $client);
     $GLOBALS['long_session'] = false;
     $later = $now->modify('+1 day');
     $access = SessionLifetime::accessExpiry($later, $absolute, $client, min($refresh, $absolute));
     $legacyRefresh = SessionLifetime::refreshExpiry($now, $client);
-    $legacyAbsolute = SessionLifetime::newSessionExpiry($now, $legacyRefresh);
+    $legacyAbsolute = SessionLifetime::newSessionExpiry($now, $legacyRefresh, $client);
     $legacy = SessionLifetime::accessExpiry($now, $legacyAbsolute, $client, $legacyRefresh);
     $out[$client] = [$access->getTimestamp() - $later->getTimestamp(), $legacy->getTimestamp() - $now->getTimestamp()];
 }
@@ -97,10 +97,31 @@ PHP;
         }
     }
 
+    public function testTrustedDevelopmentAdminClientsCanRenewDuringTheSecondDay(): void
+    {
+        new \think\App(sys_get_temp_dir());
+        require_once dirname(__DIR__, 5) . '/vendor/topthink/framework/src/helper.php';
+        \think\facade\Config::set(['development_admin_session' => [
+            'refresh_seconds' => 86400, 'renewal_grace_seconds' => 86400, 'idle_seconds' => 172800,
+        ]], 'peanut');
+        $now = new DateTimeImmutable('2026-12-12T12:00:00Z');
+        $return = $now->modify('+36 hours');
+
+        foreach (['admin-web', 'platform-web'] as $client) {
+            $this->assertLifetime($now, $client, 172800, 172800);
+            $deadline = SessionLifetime::refreshExpiry($now, $client);
+            self::assertEquals($return->modify('+48 hours'), SessionLifetime::renewedRefreshExpiry($return, $client, $deadline, $deadline));
+        }
+
+        $deadline = SessionLifetime::refreshExpiry($now, 'member-h5');
+        self::assertEquals($now->modify('+24 hours'), $deadline);
+        self::assertEquals($deadline, SessionLifetime::renewedRefreshExpiry($now->modify('+12 hours'), 'member-h5', $deadline, $deadline));
+    }
+
     private function assertLifetime(DateTimeImmutable $now, string $client, int $refreshSeconds, int $idleSeconds): void
     {
         $refresh = SessionLifetime::refreshExpiry($now, $client);
-        $absolute = SessionLifetime::newSessionExpiry($now, $refresh);
+        $absolute = SessionLifetime::newSessionExpiry($now, $refresh, $client);
         $access = SessionLifetime::accessExpiry($now, $absolute, $client, $refresh);
         $idle = SessionLifetime::idleExpiry($now, $access, $refresh, $client);
         self::assertSame($refreshSeconds, $refresh->getTimestamp() - $now->getTimestamp());
