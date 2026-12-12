@@ -15,7 +15,8 @@ final class SessionLifetime
         DateTimeImmutable $refreshExpiry,
     ): DateTimeImmutable
     {
-        $longAdminSession = self::adminSetting($clientKey, 'refresh_seconds', 86400) > 86400;
+        $longAdminSession = self::adminSetting($clientKey, 'refresh_seconds', 86400) > 86400
+            || self::renewalGrace($clientKey) > 0;
         // A bounded session has the same persisted refresh/absolute deadline.
         // Only the historical loopback policy has a shorter refresh deadline
         // than its access session. Disabling opt-in cannot turn a bounded
@@ -27,12 +28,29 @@ final class SessionLifetime
 
     public static function refreshExpiry(DateTimeImmutable $now, string $clientKey): DateTimeImmutable
     {
-        return $now->modify('+' . self::adminSetting($clientKey, 'refresh_seconds', 86400) . ' seconds');
+        $seconds = self::adminSetting($clientKey, 'refresh_seconds', 86400) + self::renewalGrace($clientKey);
+
+        return $now->modify('+' . $seconds . ' seconds');
     }
 
-    public static function newSessionExpiry(DateTimeImmutable $now, DateTimeImmutable $refreshExpiry): DateTimeImmutable
+    public static function newSessionExpiry(DateTimeImmutable $now, DateTimeImmutable $refreshExpiry, string $clientKey): DateTimeImmutable
     {
+        if (self::renewalGrace($clientKey) > 0) {
+            return $refreshExpiry;
+        }
+
         return self::isLocalDevelopment() ? $now->modify('+7 days') : $refreshExpiry;
+    }
+
+    public static function renewedRefreshExpiry(
+        DateTimeImmutable $now,
+        string $clientKey,
+        DateTimeImmutable $refreshExpiry,
+        DateTimeImmutable $sessionExpiry,
+    ): DateTimeImmutable {
+        return self::renewalGrace($clientKey) > 0
+            ? self::refreshExpiry($now, $clientKey)
+            : min($refreshExpiry, $sessionExpiry);
     }
 
     public static function idleExpiry(
@@ -52,6 +70,11 @@ final class SessionLifetime
         return function_exists('config') && in_array($clientKey, ['admin-web', 'platform-web'], true)
             ? (int) config('peanut.development_admin_session.' . $setting, $default)
             : $default;
+    }
+
+    private static function renewalGrace(string $clientKey): int
+    {
+        return max(0, self::adminSetting($clientKey, 'renewal_grace_seconds', 0));
     }
 
     private static function isLocalDevelopment(): bool

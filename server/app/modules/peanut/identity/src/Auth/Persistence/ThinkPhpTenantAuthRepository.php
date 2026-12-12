@@ -389,6 +389,7 @@ final class ThinkPhpTenantAuthRepository implements TenantAuthRepository
         TenantSession::where('id', $refresh->sessionId)->update([
             'last_seen_at' => $this->format($now),
             'idle_expires_at' => $this->format(SessionLifetime::idleExpiry($now, $tokens->accessExpiresAt, $tokens->refreshExpiresAt, $refresh->clientKey)),
+            'absolute_expires_at' => $this->format(max($refresh->absoluteExpiresAt, $tokens->refreshExpiresAt)),
             'updated_at' => $this->format($now),
         ]);
     }

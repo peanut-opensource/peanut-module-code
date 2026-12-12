@@ -422,7 +422,8 @@ final class TenantAuthService
                 return $invalid;
             }
 
-            $tokens = $this->issuePair($now, min($record->tokenExpiresAt, $record->absoluteExpiresAt), $record->absoluteExpiresAt);
+            $refreshExpiry = SessionLifetime::renewedRefreshExpiry($now, $this->client->key, $record->tokenExpiresAt, $record->absoluteExpiresAt);
+            $tokens = $this->issuePair($now, $refreshExpiry, max($refreshExpiry, $record->absoluteExpiresAt));
             $this->repository->rotateTokens($record, $tokens, $now);
             $context = \PeanutAdmin\Kernel\Auth\TenantContext::fromValidatedSession($record->validated(), $requestId);
             $this->repository->recordSecurityEvent(
@@ -741,7 +742,7 @@ final class TenantAuthService
         DateTimeImmutable $now,
     ): TenantAuthentication {
         $refreshExpiry = SessionLifetime::refreshExpiry($now, $this->client->key);
-        $tokens = $this->issuePair($now, $refreshExpiry, SessionLifetime::newSessionExpiry($now, $refreshExpiry));
+        $tokens = $this->issuePair($now, $refreshExpiry, SessionLifetime::newSessionExpiry($now, $refreshExpiry, $this->client->key));
         $session = $this->repository->createSession(
             $choice,
             $this->tokens->key($now),
