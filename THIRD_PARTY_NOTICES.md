@@ -19,7 +19,7 @@ Peanut Module Code is licensed under Apache-2.0: Copyright 2026 application owne
 | LikeAdmin 1.9.4 | MIT | Used as the documented behavioral parity reference. This notice does not claim the application is a clean-room implementation. Source: https://github.com/likeadmin-likeshop/likeadmin_php |
 | ThinkPHP 8 | Apache-2.0 | Backend framework. Its upstream notice is also retained at `server/LICENSE.txt`. Source: https://github.com/top-think/framework |
 | `peanut-admin/core` | Apache-2.0 | Composer core package locked at v5.1.4 (86724210f15c7bd594c90c257af66be57f636b84). Source: https://github.com/peanut-business/peanut-admin-core-php |
-| Peanut Module Code Core Web | Apache-2.0 | npm core packages locked as @peanut-admin/client@5.1.3, @peanut-admin/vue@5.1.3, @peanut-admin/ui-vue@5.1.3, @peanut-admin/nuxt@5.1.3, @peanut-admin/uniapp@5.1.3, @peanut-admin/testing@5.1.3. Source: https://github.com/peanut-business/peanut-admin-core-web |
+| Peanut Module Code Core Web | Apache-2.0 | npm core packages locked as @peanut-admin/client@5.1.4, @peanut-admin/vue@5.1.4, @peanut-admin/ui-vue@5.1.4, @peanut-admin/nuxt@5.1.4, @peanut-admin/uniapp@5.1.4, @peanut-admin/testing@5.1.4. Source: https://github.com/peanut-business/peanut-admin-core-web |
 
 ## License handling
 
