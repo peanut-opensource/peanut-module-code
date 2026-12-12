@@ -391,7 +391,7 @@ final class PlatformAuthService
         DateTimeImmutable $refreshExpiry,
         DateTimeImmutable $sessionExpiry,
     ): PlatformTokenPair {
-        $accessExpiry = SessionLifetime::accessExpiry($now, $sessionExpiry, 'platform-web');
+        $accessExpiry = SessionLifetime::accessExpiry($now, $sessionExpiry, 'platform-web', $refreshExpiry);
         return new PlatformTokenPair(
             $this->tokens->platformAccess(),
             $this->tokens->platformRefresh(),

@@ -12,10 +12,15 @@ final class SessionLifetime
         DateTimeImmutable $now,
         DateTimeImmutable $sessionExpiry,
         string $clientKey,
+        DateTimeImmutable $refreshExpiry,
     ): DateTimeImmutable
     {
         $longAdminSession = self::adminSetting($clientKey, 'refresh_seconds', 86400) > 86400;
-        $duration = self::isLocalDevelopment() && !$longAdminSession
+        // A bounded session has the same persisted refresh/absolute deadline.
+        // Only the historical loopback policy has a shorter refresh deadline
+        // than its access session. Disabling opt-in cannot turn a bounded
+        // session into a historical seven-day access credential.
+        $duration = self::isLocalDevelopment() && !$longAdminSession && $refreshExpiry < $sessionExpiry
             ? '+7 days' : '+15 minutes';
         return min($now->modify($duration), $sessionExpiry);
     }

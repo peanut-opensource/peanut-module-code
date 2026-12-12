@@ -786,7 +786,7 @@ final class TenantAuthService
         DateTimeImmutable $refreshExpiry,
         DateTimeImmutable $sessionExpiry,
     ): TenantTokenPair {
-        $accessExpiry = SessionLifetime::accessExpiry($now, $sessionExpiry, $this->client->key);
+        $accessExpiry = SessionLifetime::accessExpiry($now, $sessionExpiry, $this->client->key, $refreshExpiry);
         return new TenantTokenPair(
             $this->tokens->tenantAccess(),
             $this->tokens->tenantRefresh(),
