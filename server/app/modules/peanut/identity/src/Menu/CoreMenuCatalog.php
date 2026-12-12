@@ -150,7 +150,10 @@ final class CoreMenuCatalog
             'core.job.list' => [['GET', '/adminapi/v1/dept/jobs/lists']],
             'core.audit.list' => [['GET', '/adminapi/v1/log/operation-log/lists']],
             'peanut.article.articles.detail' => [['GET', '/adminapi/v1/decoration/decoration-page/article-options']],
-            'peanut.settings.website' => [['GET', '/adminapi/v1/config/config/get-website']],
+            'peanut.settings.website' => [
+                ['GET', '/adminapi/v1/config/config/get-website'],
+                ['GET', '/adminapi/v1/config/config/get-agreement'],
+            ],
             'peanut.settings.user' => [['GET', '/adminapi/v1/config/config/get-user'], ['GET', '/adminapi/v1/config/config/get-login']],
             'peanut.settings.hot-search' => [['GET', '/adminapi/v1/setting/hot-search/get-config']],
             'peanut.settings.readiness' => [['GET', '/adminapi/v1/config/readiness/checklist']],
@@ -167,6 +170,7 @@ final class CoreMenuCatalog
     {
         $operations = [
             ['website', 'save', '保存网站设置', '/adminapi/v1/config/config/save-website'],
+            ['website', 'save-agreement', '保存协议设置', '/adminapi/v1/config/config/save-agreement'],
             ['user', 'save-user', '保存用户设置', '/adminapi/v1/config/config/save-user'],
             ['user', 'save-login', '保存登录设置', '/adminapi/v1/config/config/save-login'],
             ['hot-search', 'save', '保存热门搜索', '/adminapi/v1/setting/hot-search/set-config'],
