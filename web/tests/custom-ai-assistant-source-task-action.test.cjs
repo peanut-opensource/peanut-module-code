@@ -43,8 +43,19 @@ function sourceModule(name) {
       module,
       exports: module.exports,
       require(specifier) {
-        if (['./request-recovery', './api-session', './text-draft-api'].includes(specifier))
+        if (
+          [
+            './request-recovery',
+            './api-session',
+            './text-draft-api',
+            './response-evidence',
+            './native-command-failure',
+            './request-runner',
+            './api',
+          ].includes(specifier)
+        )
           return sourceModule(specifier.slice(2));
+        if (specifier === 'vue') return { ref: (value) => ({ value }) };
         if (specifier === 'axios')
           return { get: failTransport, post: failTransport };
         if (specifier === '@/utils/auth')
@@ -303,7 +314,7 @@ test('the actual Workspace compiles and retains management permissions and froze
   assert.deepEqual(template.errors, []);
   assert.match(
     parsed.descriptor.template.content,
-    /permissions\.use\s*&&\s*permissions\.task_manage\s*&&\s*api\.canCancelTask\(selected\)/
+    /canTaskTransition\s*&&\s*permissions\.task_cancel\s*&&\s*api\.canCancelTask\(selected\)/
   );
   assert.match(
     script.content,
@@ -314,4 +325,14 @@ test('the actual Workspace compiles and retains management permissions and froze
     /originals\.prepare\(endpoint, intent\.kind, data\)/
   );
   assert.match(script.content, /originals\.run\(record, true, secret\)/);
+});
+
+test('a browser without Web Locks leaves reads available and blocks request preparation', async () => {
+  // The source VM intentionally provides neither navigator nor localStorage.
+  const originals = sourceModule('use-original-requests').default();
+  assert.equal(originals.available, false);
+  await originals.bind({ current_tenant_id: 1, current_member_id: 10 }, 1);
+  assert.deepEqual(plain(originals.requests.value), []);
+  assert.equal(originals.recoveryError.value, '');
+  await assert.rejects(originals.prepare('createTask', 'task', {}), /实际成员/);
 });

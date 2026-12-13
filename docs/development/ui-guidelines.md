@@ -109,7 +109,7 @@ PageHeader 标题插槽包含 h1；PageToolbar 使用准确的本地化 label。
 
 根 PageContent 的第一个 PageHeader 沿用同一组件。普通列表使用 `pa-list-page`，独立页头下方放内容卡片。属于同一结果集的查询、操作、表格和分页放在同一张卡片内。具有独立职责的内容可分卡。页头与卡片的间距桌面 16px、窄屏 12px，内部共用 Shell 的 `--pa-page-inset`。主标题桌面 20px、窄屏 18px，行高为字号的 1.5 倍。结果标题 16px，正文以 14px / 22px 为基准。
 
-顶栏、根页头、侧栏、独立内容面板的轻阴影分别消费 Web Core `--pa-shell-header-shadow`、`--pa-shell-page-header-shadow`、`--pa-shell-sidebar-shadow`、`--pa-shell-panel-shadow`，由当前主题生成并允许应用 token 覆盖。根页头使用主题表面色。标题与说明放左侧，操作与标题顶部对齐，设置页签与正文共用页头下方的内容卡片。分隔沿 Element Plus extra-light 边框；不在嵌套卡片、每层菜单和每个字段重复投影。层次由背景、独立表面、轻投影和留白共同表达。
+顶栏、根页头、侧栏、独立内容面板的轻阴影分别消费 Web Core `--pa-shell-header-shadow`、`--pa-shell-page-header-shadow`、`--pa-shell-sidebar-shadow`、`--pa-shell-panel-shadow`，由当前主题生成并允许应用 token 覆盖。根页头使用主题表面色。标题与说明放左侧，操作与标题顶部对齐，页面级标签紧接页头底边。分隔沿 Element Plus extra-light 边框；不在嵌套卡片、每层菜单和每个字段重复投影。层次由背景、独立表面、轻投影和留白共同表达。
 
 页面配置复用既有Block分组组件：外观负责预设／主题／品牌色／密度；布局与导航负责布局／导航方式／既有菜单来源及宽度；区域显示负责顶栏／侧栏／页脚／标签；辅助功能保留已有色弱选项。统一使用应用允许选项与固定品牌优先级，不新增一套配置存储。抽屉桌面400px、窄屏不超过100vw，主体滚动、关闭和复制操作固定在底部；哪些选项持久化仍按原状态合同说明，不宣称所有选项都会跨会话保存。
 
