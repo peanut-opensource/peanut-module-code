@@ -45,7 +45,11 @@ module.exports = {
       },
     },
     {
-      files: ['src/modules/peanut-rich-text/tests/**/*.ts'],
+      files: [
+        'src/modules/peanut-rich-text/tests/**/*.ts',
+        'src/modules/*/optional-runtime/tests/**/*.ts',
+        'src/modules/peanut-settings/runtime/tests/**/*.ts',
+      ],
       settings: {
         'import/resolver': {
           typescript: {
