@@ -31,7 +31,7 @@ final readonly class PlatformDiagnosticBundleService
         private Closure $runtimeLogs,
         private OpsStatusService $status,
         private ThinkPhpModuleGovernanceProvider $moduleGovernance,
-        private TaskDiagnosticQuery $taskDiagnostics,
+        private ?TaskDiagnosticQuery $taskDiagnostics,
         private TenantAuditDiagnosticQuery $tenantAuditDiagnostics,
         private string $deploymentMode,
         private bool $debugEnabled,
@@ -112,7 +112,8 @@ final readonly class PlatformDiagnosticBundleService
             'modules' => $modules,
             'failed_tasks' => [
                 'instance' => $this->failedOpsTaskGroups($since),
-                'tenant_aggregate' => $this->taskDiagnostics->failedGroupsSince($since, 100),
+                // A missing Task module leaves the aggregate unavailable.
+                'tenant_aggregate' => $this->taskDiagnostics?->failedGroupsSince($since, 100),
             ],
             'structured_logs' => [
                 'source' => 'platform.audit',

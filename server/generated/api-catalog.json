@@ -4,11 +4,11 @@
     "inputs": [
         {
             "path": "modules.lock",
-            "sha256": "29097ed3694eb8ec611c770791ea87b605fc70a7c0e67b04d2e381407c6322f4"
+            "sha256": "b58ad77ae688ae37b82231e31abad42c9fae09de7f3e293371fffedc1218ae68"
         },
         {
             "path": "release-versions.json",
-            "sha256": "2fb3dfaa0af1654770ea6be8ba6b9c66a451a21b099e855751bf470b5d8676a7"
+            "sha256": "2220e9e72a9c463aaab98289aa604ad4861846093393b9af84061b94d0070fa9"
         },
         {
             "path": "server/app/api/metadata/application/adminapi.php",
