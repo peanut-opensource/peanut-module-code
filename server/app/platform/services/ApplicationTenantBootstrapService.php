@@ -23,22 +23,20 @@ use think\db\PDOConnection;
 final readonly class ApplicationTenantBootstrapService
 {
     private const REQUIRED_TABLES = [
-        'pa_crontab',
         'pa_decorate_page',
         'pa_decorate_tabbar',
         'pa_decorate_tabbar_setting',
-        'pa_external_channel_binding',
         'pa_tenant_setting',
     ];
 
     public function __construct(
-        private TaskBootstrapCommands $tasks,
         private ExecutionContextStore $executionContexts,
         private TenantSettingsQuery $tenantSettings,
         private TenantSettingsCommands $settingCommands,
-        private ExternalIntegrationBootstrapCommands $externalBindings,
         private DbManager $database,
         private DecorationPageDefaultsService $pageDefaults,
+        private ?TaskBootstrapCommands $tasks = null,
+        private ?ExternalIntegrationBootstrapCommands $externalBindings = null,
         private ?NotificationBootstrapCommands $notifications = null,
     ) {}
 
@@ -81,18 +79,15 @@ final readonly class ApplicationTenantBootstrapService
             throw new \DomainException('TENANT_APPLICATION_SCHEMA_DRIVER_UNSUPPORTED');
         }
         $available = array_fill_keys($connection->getTables(), true);
-        $expected = self::REQUIRED_TABLES;
-        $tables = array_values(array_filter(
-            $expected,
+        $tables = array_filter(
+            self::REQUIRED_TABLES,
             static fn(string $table): bool => isset($available[$table]),
-        ));
+        );
         if ($tables === []) {
             // Core package tests intentionally exercise this adapter without the application schema.
             return false;
         }
-        sort($tables, SORT_STRING);
-        sort($expected, SORT_STRING);
-        if ($tables !== $expected) {
+        if ($tables !== self::REQUIRED_TABLES) {
             throw new \DomainException('TENANT_APPLICATION_SCHEMA_INCOMPLETE');
         }
         return true;
@@ -120,6 +115,9 @@ final readonly class ApplicationTenantBootstrapService
             ],
         ];
         if (in_array('peanut.payment', $selectedModules, true)) {
+            if ($this->tasks === null) {
+                throw new \DomainException('TENANT_BOOTSTRAP_TASK_UNAVAILABLE');
+            }
             $this->tasks->seedDefaults($context, $defaults);
         }
     }
@@ -209,6 +207,12 @@ final readonly class ApplicationTenantBootstrapService
     /** @param list<string> $selectedModules */
     private function seedExternalBindings(int $tenantId, string $tenantCode, array $selectedModules): void
     {
+        if (array_intersect(['peanut.payment', 'peanut.oauth'], $selectedModules) === []) {
+            return;
+        }
+        if ($this->externalBindings === null) {
+            throw new \DomainException('TENANT_BOOTSTRAP_INTEGRATION_UNAVAILABLE');
+        }
         $execution = new SystemExecutionContext(new TenantSystemContext(
             $tenantId,
             'platform.tenant-bootstrap',

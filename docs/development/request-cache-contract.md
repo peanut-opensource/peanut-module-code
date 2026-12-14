@@ -23,6 +23,8 @@
 
 ## 3. 缓存表
 
+开发环境开启 Debug 后，获准读取模块开发目录的平台操作员可以在「开发者工具 → 缓存目录」查看已登记的缓存键模板、存储、依赖、有效期和失效条件。目录由源码静态声明，刷新只重新读取目录定义。
+
 所有下列键均使用配置中的应用、数据库和环境 namespace。 缓存键使用 `rebuildable:instance:` 或 `rebuildable:tenant:T:` 标记可重建范围。租户头像菜单的「更新缓存」清理当前租户范围。平台顶部的「更新缓存」清理当前实例下的全部可重建范围。两个入口成功后重新载入当前页面，保留会话、偏好和已保存草稿。登录限流、重复提交保护及编译后的模块注册表使用独立位置。派生数据的 TTL 为 300 秒；Host 入口的当前 revision 键无 TTL，绑定/租户状态写入成功后旋转。修订号控制更新可见性，派生数据的 TTL 用于旧数据回收。
 
 | 内容/Owner | 键（省略 namespace 和可重建范围前缀） | 读取/重建入口 | 失效依据 |
@@ -33,7 +35,7 @@
 | 已安装模块字典/Identity | `identity:installed-modules:v1:TA` | `TenantModuleStateQueries::installationRecord`；miss 一次读取完整安装字典；按 module_key 取值 | 目录及安装生命周期在同事务递增所有租户授权版本 |
 | 租户公共资料/Identity | `identity:tenant-profile:v1:TR` | `AdminDirectoryQuery::tenantProfile`；id/code/name/display_name/locale/timezone | `PlatformTenantAdminService::updateTenant/transitionTenant` 递增租户 revision |
 | 当前页负责人名称/Identity | `identity:member-names:v1:TA:hash(sortedIDs)` | `AdminDirectoryQuery::memberDisplayNames`；miss 按租户批量读取唯一成员ID，最多500个一批 | 成员写入口和自助改名在事务内递增租户授权版本 |
-| 已有许可证及套餐模块/Identity | `identity:license:v1:TA`、`identity:plan-module:v1:…` | `TenantEntitlementService` | 套餐/许可写入口推进 tenant authorization_revision；许可时间窗每次重新判断 |
+| 租户许可证/Identity | `identity:licenses:v2:TA` | `TenantEntitlementService` | 套餐/许可写入口推进 tenant authorization_revision；每次读取重新判断每张许可证的生效和到期时间 |
 
 T=tenantId，M=memberId，MA=member authorization_revision，TA=tenant authorization_revision，TR=tenant revision，PR=account/member updated_at 摘要。模块字典内容是系统级数据，目前复用已有租户授权版本失效，因此不同租户可能保存相同字典；没有另建全局版本表。
 

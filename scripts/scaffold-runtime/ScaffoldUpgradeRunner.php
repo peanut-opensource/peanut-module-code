@@ -25,6 +25,11 @@ use Throwable;
 /** Plan, apply, verify, and recover scaffold-owned changes with frozen application identities. */
 final class ScaffoldUpgradeRunner
 {
+    private const CONFIG_LOADER = 'server/app/common/PeanutConfig.php';
+    private const CONFIG_WIRING = [self::CONFIG_LOADER, 'server/app/provider.php', 'server/config/peanut.php', 'server/module'];
+    private const OLD_CONFIG = 'server/config/local/peanut.php';
+    private const LOCAL_CONFIG = 'server/config/peanut.local.php';
+
     /** Real process-local open file descriptions, never a caller-supplied "locked" flag. */
     private static array $sourceLocks = [];
     public static function sourceProductLock(string $root, callable $operation): mixed
@@ -192,6 +197,17 @@ final class ScaffoldUpgradeRunner
         }
         $application = $this->mergeProtectedInstallationSources($root, $application, $installationAdopter === null);
         $this->installationSnapshot($application);
+        $applicationPaths = [];
+        foreach ($application['files'] as $file) {
+            $path = $file['path'] ?? null;
+            if (!is_string($path) || $path === '') {
+                throw new RuntimeException('SCAFFOLD_APPLICATION_MANIFEST_INVALID');
+            }
+            if (isset($applicationPaths[$path])) {
+                throw new RuntimeException('SCAFFOLD_APPLICATION_PATH_DUPLICATE: ' . $path);
+            }
+            $applicationPaths[$path] = true;
+        }
         $to = ScaffoldManifest::load($toManifestPath);
         if ($to->isRecordedBaseline()) { throw new RuntimeException('SCAFFOLD_TARGET_REQUIRES_RELEASE_MANIFEST'); }
         $sourceSelection = $this->validateUpgradeSourceSelection($root, $sourceSelection, $to);
@@ -294,8 +310,22 @@ final class ScaffoldUpgradeRunner
             $actions = $this->projectModuleBoundary($actions, $pluginProjection, $targetPlugins, $pluginTarget);
             $this->projectModuleHostCompatibility($pluginTarget, $root, $to, $actions, $targetParameters);
         }
+        if (isset($to->files()[self::CONFIG_LOADER]) && !isset($from->files()[self::CONFIG_LOADER])) {
+            foreach ($actions as &$action) {
+                if (!in_array($action['path'], self::CONFIG_WIRING, true)) {
+                    continue;
+                }
+                // Keeping any old loader entry would silently discard the application overrides.
+                if ($action['conflict'] || ($action['action'] === 'preserve' && $action['current']['sha256'] !== $action['target_sha256'])) {
+                    $action['action'] = 'conflict';
+                    $action['conflict'] = true;
+                    $action['resolution_options'] = ['replace'];
+                }
+            }
+            unset($action);
+        }
+        $actions = $this->projectApiVersion($root, $actions, $to->version());
         $summary = $this->summary($actions);
-        $impact = $this->withModuleCompatibilityImpact($this->impact($actions), $pluginTarget);
         $appOwnedState = $this->ownershipState($root, $application, 'app-owned');
         $managedState = $this->actionState($root, $actions);
         $identity = [
@@ -323,6 +353,10 @@ final class ScaffoldUpgradeRunner
                 'workflow_paths_sha256' => $workflow['paths'] === null ? null : hash('sha256', self::canonicalJson($workflow['paths'])),
                 'excluded_paths_sha256' => hash('sha256', self::canonicalJson($development['excluded_paths']))];
         }
+        if (isset($to->files()[self::CONFIG_LOADER])) {
+            $identity['application_config'] = $this->configPlan($root, $application, $to);
+        }
+        $impact = $this->withModuleCompatibilityImpact($this->impact($actions, $identity), $pluginTarget);
         $verifiedTarget = $to;
         $planDigest = hash('sha256', self::canonicalJson([$identity, $actions]));
         $candidate = 'scaffold-' . substr($planDigest, 0, 24);
@@ -408,7 +442,7 @@ final class ScaffoldUpgradeRunner
         }
         $stateRoot = ScaffoldPathGuard::projectPath($root, '.peanut/upgrades');
         $path = $stateRoot . '/plans/' . $plan['candidate'] . '.json';
-        $this->writeJsonAtomic($path, $plan, 0600);
+        ScaffoldUpgradeFileStore::writeJsonAtomic($path, $plan, 0600);
         $ledger = new ScaffoldUpgradeLedger($stateRoot . '/ledger.ndjson');
         if (!$this->hasEvent($ledger, $plan['candidate'], 'preflight', $plan['status'])) {
             $ledger->append($this->event(
@@ -419,7 +453,7 @@ final class ScaffoldUpgradeRunner
                 null,
             ));
         }
-        return $plan + ['plan_path' => $this->relative($root, $path)];
+        return $plan + ['plan_path' => ScaffoldUpgradeFileStore::relative($root, $path)];
     }
 
     /** Resolve every blocked managed-file conflict through an explicit preserve/replace decision. */
@@ -442,7 +476,7 @@ final class ScaffoldUpgradeRunner
             }
             $stateRoot = ScaffoldPathGuard::projectPath($root, '.peanut/upgrades');
             $path = $stateRoot . '/plans/' . $resolved['candidate'] . '.json';
-            $this->writeJsonAtomic($path, $resolved, 0600);
+            ScaffoldUpgradeFileStore::writeJsonAtomic($path, $resolved, 0600);
             $ledger = new ScaffoldUpgradeLedger($stateRoot . '/ledger.ndjson');
             if (!$this->hasEvent($ledger, $resolved['candidate'], 'resolve', 'ready')) {
                 $ledger->append($this->event(
@@ -454,7 +488,7 @@ final class ScaffoldUpgradeRunner
                     ['resolution' => $resolved['resolution']],
                 ));
             }
-            return $resolved + ['plan_path' => $this->relative($root, $path)];
+            return $resolved + ['plan_path' => ScaffoldUpgradeFileStore::relative($root, $path)];
         });
     }
 
@@ -484,83 +518,11 @@ final class ScaffoldUpgradeRunner
             $pre = $plan['identity']['managed_pre_sha256'];
             $ledger->append($this->event($plan, 'apply', 'started', $pre, null));
             try {
-                $writes = 0;
-                foreach ($plan['actions'] as $action) {
-                    if (!in_array($action['action'], ['rename', 'rename-preserve'], true)) {
-                        continue;
-                    }
-                    $this->assertActionFresh($root, $action);
-                    $artifact = $this->targetContent($to, $action, $plan);
-                    $targetPath = ScaffoldPathGuard::projectPath($root, $action['path']);
-                    if ($action['action'] === 'rename-preserve') {
-                        if (($action['rename_preserve'] ?? null) === 'source') {
-                            $sourcePath = ScaffoldPathGuard::projectPath($root, (string) $action['rename_from']);
-                            $sourceContent = file_get_contents($sourcePath);
-                            if (!is_string($sourceContent)) {
-                                throw new RuntimeException('SCAFFOLD_RENAME_SOURCE_READ_FAILED: ' . $action['rename_from']);
-                            }
-                            $this->writeFileAtomic($targetPath, $sourceContent, (int) $action['rename_from_current']['mode']);
-                        } elseif (($action['rename_preserve'] ?? null) !== 'target') {
-                            throw new RuntimeException('SCAFFOLD_RENAME_PRESERVE_INVALID: ' . $action['path']);
-                        }
-                    } else {
-                        $this->writeFileAtomic($targetPath, $artifact, (int) $action['mode']);
-                    }
-                    $baseline = '.peanut/scaffold-baseline/' . $to->version() . '/files/' . $action['path'];
-                    $this->writeFileAtomic(ScaffoldPathGuard::projectPath($root, $baseline), $artifact, 0644);
-                    $sourcePath = ScaffoldPathGuard::projectPath($root, (string) $action['rename_from']);
-                    if (file_exists($sourcePath)) {
-                        if (!is_file($sourcePath) || is_link($sourcePath) || !unlink($sourcePath)) {
-                            throw new RuntimeException('SCAFFOLD_ATOMIC_RENAME_SOURCE_DELETE_FAILED: ' . $action['rename_from']);
-                        }
-                        $this->pruneEmptyParents(dirname($sourcePath), $root);
-                    }
-                    $writes++;
-                    if ($this->failAfterReplacements !== null && $writes >= $this->failAfterReplacements) {
-                        throw new RuntimeException('SCAFFOLD_FAULT_INJECTED');
-                    }
-                }
-                foreach ($plan['actions'] as $action) {
-                    if ($action['action'] !== 'delete') {
-                        continue;
-                    }
-                    $this->assertActionFresh($root, $action);
-                    $target = ScaffoldPathGuard::projectPath($root, $action['path']);
-                    if (!unlink($target)) {
-                        throw new RuntimeException('SCAFFOLD_ATOMIC_DELETE_FAILED: ' . $action['path']);
-                    }
-                    $this->pruneEmptyParents(dirname($target), $root);
-                    $writes++;
-                    if ($this->failAfterReplacements !== null && $writes >= $this->failAfterReplacements) {
-                        throw new RuntimeException('SCAFFOLD_FAULT_INJECTED');
-                    }
-                }
-                foreach ($plan['actions'] as $action) {
-                    if (!in_array($action['action'], ['create', 'replace', 'regenerate'], true)) {
-                        continue;
-                    }
-                    $this->assertActionFresh($root, $action);
-                    $artifact = $this->targetContent($to, $action, $plan);
-                    $this->writeFileAtomic(ScaffoldPathGuard::projectPath($root, $action['path']), $artifact, (int) $action['mode']);
-                    $baseline = '.peanut/scaffold-baseline/' . $to->version() . '/files/' . $action['path'];
-                    $this->writeFileAtomic(ScaffoldPathGuard::projectPath($root, $baseline), $artifact, 0644);
-                    $writes++;
-                    if ($this->failAfterReplacements !== null && $writes >= $this->failAfterReplacements) {
-                        throw new RuntimeException('SCAFFOLD_FAULT_INJECTED');
-                    }
-                }
-                foreach ($plan['actions'] as $action) {
-                    if ($action['action'] !== 'preserve') {
-                        continue;
-                    }
-                    $this->assertActionFresh($root, $action);
-                    $artifact = $this->baselineContent($root, $to, $action, $plan);
-                    $baseline = '.peanut/scaffold-baseline/' . $to->version() . '/files/' . $action['path'];
-                    $this->writeFileAtomic(ScaffoldPathGuard::projectPath($root, $baseline), $artifact, 0644);
-                }
+                $this->applyFileActions($root, $plan, $to);
                 $this->assertModuleProjection($root, $plan, true);
+                $this->migrateConfig($root, $plan);
                 $manifest = $this->nextApplicationManifest($root, $plan, $to);
-                $this->writeJsonAtomic(ScaffoldPathGuard::projectPath($root, '.peanut/application-manifest.json'), $manifest, 0644);
+                ScaffoldUpgradeFileStore::writeJsonAtomic(ScaffoldPathGuard::projectPath($root, '.peanut/application-manifest.json'), $manifest, 0644);
                 $post = $this->managedDigestFromManifest($root, $manifest);
                 $ledger->append($this->event($plan, 'apply', 'applied', $pre, $post, ['recovery' => $recovery]));
                 return ['status' => 'applied', 'candidate' => $plan['candidate'], 'managed_post_sha256' => $post, 'recovery' => $recovery, 'idempotent' => false];
@@ -569,6 +531,93 @@ final class ScaffoldUpgradeRunner
                 throw $exception;
             }
         });
+    }
+
+    /** Write managed paths and their baseline snapshots in deployment order. */
+    private function applyFileActions(string $root, array $plan, ScaffoldManifest $to): void
+    {
+        $writes = 0;
+        foreach ($plan['actions'] as $action) {
+            if (!in_array($action['action'], ['rename', 'rename-preserve'], true)) {
+                continue;
+            }
+            $this->assertActionFresh($root, $action);
+            $artifact = $this->targetContent($to, $action, $plan);
+            $targetPath = ScaffoldPathGuard::projectPath($root, $action['path']);
+            if ($action['action'] === 'rename-preserve') {
+                if (($action['rename_preserve'] ?? null) === 'source') {
+                    $sourcePath = ScaffoldPathGuard::projectPath($root, (string) $action['rename_from']);
+                    $sourceContent = file_get_contents($sourcePath);
+                    if (!is_string($sourceContent)) {
+                        throw new RuntimeException('SCAFFOLD_RENAME_SOURCE_READ_FAILED: ' . $action['rename_from']);
+                    }
+                    ScaffoldUpgradeFileStore::writeAtomic($targetPath, $sourceContent, (int) $action['rename_from_current']['mode']);
+                } elseif (($action['rename_preserve'] ?? null) !== 'target') {
+                    throw new RuntimeException('SCAFFOLD_RENAME_PRESERVE_INVALID: ' . $action['path']);
+                }
+            } else {
+                ScaffoldUpgradeFileStore::writeAtomic($targetPath, $artifact, (int) $action['mode']);
+            }
+            $baseline = '.peanut/scaffold-baseline/' . $to->version() . '/files/' . $action['path'];
+            ScaffoldUpgradeFileStore::writeAtomic(ScaffoldPathGuard::projectPath($root, $baseline), $artifact, 0644);
+            $sourcePath = ScaffoldPathGuard::projectPath($root, (string) $action['rename_from']);
+            if (file_exists($sourcePath)) {
+                if (!is_file($sourcePath) || is_link($sourcePath) || !unlink($sourcePath)) {
+                    throw new RuntimeException('SCAFFOLD_ATOMIC_RENAME_SOURCE_DELETE_FAILED: ' . $action['rename_from']);
+                }
+                ScaffoldUpgradeFileStore::pruneEmptyParents(dirname($sourcePath), $root);
+            }
+            $writes++;
+            if ($this->failAfterReplacements !== null && $writes >= $this->failAfterReplacements) {
+                throw new RuntimeException('SCAFFOLD_FAULT_INJECTED');
+            }
+        }
+        foreach ($plan['actions'] as $action) {
+            if ($action['action'] !== 'delete') {
+                continue;
+            }
+            $this->assertActionFresh($root, $action);
+            $target = ScaffoldPathGuard::projectPath($root, $action['path']);
+            if (!unlink($target)) {
+                throw new RuntimeException('SCAFFOLD_ATOMIC_DELETE_FAILED: ' . $action['path']);
+            }
+            ScaffoldUpgradeFileStore::pruneEmptyParents(dirname($target), $root);
+            $writes++;
+            if ($this->failAfterReplacements !== null && $writes >= $this->failAfterReplacements) {
+                throw new RuntimeException('SCAFFOLD_FAULT_INJECTED');
+            }
+        }
+        foreach ($plan['actions'] as $action) {
+            if (!in_array($action['action'], ['create', 'replace', 'regenerate'], true)) {
+                continue;
+            }
+            $this->assertActionFresh($root, $action);
+            $artifact = $this->targetContent($to, $action, $plan);
+            $destination = ScaffoldPathGuard::projectPath($root, $action['path']);
+            $live = $artifact;
+            if (isset($action['api_version'])) {
+                $live = $this->apiVersionBytes((string) file_get_contents($destination), $action['path'], $action['api_version']);
+                if (!hash_equals($action['application_sha256'], hash('sha256', $live))) {
+                    throw new RuntimeException('SCAFFOLD_API_PROJECTION_CHANGED: ' . $action['path']);
+                }
+            }
+            ScaffoldUpgradeFileStore::writeAtomic($destination, $live, (int) $action['mode']);
+            $baseline = '.peanut/scaffold-baseline/' . $to->version() . '/files/' . $action['path'];
+            ScaffoldUpgradeFileStore::writeAtomic(ScaffoldPathGuard::projectPath($root, $baseline), $artifact, 0644);
+            $writes++;
+            if ($this->failAfterReplacements !== null && $writes >= $this->failAfterReplacements) {
+                throw new RuntimeException('SCAFFOLD_FAULT_INJECTED');
+            }
+        }
+        foreach ($plan['actions'] as $action) {
+            if ($action['action'] !== 'preserve') {
+                continue;
+            }
+            $this->assertActionFresh($root, $action);
+            $artifact = $this->baselineContent($root, $to, $action, $plan);
+            $baseline = '.peanut/scaffold-baseline/' . $to->version() . '/files/' . $action['path'];
+            ScaffoldUpgradeFileStore::writeAtomic(ScaffoldPathGuard::projectPath($root, $baseline), $artifact, 0644);
+        }
     }
 
     /** Verify the target scaffold and its newly adopted current-version snapshot. */
@@ -607,31 +656,8 @@ final class ScaffoldUpgradeRunner
                 || !hash_equals((string) ($recovery['pre_tree_sha256'] ?? ''), 'sha256:' . hash('sha256', self::canonicalJson($recovery['files'])))) {
                 throw new RuntimeException('SCAFFOLD_RECOVERY_INVALID');
             }
-            $already = $this->recoveryMatches($root, $recovery);
-            if (!$already) {
-                $this->assertRecoveryBackupsReady($root, $manifestPath, $recovery);
-                foreach ($recovery['files'] as $relative => $state) {
-                    $target = ScaffoldPathGuard::projectPath($root, (string) $relative);
-                    if ($state['present']) {
-                        $backup = ScaffoldPathGuard::existingFileWithin(dirname($manifestPath), dirname($manifestPath) . '/' . $state['backup'], 'SCAFFOLD_RECOVERY_BACKUP_INVALID');
-                        $content = file_get_contents($backup);
-                        if (!is_string($content) || !hash_equals($state['sha256'], hash('sha256', $content))
-                            || (fileperms($backup) & 0777) !== 0600) {
-                            throw new RuntimeException('SCAFFOLD_RECOVERY_BACKUP_DRIFT');
-                        }
-                        $this->writeFileAtomic($target, $content, (int) $state['mode']);
-                    } elseif (file_exists($target)) {
-                        if (!is_file($target) || is_link($target)) {
-                            throw new RuntimeException('SCAFFOLD_RECOVERY_PATH_COLLISION: ' . $relative);
-                        }
-                        unlink($target);
-                        $this->pruneEmptyParents(dirname($target), $root);
-                    }
-                }
-                if (!$this->recoveryMatches($root, $recovery)) {
-                    throw new RuntimeException('SCAFFOLD_RECOVERY_VERIFY_FAILED');
-                }
-            }
+            $this->assertConfigRecovery($root, $plan);
+            $already = ScaffoldUpgradeFileStore::restore($root, $manifestPath, $recovery);
             $this->assertModuleProjection($root, $plan);
             if (!$this->hasEvent($ledger, $plan['candidate'], 'recover', 'recovered')) {
                 $ledger->append($this->event($plan, 'recover', 'recovered', $plan['identity']['managed_pre_sha256'], $plan['identity']['managed_pre_sha256']));
@@ -660,7 +686,7 @@ final class ScaffoldUpgradeRunner
                     (string) ($recovery['pre_tree_sha256'] ?? ''),
                     'sha256:' . hash('sha256', self::canonicalJson($recovery['files'])),
                 )
-                || !$this->recoveryMatches($root, $recovery)) {
+                || !ScaffoldUpgradeFileStore::matches($root, $recovery)) {
                 throw new RuntimeException('SCAFFOLD_RECOVERY_VERIFY_FAILED');
             }
             $this->assertModuleProjection($root, $plan);
@@ -1187,7 +1213,7 @@ final class ScaffoldUpgradeRunner
         $retainedInstallationSources = [];
         foreach ($protectedSources as $path => $digest) {
             if (($applicationFiles[$path]['classification'] ?? null) !== 'app-owned') { continue; }
-            $current = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $path), $path);
+            $current = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $path), $path);
             if (!$current['present'] || $current['sha256'] !== $digest) {
                 throw new RuntimeException('SCAFFOLD_INSTALLATION_SOURCE_CHANGED: ' . $path);
             }
@@ -1196,7 +1222,7 @@ final class ScaffoldUpgradeRunner
         }
         foreach ($installationSources as $path => $digest) {
             if (isset($retainedInstallationSources[$path])) { continue; }
-            $current = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $path), $path);
+            $current = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $path), $path);
             if (!$current['present'] || $current['sha256'] !== $digest) {
                 throw new RuntimeException('SCAFFOLD_INSTALLATION_SOURCE_CHANGED: ' . $path);
             }
@@ -1211,7 +1237,7 @@ final class ScaffoldUpgradeRunner
                     || ($after !== null && hash('sha256', $this->renderCurrentVersionArtifact($to, $after, $targetParameters, $versionContract)) !== $target)) {
                     throw new RuntimeException('SCAFFOLD_INSTALLATION_TARGET_MISMATCH: ' . $path);
                 }
-                $current = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $path), $path);
+                $current = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $path), $path);
                 if ($target === null && !$current['present']) {
                     $action = $this->action($path, [], 'omit', 'installation_source_already_removed', false, $current, null);
                 } elseif ($target !== null && $current['sha256'] === $target && $current['mode'] === $after['mode']) {
@@ -1247,8 +1273,8 @@ final class ScaffoldUpgradeRunner
             if (isset($applicationFiles[$toPath])) {
                 throw new RuntimeException("SCAFFOLD_RENAME_TARGET_OWNERSHIP_CONFLICT: {$toPath}");
             }
-            $sourceCurrent = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $fromPath), $fromPath);
-            $targetCurrent = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $toPath), $toPath);
+            $sourceCurrent = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $fromPath), $fromPath);
+            $targetCurrent = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $toPath), $toPath);
             $oldContent = $this->renderArtifact($from, $before, $fromParameters);
             $currentVersionContent = $this->renderCurrentVersionArtifact($from, $before, $targetParameters, $versionContract);
             $targetContent = $this->renderCurrentVersionArtifact($to, $after, $targetParameters, $versionContract);
@@ -1307,7 +1333,7 @@ final class ScaffoldUpgradeRunner
             $before = $old[$path] ?? null;
             $after = $new[$path] ?? null;
             $projectPath = ScaffoldPathGuard::projectPath($root, $path);
-            $current = $this->regularFileState($projectPath, $path);
+            $current = ScaffoldUpgradeFileStore::state($projectPath, $path);
             $instanceFile = $applicationFiles[$path] ?? null;
             if (isset($installationSources[$path]) || isset($retainedInstallationSources[$path])) {
                 $actions[] = $this->action($path, $after ?? $before ?? [], 'omit', 'installation_source_retained', false, $current, null);
@@ -1396,6 +1422,57 @@ final class ScaffoldUpgradeRunner
             }
         }
         return $actions;
+    }
+
+    /** Preserve composed routes and the upstream baseline separately on a version-only upgrade. */
+    private function projectApiVersion(string $root, array $actions, string $version): array
+    {
+        $release = array_column($actions, null, 'path')['release-versions.json'] ?? null;
+        if (($release['action'] ?? null) !== 'replace') {
+            return $actions;
+        }
+        foreach ($actions as &$action) {
+            if ($action['action'] !== 'preserve' || $action['reason'] !== 'project_modified_only'
+                || !in_array($action['path'], ['server/generated/api-catalog.json', 'server/generated/openapi.json'], true)
+                || !$action['current']['present'] || $action['current']['mode'] !== $action['mode']) {
+                continue;
+            }
+            $path = ScaffoldPathGuard::projectPath($root, $action['path']);
+            $bytes = (string) file_get_contents($path);
+            $binding = ['previous' => $release['current']['sha256'], 'next' => $release['target_sha256'], 'version' => $version];
+            $updated = $this->apiVersionBytes($bytes, $action['path'], $binding);
+            if ($updated !== $bytes) {
+                $action['action'] = 'regenerate';
+                $action['reason'] = 'application_api_version_projection';
+                $action['api_version'] = $binding;
+                $action['application_sha256'] = hash('sha256', $updated);
+            }
+        }
+        return $actions;
+    }
+
+    private function apiVersionBytes(string $bytes, string $path, array $binding): string
+    {
+        $doc = json_decode($bytes, false, 512, JSON_THROW_ON_ERROR);
+        $encode = static fn(object $value): string => json_encode($value,
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
+        // Only native generator output can be projected losslessly. Never bless a stale input.
+        if (!is_object($doc) || $encode($doc) !== $bytes) {
+            return $bytes;
+        }
+        if ($path === 'server/generated/api-catalog.json') {
+            if (($doc->schema_version ?? null) !== 1 || !is_array($doc->inputs ?? null)) {
+                return $bytes;
+            }
+            $entries = array_values(array_filter($doc->inputs, static fn($v) => ($v->path ?? null) === 'release-versions.json'));
+            if (count($entries) !== 1 || ($entries[0]->sha256 ?? null) !== $binding['previous']) {
+                return $bytes;
+            }
+            $entries[0]->sha256 = $binding['next'];
+        } elseif (($doc->info->{'x-peanut-contract-generator'}->release_source ?? null) === 'release-versions.json#source_product_version') {
+            $doc->info->version = $binding['version'];
+        }
+        return $encode($doc);
     }
 
     /** Ignore only non-functional upstream differences; keep the application's composed bytes. */
@@ -1551,7 +1628,7 @@ final class ScaffoldUpgradeRunner
             return $this->targetContent($manifest, $action, $plan);
         }
         $path = ScaffoldPathGuard::projectPath($root, $action['path']);
-        $state = $this->regularFileState($path, $action['path']);
+        $state = ScaffoldUpgradeFileStore::state($path, $action['path']);
         $content = $state['present'] ? file_get_contents($path) : false;
         if (!is_string($content)
             || $state !== $action['current']
@@ -1571,7 +1648,7 @@ final class ScaffoldUpgradeRunner
     {
         $lockRelative = 'modules.lock';
         $lockPath = ScaffoldPathGuard::projectPath($root, $lockRelative);
-        $lockState = $this->regularFileState($lockPath, $lockRelative);
+        $lockState = ScaffoldUpgradeFileStore::state($lockPath, $lockRelative);
         if (!$lockState['present']) {
             throw new RuntimeException('SCAFFOLD_PLUGIN_LOCK_MISSING');
         }
@@ -1583,7 +1660,7 @@ final class ScaffoldUpgradeRunner
                     '../modules.lock',
                 ))->all();
             $lockBytes = file_get_contents($lockPath);
-            $lockEndState = $this->regularFileState($lockPath, $lockRelative);
+            $lockEndState = ScaffoldUpgradeFileStore::state($lockPath, $lockRelative);
             if (!is_string($lockBytes)
                 || $lockEndState !== $lockState
                 || !hash_equals((string) $lockState['sha256'], hash('sha256', $lockBytes))) {
@@ -1613,7 +1690,7 @@ final class ScaffoldUpgradeRunner
                 throw new RuntimeException('SCAFFOLD_PLUGIN_PROJECTION_INVALID: PLUGIN_LOCK_INVALID');
             }
             $manifest = ScaffoldManifest::path($manifest);
-            $manifestState = $this->regularFileState(
+            $manifestState = ScaffoldUpgradeFileStore::state(
                 ScaffoldPathGuard::projectPath($root, $manifest),
                 $manifest,
             );
@@ -1880,8 +1957,8 @@ final class ScaffoldUpgradeRunner
                     $sameOwner = false;
                     break;
                 }
-                $actual = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $path), $path);
-                $saved = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $file['baseline_path']), $file['baseline_path']);
+                $actual = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $path), $path);
+                $saved = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $file['baseline_path']), $file['baseline_path']);
                 $baselineMode = $file['baseline_mode'] ?? $old['mode'];
                 if (!$saved['present'] || $saved['sha256'] !== ($file['baseline_sha256'] ?? null) || $saved['mode'] !== 0644
                     || !$actual['present'] || $actual['sha256'] !== $digest || $actual['mode'] !== ($file['mode'] ?? null)) {
@@ -2046,7 +2123,7 @@ final class ScaffoldUpgradeRunner
                     if ($path !== $plugin['manifest'] && !$this->withinAnyRoot($path, $roots)) {
                         continue;
                     }
-                    $this->writeFileAtomic(
+                    ScaffoldUpgradeFileStore::writeAtomic(
                         ScaffoldPathGuard::projectPath($stage, $path),
                         $this->renderCurrentVersionArtifact($release, $file, $parameters, $versionContract),
                         (int) $file['mode'],
@@ -2061,23 +2138,23 @@ final class ScaffoldUpgradeRunner
                     $targetState = ['present' => true, 'sha256' => $override['target_sha256'], 'mode' => $override['target_mode']];
                     clearstatcache();
                     if (!$this->withinAnyRoot($path, $roots)
-                        || $this->regularFileState($source, $path) !== $override['current']
-                        || $this->regularFileState($baselinePath, $override['baseline_path']) !== $baselineState
-                        || $this->regularFileState($destination, $path) !== $targetState) {
+                        || ScaffoldUpgradeFileStore::state($source, $path) !== $override['current']
+                        || ScaffoldUpgradeFileStore::state($baselinePath, $override['baseline_path']) !== $baselineState
+                        || ScaffoldUpgradeFileStore::state($destination, $path) !== $targetState) {
                         throw new RuntimeException('SCAFFOLD_MANAGED_MODULE_OVERRIDE_CHANGED: ' . $path);
                     }
                     $this->copyModuleProjectionPath($root, $stage, $path);
                     clearstatcache();
-                    if ($this->regularFileState($source, $path) !== $override['current']
-                        || $this->regularFileState($destination, $path) !== $override['current']
-                        || $this->regularFileState($baselinePath, $override['baseline_path']) !== $baselineState) {
+                    if (ScaffoldUpgradeFileStore::state($source, $path) !== $override['current']
+                        || ScaffoldUpgradeFileStore::state($destination, $path) !== $override['current']
+                        || ScaffoldUpgradeFileStore::state($baselinePath, $override['baseline_path']) !== $baselineState) {
                         throw new RuntimeException('SCAFFOLD_MANAGED_MODULE_OVERRIDE_CHANGED: ' . $path);
                     }
                 }
             }
             $schema = 'server/resources/schemas/module-artifact.schema.json';
             if (isset($files[$schema])) {
-                $this->writeFileAtomic(
+                ScaffoldUpgradeFileStore::writeAtomic(
                     ScaffoldPathGuard::projectPath($stage, $schema),
                     $this->renderCurrentVersionArtifact($release, $files[$schema], $parameters, $versionContract),
                     0644,
@@ -2097,14 +2174,14 @@ final class ScaffoldUpgradeRunner
                 $manifestContents[$plugin['manifest']] = (string) file_get_contents($stage . '/' . $plugin['manifest']);
                 // Canonical public artifacts retain the release-declared mode regardless
                 // of the caller's private-state umask, which is part of the plan identity.
-                $this->writeFileAtomic(
+                ScaffoldUpgradeFileStore::writeAtomic(
                     $stage . '/' . $plugin['manifest'],
                     $manifestContents[$plugin['manifest']],
                     (int) $files[$plugin['manifest']]['mode'],
                 );
             }
             $built = $writer->lock();
-            $this->writeFileAtomic($stage . '/modules.lock', $built['contents'], 0644);
+            ScaffoldUpgradeFileStore::writeAtomic($stage . '/modules.lock', $built['contents'], 0644);
             $projection = $this->pluginProjection($stage, sourceApplication: false);
             $preflight = new PackageCheck($stage, $this->targetModuleSchemaValidator($release, $stage));
             $modules = [];
@@ -2257,7 +2334,7 @@ final class ScaffoldUpgradeRunner
             throw new RuntimeException('SCAFFOLD_TARGET_MODULE_SCHEMA_INVALID');
         }
         $schemaPath = $stage . '/target-module-manifest.schema.json';
-        $this->writeFileAtomic($schemaPath, $schema, 0600);
+        ScaffoldUpgradeFileStore::writeAtomic($schemaPath, $schema, 0600);
         return new OpisManifestSchemaValidator($schemaPath);
     }
 
@@ -2284,7 +2361,12 @@ final class ScaffoldUpgradeRunner
         $matcher = new StrictVersionConstraintMatcher();
         $upstream = array_fill_keys($upstreamModuleKeys, true);
         $modules = [];
-        $blockers = [];
+        $sources = [];
+        foreach ($projection['modules'] ?? [] as $key => $plugin) {
+            $sources[$key] = array_fill_keys($plugin['frontend_roots'], $stage);
+        }
+        $blockers = PackageCheck::workspacePinConflicts($sources);
+        $blockedOwners = array_column($blockers, 'module_key');
         foreach (($projection['modules'] ?? []) as $pluginKey => $plugin) {
             if (!is_string($pluginKey) || !is_array($plugin)) {
                 throw new RuntimeException('SCAFFOLD_PLUGIN_PROJECTION_INVALID');
@@ -2326,7 +2408,7 @@ final class ScaffoldUpgradeRunner
                 $modules[] = [
                     'key' => $moduleKey,
                     'kernel_constraint' => $constraint,
-                    'status' => $moduleBlockers === [] ? 'ready' : 'blocked',
+                    'status' => $moduleBlockers === [] && !in_array($pluginKey, $blockedOwners, true) ? 'ready' : 'blocked',
                 ];
             }
         }
@@ -2347,7 +2429,7 @@ final class ScaffoldUpgradeRunner
             'customer_module_count' => count($modules),
             'modules' => $modules,
             'blockers' => $blockers,
-            'scope' => 'kernel_constraint; no automatic rewrite',
+            'scope' => 'kernel_constraint and exact Module workspace pins; no automatic rewrite',
         ];
     }
 
@@ -2476,7 +2558,7 @@ final class ScaffoldUpgradeRunner
             if (!is_string($bytes) || !hash_equals($file['template_sha256'], hash('sha256', $bytes))) {
                 throw new RuntimeException('SCAFFOLD_ARTIFACT_DIGEST_MISMATCH: ' . $path);
             }
-            $this->writeFileAtomic(ScaffoldPathGuard::projectPath($raw, $path), $bytes, (int) $file['mode']);
+            ScaffoldUpgradeFileStore::writeAtomic(ScaffoldPathGuard::projectPath($raw, $path), $bytes, (int) $file['mode']);
         }
         if (!is_file($raw . '/server/resources/schemas/module-artifact.schema.json')) {
             $this->copyModuleProjectionPath($root, $raw, 'server/resources/schemas/module-artifact.schema.json');
@@ -2534,12 +2616,12 @@ final class ScaffoldUpgradeRunner
     {
         $source = ScaffoldPathGuard::projectPath($root, $relative);
         if (is_file($source) && !is_link($source)) {
-            $state = $this->regularFileState($source, $relative);
+            $state = ScaffoldUpgradeFileStore::state($source, $relative);
             $bytes = file_get_contents($source);
             if (!is_string($bytes) || !hash_equals($state['sha256'], hash('sha256', $bytes))) {
                 throw new RuntimeException('SCAFFOLD_PLUGIN_PROJECTION_CHANGED');
             }
-            $this->writeFileAtomic(ScaffoldPathGuard::projectPath($stage, $relative), $bytes, (int) $state['mode']);
+            ScaffoldUpgradeFileStore::writeAtomic(ScaffoldPathGuard::projectPath($stage, $relative), $bytes, (int) $state['mode']);
             return;
         }
         if (!is_dir($source) || is_link($source)) {
@@ -2836,7 +2918,7 @@ final class ScaffoldUpgradeRunner
             : 'ready';
         $resolved['summary'] = $this->summary($actions);
         $resolved['impact'] = $this->withModuleCompatibilityImpact(
-            $this->impact($actions),
+            $this->impact($actions, $resolved['identity']),
             $resolved['identity']['plugin_target'] ?? null,
         );
         $resolved['resolution'] = [
@@ -2860,7 +2942,7 @@ final class ScaffoldUpgradeRunner
         return $summary;
     }
 
-    private function impact(array $actions): array
+    private function impact(array $actions, array $identity): array
     {
         $changes = [];
         $preserved = [];
@@ -2881,7 +2963,7 @@ final class ScaffoldUpgradeRunner
                 $preserved[] = $item;
             }
         }
-        return [
+        $impact = [
             'message' => $conflicts === []
                 ? sprintf('%d managed files will change; %d files will be preserved. Review the plan before apply.', count($changes), count($preserved))
                 : sprintf('No files will be changed until %d conflicts are resolved.', count($conflicts)),
@@ -2890,6 +2972,39 @@ final class ScaffoldUpgradeRunner
             'must_resolve' => $conflicts,
             'ownership_notice' => 'App-owned files, third-party Modules and secrets are outside the automatic write set.',
         ];
+        // Older frozen plans keep their original impact contract.
+        $config = $identity['application_config'] ?? null;
+        if ($config === null) {
+            return $impact;
+        }
+        if ($config[self::OLD_CONFIG]['present']) {
+            $impact['application_config'] = [
+                'from' => self::OLD_CONFIG, 'to' => self::LOCAL_CONFIG,
+                'action' => $config[self::LOCAL_CONFIG]['present'] ? 'deduplicate' : 'move',
+            ];
+            $impact['ownership_notice'] = 'The application PHP override moves with recovery. Other app-owned files, third-party Modules and secrets are preserved.';
+        }
+        $reviewed = array_filter($preserved, static fn(array $item): bool => $item['reason'] === 'conflict_preserve_confirmed');
+        $affected = array_column([...$conflicts, ...$changes, ...$reviewed], 'path');
+        $apiOutputs = array_intersect([
+            'server/generated/api-catalog.json', 'server/generated/openapi.json', 'web/src/generated/openapi.d.ts',
+        ], $affected);
+        if (in_array('release-versions.json', $affected, true) && !in_array('server/generated/api-catalog.json', $apiOutputs, true)) {
+            $apiOutputs[] = 'server/generated/api-catalog.json';
+        }
+        if ($apiOutputs !== []) {
+            $impact['api_contracts'] = [
+                'paths' => array_values($apiOutputs),
+                'guidance' => 'Review application API contributions together. Preserve application outputs when resolving conflicts, then regenerate once after module adoption.',
+                'generate' => 'php scripts/generate-api-contracts.php',
+                'check' => 'php scripts/generate-api-contracts.php --check',
+            ];
+        }
+        if (array_intersect(['server/docker/compose.yaml', 'server/docker/conf/nginx.conf',
+            'server/docker/conf/nginx.trusted-https-proxies.conf'], $affected)) {
+            $impact['nginx'] = 'For Docker deployments reconcile the registered Compose mounts, run nginx -t and verify container health and HTTPS redirects.';
+        }
+        return $impact;
     }
 
     /** @return array{APPLICATION_VERSION:string,PACKAGE_IDENTITY:string,PRODUCT_NAME:string,SLUG:string} */
@@ -3102,7 +3217,7 @@ final class ScaffoldUpgradeRunner
                 throw new RuntimeException('SCAFFOLD_INSTALLATION_SNAPSHOT_INVALID');
             }
             if ($checkProtectedBytes) {
-                $current = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $path), $path);
+                $current = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $path), $path);
                 if (!$current['present'] || $current['sha256'] !== $source['sha256'] || $current['mode'] !== ($source['mode'] ?? null)) {
                     throw new RuntimeException('SCAFFOLD_INSTALLATION_SOURCE_CHANGED: ' . $path);
                 }
@@ -3174,29 +3289,99 @@ final class ScaffoldUpgradeRunner
         return $snapshot;
     }
 
-    private function regularFileState(string $path, string $relative): array
+    /** Include unregistered overrides left by older templates in the frozen plan. */
+    private function configState(string $root): array
     {
-        if (!file_exists($path) && !is_link($path)) {
-            return ['present' => false, 'sha256' => null, 'mode' => null];
+        $state = [];
+        foreach ([self::OLD_CONFIG, self::LOCAL_CONFIG] as $path) {
+            $state[$path] = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $path), $path);
         }
-        if (!is_file($path) || is_link($path)) {
-            throw new RuntimeException('SCAFFOLD_PATH_TYPE_REJECTED: ' . $relative);
+        return $state;
+    }
+
+    private function configPlan(string $root, array $application, ScaffoldManifest $to): array
+    {
+        $state = $this->configState($root);
+        $entries = array_column($application['files'], null, 'path');
+        foreach (array_keys($state) as $path) {
+            if (isset($to->files()[$path]) || (isset($entries[$path]) && $entries[$path]['classification'] !== 'app-owned')) {
+                throw new RuntimeException('SCAFFOLD_CONFIG_OWNERSHIP_CONFLICT: ' . $path);
+            }
         }
-        $stat = lstat($path);
-        if (!is_array($stat) || ($stat['nlink'] ?? 0) !== 1) {
-            throw new RuntimeException('SCAFFOLD_PATH_HARDLINK_REJECTED: ' . $relative);
+        $old = $state[self::OLD_CONFIG];
+        $new = $state[self::LOCAL_CONFIG];
+        if ($old['present'] && $new['present'] && $new !== $old) {
+            throw new RuntimeException('SCAFFOLD_CONFIG_CONFLICT: ' . self::OLD_CONFIG . ' / ' . self::LOCAL_CONFIG);
         }
-        return ['present' => true, 'sha256' => hash_file('sha256', $path), 'mode' => fileperms($path) & 0777];
+        // Never execute application PHP during planning. Identical copies need only one parse.
+        if ($old['present'] || $new['present']) {
+            $path = $old['present'] ? self::OLD_CONFIG : self::LOCAL_CONFIG;
+            $source = file_get_contents($root . '/' . $path);
+            if ($source === false) {
+                throw new RuntimeException('SCAFFOLD_CONFIG_UNREADABLE: ' . $path);
+            }
+            try {
+                $tokens = token_get_all($source, TOKEN_PARSE);
+            } catch (\ParseError $error) {
+                throw new RuntimeException('SCAFFOLD_CONFIG_SYNTAX: ' . $path, 0, $error);
+            }
+            if (!$old['present']) {
+                return $state;
+            }
+            foreach ($tokens as $token) {
+                if (is_array($token) && in_array($token[0], [T_DIR, T_FILE, T_REQUIRE, T_REQUIRE_ONCE, T_INCLUDE, T_INCLUDE_ONCE], true)) {
+                    throw new RuntimeException('SCAFFOLD_CONFIG_RELOCATION_REVIEW: ' . self::OLD_CONFIG);
+                }
+            }
+        }
+        return $state;
+    }
+
+    private function assertConfigFresh(string $root, array $plan): void
+    {
+        $before = $plan['identity']['application_config'] ?? null;
+        if ($before !== null && $this->configState($root) !== $before) {
+            throw new RuntimeException('SCAFFOLD_CONFIG_CHANGED');
+        }
+    }
+
+    private function assertConfigRecovery(string $root, array $plan): void
+    {
+        $config = $plan['identity']['application_config'] ?? null;
+        if (!empty($config[self::OLD_CONFIG]['present'])) {
+            foreach ($this->configState($root) as $path => $state) {
+                if ($state['present'] && $state !== $config[self::OLD_CONFIG]) {
+                    throw new RuntimeException('SCAFFOLD_RECOVERY_CONFIG_EDITED: ' . $path);
+                }
+            }
+        }
+    }
+
+    private function migrateConfig(string $root, array $plan): void
+    {
+        $this->assertConfigFresh($root, $plan);
+        $before = $plan['identity']['application_config'] ?? null;
+        if (empty($before[self::OLD_CONFIG]['present'])) {
+            return;
+        }
+        $source = $root . '/' . self::OLD_CONFIG;
+        if ($before[self::LOCAL_CONFIG]['present']) {
+            if (!unlink($source)) {
+                throw new RuntimeException('SCAFFOLD_CONFIG_REMOVE_FAILED');
+            }
+        } elseif (!rename($source, $root . '/' . self::LOCAL_CONFIG)) {
+            throw new RuntimeException('SCAFFOLD_CONFIG_MOVE_FAILED');
+        }
     }
 
     private function actionState(string $root, array $actions): array
     {
         $files = [];
         foreach ($actions as $action) {
-            $files[$action['path']] = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $action['path']), $action['path']);
+            $files[$action['path']] = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $action['path']), $action['path']);
             if (isset($action['rename_from'])) {
                 $source = (string) $action['rename_from'];
-                $files[$source] = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $source), $source);
+                $files[$source] = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $source), $source);
             }
         }
         ksort($files, SORT_STRING);
@@ -3208,7 +3393,7 @@ final class ScaffoldUpgradeRunner
         $files = [];
         foreach ($application['files'] as $file) {
             if (($file['classification'] ?? null) === $classification) {
-                $files[$file['path']] = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $file['path']), $file['path']);
+                $files[$file['path']] = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $file['path']), $file['path']);
             }
         }
         ksort($files, SORT_STRING);
@@ -3248,7 +3433,7 @@ final class ScaffoldUpgradeRunner
             throw new RuntimeException('SCAFFOLD_PLAN_STATUS_DRIFT');
         }
         $expectedImpact = $this->withModuleCompatibilityImpact(
-            $this->impact($data['actions']),
+            $this->impact($data['actions'], $data['identity']),
             $data['identity']['plugin_target'] ?? null,
         );
         if (($data['impact'] ?? null) !== $expectedImpact) {
@@ -3259,13 +3444,13 @@ final class ScaffoldUpgradeRunner
 
     private function assertActionFresh(string $root, array $action): void
     {
-        $actual = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $action['path']), $action['path']);
+        $actual = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $action['path']), $action['path']);
         if ($actual !== $action['current']) {
             throw new RuntimeException('SCAFFOLD_PLAN_PROJECT_CHANGED: ' . $action['path']);
         }
         if (isset($action['rename_from'])) {
             $source = (string) $action['rename_from'];
-            $actualSource = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $source), $source);
+            $actualSource = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $source), $source);
             if ($actualSource !== ($action['rename_from_current'] ?? null)) {
                 throw new RuntimeException('SCAFFOLD_PLAN_PROJECT_CHANGED: ' . $source);
             }
@@ -3294,6 +3479,7 @@ final class ScaffoldUpgradeRunner
         if (!hash_equals($plan['identity']['app_owned_pre_sha256'], $app['digest'])) {
             throw new RuntimeException('SCAFFOLD_PLAN_PROJECT_CHANGED');
         }
+        $this->assertConfigFresh($root, $plan);
         $this->assertManifestDigest(ScaffoldManifest::load($plan['manifest_paths']['from'], true), $plan['identity']['from']['manifest_sha256']);
         $this->assertManifestDigest(ScaffoldManifest::load($plan['manifest_paths']['to']), $plan['identity']['to']['manifest_sha256']);
     }
@@ -3331,7 +3517,7 @@ final class ScaffoldUpgradeRunner
         foreach ($plan['actions'] as $action) {
             if (!empty($action['installation_source_adoption']) && $action['target_sha256'] === null
                 && $action['reason'] !== 'installation_preserve_confirmed'
-                && $this->regularFileState(ScaffoldPathGuard::projectPath($root, $action['path']), $action['path'])['present']) {
+                && ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $action['path']), $action['path'])['present']) {
                 throw new RuntimeException('SCAFFOLD_VERIFY_REMOVED_SOURCE_PRESENT: ' . $action['path']);
             }
         }
@@ -3361,6 +3547,19 @@ final class ScaffoldUpgradeRunner
         foreach ($this->adoptedApplicationPaths($plan) as $path => $_) {
             unset($expectedAppOwned[$path]);
         }
+        $config = $plan['identity']['application_config'] ?? null;
+        if ($config !== null) {
+            unset($expectedAppOwned[self::OLD_CONFIG], $expectedAppOwned[self::LOCAL_CONFIG]);
+            $expected = $config[self::OLD_CONFIG]['present'] ? $config[self::OLD_CONFIG] : $config[self::LOCAL_CONFIG];
+            $current = $this->configState($root);
+            if ($current[self::OLD_CONFIG]['present'] || $current[self::LOCAL_CONFIG] !== $expected) {
+                throw new RuntimeException('SCAFFOLD_VERIFY_CONFIG_CHANGED');
+            }
+            if ($expected['present']) {
+                $expectedAppOwned[self::LOCAL_CONFIG] = $expected;
+                ksort($expectedAppOwned, SORT_STRING);
+            }
+        }
         if ($originalAppOwned !== $expectedAppOwned) {
             throw new RuntimeException('SCAFFOLD_VERIFY_APP_OWNED_CHANGED');
         }
@@ -3383,7 +3582,7 @@ final class ScaffoldUpgradeRunner
             $digest = $expectedBaselines[$file['path']] ?? null;
             if (($file['baseline_path'] ?? null) !== $baseline
                 || !is_string($digest) || ($file['baseline_sha256'] ?? null) !== $digest
-                || $this->regularFileState(ScaffoldPathGuard::projectPath($root, $baseline), $baseline)
+                || ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $baseline), $baseline)
                     !== ['present' => true, 'sha256' => $digest, 'mode' => 0644]) {
                 throw new RuntimeException('SCAFFOLD_VERIFY_BASELINE_MISMATCH: ' . $file['path']);
             }
@@ -3474,6 +3673,10 @@ final class ScaffoldUpgradeRunner
     private function createRecovery(string $root, array $plan): string
     {
         $paths = ['.peanut/application-manifest.json'];
+        if (!empty($plan['identity']['application_config'][self::OLD_CONFIG]['present'])) {
+            $paths[] = self::OLD_CONFIG;
+            $paths[] = self::LOCAL_CONFIG;
+        }
         // A retired baseline is part of the same source preimage as its application manifest.
         if ($plan['identity']['from']['version'] !== $plan['identity']['to']['version']) {
             [$application] = $this->applicationManifest($root, mergeProtectedInstallationSources: false);
@@ -3529,7 +3732,7 @@ final class ScaffoldUpgradeRunner
                 || !hash_equals((string) ($recovery['pre_tree_sha256'] ?? ''), 'sha256:' . hash('sha256', self::canonicalJson($recovery['files'])))) {
                 throw new RuntimeException('SCAFFOLD_RECOVERY_INVALID');
             }
-            $oldManifest = $this->baselineRecoveryBytes($directory, '.peanut/application-manifest.json', $recovery['files']['.peanut/application-manifest.json'] ?? []);
+            $oldManifest = ScaffoldUpgradeFileStore::baselineRecoveryBytes($directory, '.peanut/application-manifest.json', $recovery['files']['.peanut/application-manifest.json'] ?? []);
             if (!hash_equals($plan['identity']['application_manifest_sha256'], 'sha256:' . hash('sha256', $oldManifest))) {
                 throw new RuntimeException('SCAFFOLD_RECOVERY_PREIMAGE_CHANGED');
             }
@@ -3544,36 +3747,25 @@ final class ScaffoldUpgradeRunner
                     $retained++;
                     continue;
                 }
-                $this->baselineRecoveryBytes($directory, $relative, $state);
+                ScaffoldUpgradeFileStore::baselineRecoveryBytes($directory, $relative, $state);
                 $path = ScaffoldPathGuard::projectPath($root, $relative);
-                $current = $this->regularFileState($path, $relative);
+                $current = ScaffoldUpgradeFileStore::state($path, $relative);
                 if (!$current['present']) { continue; }
                 if ($current !== ['present' => true, 'sha256' => $digest, 'mode' => 0644]) { $retained++; continue; }
                 $eligible[$relative] = $digest;
             }
             foreach ($eligible as $relative => $digest) {
                 $path = ScaffoldPathGuard::projectPath($root, $relative);
-                if ($this->regularFileState($path, $relative) !== ['present' => true, 'sha256' => $digest, 'mode' => 0644]) { $retained++; continue; }
+                if (ScaffoldUpgradeFileStore::state($path, $relative) !== ['present' => true, 'sha256' => $digest, 'mode' => 0644]) { $retained++; continue; }
                 if (!unlink($path)) { throw new RuntimeException('SCAFFOLD_BASELINE_RETIRE_FAILED: ' . $relative); }
                 $removed++;
-                $this->pruneEmptyParents(dirname($path), $root);
+                ScaffoldUpgradeFileStore::pruneEmptyParents(dirname($path), $root);
             }
         } catch (Throwable $exception) {
             // Source verification is already committed. Do not invalidate it or discard the recovery handle.
             return ['status' => 'retained', 'removed_files' => $removed, 'retained_files' => $retained, 'reason' => $exception->getMessage()];
         }
         return ['status' => $retained === 0 ? 'complete' : 'retained', 'removed_files' => $removed, 'retained_files' => $retained];
-    }
-
-    private function baselineRecoveryBytes(string $directory, string $relative, array $state): string
-    {
-        if (!($state['present'] ?? false) || ($state['backup'] ?? null) !== 'files/' . $relative) { throw new RuntimeException('SCAFFOLD_RECOVERY_INVALID'); }
-        $backup = ScaffoldPathGuard::existingFileWithin($directory, ScaffoldPathGuard::projectPath($directory, $state['backup']), 'SCAFFOLD_RECOVERY_BACKUP_INVALID');
-        $content = file_get_contents($backup);
-        if (!is_string($content) || !hash_equals((string) ($state['sha256'] ?? ''), hash('sha256', $content)) || (fileperms($backup) & 0777) !== 0600) {
-            throw new RuntimeException('SCAFFOLD_RECOVERY_BACKUP_DRIFT');
-        }
-        return $content;
     }
 
     /** A different, older native recovery may still restore the same source version. */
@@ -3591,7 +3783,7 @@ final class ScaffoldUpgradeRunner
                 || !hash_equals((string) ($recovery['pre_tree_sha256'] ?? ''), 'sha256:' . hash('sha256', self::canonicalJson($recovery['files'])))) {
                 throw new RuntimeException('SCAFFOLD_SHARED_RECOVERY_INVALID: ' . $candidate);
             }
-            $preimage = json_decode($this->baselineRecoveryBytes($directory, '.peanut/application-manifest.json',
+            $preimage = json_decode(ScaffoldUpgradeFileStore::baselineRecoveryBytes($directory, '.peanut/application-manifest.json',
                 $recovery['files']['.peanut/application-manifest.json'] ?? []), true, 512, JSON_THROW_ON_ERROR);
             if (($preimage['template']['version'] ?? null) !== $plan['identity']['from']['version']) { continue; }
             $required = $this->ownedBaselineFiles($preimage, $plan['identity']['from']['version']);
@@ -3601,7 +3793,7 @@ final class ScaffoldUpgradeRunner
                 if (!is_array($state) || !($state['present'] ?? false) || ($state['sha256'] ?? null) !== $digest || ($state['mode'] ?? null) !== 0644) {
                     throw new RuntimeException('SCAFFOLD_BASELINE_SHARED_RECOVERY_REQUIRED: ' . $candidate);
                 }
-                $this->baselineRecoveryBytes($directory, $relative, $state);
+                ScaffoldUpgradeFileStore::baselineRecoveryBytes($directory, $relative, $state);
             }
         }
     }
@@ -3609,29 +3801,7 @@ final class ScaffoldUpgradeRunner
     private function createRecoveryForPaths(string $root, string $candidate, array $paths): string
     {
         $directory = ScaffoldPathGuard::projectPath($root, '.peanut/upgrades/backups/' . $candidate);
-        ScaffoldPathGuard::ensureDirectory($directory . '/files');
-        chmod($directory, 0700);
-        chmod($directory . '/files', 0700);
-        $files = [];
-        foreach ($paths as $relative) {
-            $state = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $relative), $relative);
-            if ($state['present']) {
-                $content = file_get_contents(ScaffoldPathGuard::projectPath($root, $relative));
-                if (!is_string($content)) {
-                    throw new RuntimeException('SCAFFOLD_BACKUP_READ_FAILED: ' . $relative);
-                }
-                $backupRelative = 'files/' . $relative;
-                $backup = ScaffoldPathGuard::projectPath($directory, $backupRelative);
-                if (file_exists($backup) || is_link($backup)) {
-                    ScaffoldPathGuard::existingFileWithin($directory, $backup, 'SCAFFOLD_RECOVERY_BACKUP_INVALID');
-                    if (file_get_contents($backup) !== $content) { throw new RuntimeException('SCAFFOLD_RECOVERY_PREIMAGE_CHANGED'); }
-                } else { $this->writeFileAtomic($backup, $content, 0600); }
-                $state['backup'] = $backupRelative;
-            } else {
-                $state['backup'] = null;
-            }
-            $files[$relative] = $state;
-        }
+        $files = ScaffoldUpgradeFileStore::capture($root, $directory, $paths);
         $recovery = ['schema_version' => 2,'protocol' => 'peanut.scaffold-recovery.v2','candidate' => $candidate,
             'pre_tree_sha256' => 'sha256:' . hash('sha256', self::canonicalJson($files)),'files' => $files];
         $path = $directory . '/recovery.json';
@@ -3641,53 +3811,9 @@ final class ScaffoldUpgradeRunner
                 throw new RuntimeException('SCAFFOLD_RECOVERY_COLLISION');
             }
         } else {
-            $this->writeJsonAtomic($path, $recovery, 0600);
+            ScaffoldUpgradeFileStore::writeJsonAtomic($path, $recovery, 0600);
         }
-        return $this->relative($root, $path);
-    }
-
-    private function recoverCandidate(string $root, array $plan, string $operation): array
-    {
-        $this->retainedUpstreamDeletions($root, $plan);
-        $ledger = $this->ledger($root);
-        $manifestPath = ScaffoldPathGuard::projectPath($root, '.peanut/upgrades/backups/' . $plan['candidate'] . '/recovery.json');
-        if (!is_file($manifestPath)) {
-            throw new RuntimeException('SCAFFOLD_RECOVERY_NOT_FOUND');
-        }
-        $recovery = json_decode((string) file_get_contents($manifestPath), true, 512, JSON_THROW_ON_ERROR);
-        if (!is_array($recovery) || ($recovery['candidate'] ?? null) !== $plan['candidate'] || !is_array($recovery['files'] ?? null)
-            || !hash_equals((string) ($recovery['pre_tree_sha256'] ?? ''), 'sha256:' . hash('sha256', self::canonicalJson($recovery['files'])))) {
-            throw new RuntimeException('SCAFFOLD_RECOVERY_INVALID');
-        }
-        $already = $this->recoveryMatches($root, $recovery);
-        if (!$already) {
-            $this->assertRecoveryBackupsReady($root, $manifestPath, $recovery);
-            foreach ($recovery['files'] as $relative => $state) {
-                $target = ScaffoldPathGuard::projectPath($root, (string) $relative);
-                if ($state['present']) {
-                    $backup = ScaffoldPathGuard::existingFileWithin(dirname($manifestPath), dirname($manifestPath) . '/' . $state['backup'], 'SCAFFOLD_RECOVERY_BACKUP_INVALID');
-                    $content = file_get_contents($backup);
-                    if (!is_string($content) || !hash_equals($state['sha256'], hash('sha256', $content))) {
-                        throw new RuntimeException('SCAFFOLD_RECOVERY_BACKUP_DRIFT');
-                    }
-                    $this->writeFileAtomic($target, $content, (int) $state['mode']);
-                } elseif (file_exists($target)) {
-                    if (!is_file($target) || is_link($target)) {
-                        throw new RuntimeException('SCAFFOLD_RECOVERY_PATH_COLLISION: ' . $relative);
-                    }
-                    unlink($target);
-                    $this->pruneEmptyParents(dirname($target), $root);
-                }
-            }
-            if (!$this->recoveryMatches($root, $recovery)) {
-                throw new RuntimeException('SCAFFOLD_RECOVERY_VERIFY_FAILED');
-            }
-        }
-        $this->assertModuleProjection($root, $plan);
-        if (!$this->hasEvent($ledger, $plan['candidate'], $operation, 'recovered')) {
-            $ledger->append($this->event($plan, $operation, 'recovered', $plan['identity']['managed_pre_sha256'], $plan['identity']['managed_pre_sha256']));
-        }
-        return ['status' => 'recovered', 'candidate' => $plan['candidate'], 'tree_sha256' => $recovery['pre_tree_sha256'], 'idempotent' => $already];
+        return ScaffoldUpgradeFileStore::relative($root, $path);
     }
 
     /** Advance the scaffold identity and snapshot the current version used for this target rendering. */
@@ -3703,12 +3829,22 @@ final class ScaffoldUpgradeRunner
         $managedPaths = array_column($plan['actions'], 'path');
         $files = [];
         foreach ($application['files'] as $file) {
+            if (isset($plan['identity']['application_config'][$file['path']])) {
+                continue;
+            }
             if (!in_array($file['classification'], ['managed','generated-managed'], true)
                 && !isset($retained[$file['path']]) && !isset($adopted[$file['path']])) {
-                $state = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $file['path']), $file['path']);
+                $state = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $file['path']), $file['path']);
                 $file['sha256'] = $state['sha256'];
                 $file['mode'] = $state['mode'];
                 $files[] = $file;
+            }
+        }
+        if (isset($plan['identity']['application_config'])) {
+            $state = $this->configState($root)[self::LOCAL_CONFIG];
+            if ($state['present']) {
+                $files[] = ['path' => self::LOCAL_CONFIG, 'sha256' => $state['sha256'], 'mode' => $state['mode'],
+                    'classification' => 'app-owned', 'owner' => 'application', 'source' => self::LOCAL_CONFIG];
             }
         }
         foreach ($plan['actions'] as $action) {
@@ -3721,7 +3857,7 @@ final class ScaffoldUpgradeRunner
             if (in_array($action['action'], ['delete', 'omit'], true)) {
                 continue;
             }
-            $state = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $action['path']), $action['path']);
+            $state = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $action['path']), $action['path']);
             if (!$state['present']) {
                 throw new RuntimeException('SCAFFOLD_APPLY_MANAGED_MISSING: ' . $action['path']);
             }
@@ -3809,7 +3945,7 @@ final class ScaffoldUpgradeRunner
         $files = [];
         foreach ($manifest['files'] as $file) {
             if (in_array($file['classification'], ['managed','generated-managed'], true)) {
-                $files[$file['path']] = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $file['path']), $file['path']);
+                $files[$file['path']] = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $file['path']), $file['path']);
             }
         }
         ksort($files, SORT_STRING);
@@ -3821,10 +3957,118 @@ final class ScaffoldUpgradeRunner
         sort($rows, SORT_STRING);
         return hash('sha256', implode("\n", $rows));
     }
-    private function recoveryMatches(string $root, array $recovery): bool
+    private static function canonicalJson(array $value): string
+    {
+        self::sortRecursive($value);
+        return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    }
+    private static function sortRecursive(array &$value): void
+    {
+        if (!array_is_list($value)) {
+            ksort($value, SORT_STRING);
+        } foreach ($value as &$item) {
+            if (is_array($item)) {
+                self::sortRecursive($item);
+            }
+        }
+    }
+}
+
+/**
+ * Physical file state and recovery preimages for the native scaffold engine.
+ *
+ * @internal
+ */
+final class ScaffoldUpgradeFileStore
+{
+    public static function capture(string $root, string $directory, array $paths): array
+    {
+        ScaffoldPathGuard::ensureDirectory($directory . '/files');
+        chmod($directory, 0700);
+        chmod($directory . '/files', 0700);
+        $files = [];
+        foreach ($paths as $relative) {
+            $state = self::state(ScaffoldPathGuard::projectPath($root, $relative), $relative);
+            if ($state['present']) {
+                $content = file_get_contents(ScaffoldPathGuard::projectPath($root, $relative));
+                if (!is_string($content)) {
+                    throw new RuntimeException('SCAFFOLD_BACKUP_READ_FAILED: ' . $relative);
+                }
+                $backupRelative = 'files/' . $relative;
+                $backup = ScaffoldPathGuard::projectPath($directory, $backupRelative);
+                if (file_exists($backup) || is_link($backup)) {
+                    ScaffoldPathGuard::existingFileWithin($directory, $backup, 'SCAFFOLD_RECOVERY_BACKUP_INVALID');
+                    if (file_get_contents($backup) !== $content) { throw new RuntimeException('SCAFFOLD_RECOVERY_PREIMAGE_CHANGED'); }
+                } else { self::writeAtomic($backup, $content, 0600); }
+                $state['backup'] = $backupRelative;
+            } else {
+                $state['backup'] = null;
+            }
+            $files[$relative] = $state;
+        }
+        return $files;
+    }
+
+    public static function restore(string $root, string $manifestPath, array $recovery): bool
+    {
+        $already = self::matches($root, $recovery);
+        if (!$already) {
+            self::assertRecoveryBackupsReady($root, $manifestPath, $recovery);
+            foreach ($recovery['files'] as $relative => $state) {
+                $target = ScaffoldPathGuard::projectPath($root, (string) $relative);
+                if ($state['present']) {
+                    $backup = ScaffoldPathGuard::existingFileWithin(dirname($manifestPath), dirname($manifestPath) . '/' . $state['backup'], 'SCAFFOLD_RECOVERY_BACKUP_INVALID');
+                    $content = file_get_contents($backup);
+                    if (!is_string($content) || !hash_equals($state['sha256'], hash('sha256', $content))
+                        || (fileperms($backup) & 0777) !== 0600) {
+                        throw new RuntimeException('SCAFFOLD_RECOVERY_BACKUP_DRIFT');
+                    }
+                    self::writeAtomic($target, $content, (int) $state['mode']);
+                } elseif (file_exists($target)) {
+                    if (!is_file($target) || is_link($target)) {
+                        throw new RuntimeException('SCAFFOLD_RECOVERY_PATH_COLLISION: ' . $relative);
+                    }
+                    unlink($target);
+                    self::pruneEmptyParents(dirname($target), $root);
+                }
+            }
+            if (!self::matches($root, $recovery)) {
+                throw new RuntimeException('SCAFFOLD_RECOVERY_VERIFY_FAILED');
+            }
+        }
+        return $already;
+    }
+
+    public static function state(string $path, string $relative): array
+    {
+        if (!file_exists($path) && !is_link($path)) {
+            return ['present' => false, 'sha256' => null, 'mode' => null];
+        }
+        if (!is_file($path) || is_link($path)) {
+            throw new RuntimeException('SCAFFOLD_PATH_TYPE_REJECTED: ' . $relative);
+        }
+        $stat = lstat($path);
+        if (!is_array($stat) || ($stat['nlink'] ?? 0) !== 1) {
+            throw new RuntimeException('SCAFFOLD_PATH_HARDLINK_REJECTED: ' . $relative);
+        }
+        return ['present' => true, 'sha256' => hash_file('sha256', $path), 'mode' => fileperms($path) & 0777];
+    }
+
+    public static function baselineRecoveryBytes(string $directory, string $relative, array $state): string
+    {
+        if (!($state['present'] ?? false) || ($state['backup'] ?? null) !== 'files/' . $relative) { throw new RuntimeException('SCAFFOLD_RECOVERY_INVALID'); }
+        $backup = ScaffoldPathGuard::existingFileWithin($directory, ScaffoldPathGuard::projectPath($directory, $state['backup']), 'SCAFFOLD_RECOVERY_BACKUP_INVALID');
+        $content = file_get_contents($backup);
+        if (!is_string($content) || !hash_equals((string) ($state['sha256'] ?? ''), hash('sha256', $content)) || (fileperms($backup) & 0777) !== 0600) {
+            throw new RuntimeException('SCAFFOLD_RECOVERY_BACKUP_DRIFT');
+        }
+        return $content;
+    }
+
+    public static function matches(string $root, array $recovery): bool
     {
         foreach ($recovery['files'] as $relative => $state) {
-            $actual = $this->regularFileState(ScaffoldPathGuard::projectPath($root, (string) $relative), (string) $relative);
+            $actual = self::state(ScaffoldPathGuard::projectPath($root, (string) $relative), (string) $relative);
             if ($actual['present'] !== $state['present'] || $actual['sha256'] !== $state['sha256'] || $actual['mode'] !== $state['mode']) {
                 return false;
             }
@@ -3832,12 +4076,12 @@ final class ScaffoldUpgradeRunner
     }
 
     /** Reject known damaged pre-images and target collisions before the first recovery write. */
-    private function assertRecoveryBackupsReady(string $root, string $manifestPath, array $recovery): void
+    private static function assertRecoveryBackupsReady(string $root, string $manifestPath, array $recovery): void
     {
         $directory = dirname($manifestPath);
         foreach ($recovery['files'] as $relative => $state) {
             $target = ScaffoldPathGuard::projectPath($root, (string) $relative);
-            $this->regularFileState($target, (string) $relative);
+            self::state($target, (string) $relative);
             if (!$state['present']) {
                 continue;
             }
@@ -3845,7 +4089,7 @@ final class ScaffoldUpgradeRunner
             // Validate all ancestors before any recovery target is rewritten.
             for ($parent = dirname($target); $parent !== $root; $parent = dirname($parent)) {
                 if (file_exists($parent) && !is_dir($parent)) {
-                    throw new RuntimeException('SCAFFOLD_RECOVERY_PARENT_COLLISION: ' . $this->relative($root, $parent));
+                    throw new RuntimeException('SCAFFOLD_RECOVERY_PARENT_COLLISION: ' . self::relative($root, $parent));
                 }
             }
             $backup = ScaffoldPathGuard::existingFileWithin(
@@ -3859,7 +4103,7 @@ final class ScaffoldUpgradeRunner
         }
     }
 
-    private function writeFileAtomic(string $path, string $content, int $mode): void
+    public static function writeAtomic(string $path, string $content, int $mode): void
     {
         ScaffoldPathGuard::ensureDirectory(dirname($path));
         $tmp = dirname($path) . '/.' . basename($path) . '.stage-' . bin2hex(random_bytes(6));
@@ -3879,7 +4123,7 @@ final class ScaffoldUpgradeRunner
         if ($directory === false || !fsync($directory)) { throw new RuntimeException('SCAFFOLD_DIRECTORY_SYNC_FAILED'); }
         fclose($directory);
     }
-    private function pruneEmptyParents(string $directory, string $root): void
+    public static function pruneEmptyParents(string $directory, string $root): void
     {
         while ($directory !== $root && str_starts_with($directory, $root . DIRECTORY_SEPARATOR)) {
             if (!is_dir($directory) || is_link($directory) || (scandir($directory) ?: []) !== ['.','..'] || !rmdir($directory)) {
@@ -3888,27 +4132,12 @@ final class ScaffoldUpgradeRunner
             $directory = dirname($directory);
         }
     }
-    private function writeJsonAtomic(string $path, array $data, int $mode): void
+    public static function writeJsonAtomic(string $path, array $data, int $mode): void
     {
-        $this->writeFileAtomic($path, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n", $mode);
+        self::writeAtomic($path, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n", $mode);
     }
-    private function relative(string $root, string $path): string
+    public static function relative(string $root, string $path): string
     {
         return str_replace(DIRECTORY_SEPARATOR, '/', substr($path, strlen($root) + 1));
-    }
-    private static function canonicalJson(array $value): string
-    {
-        self::sortRecursive($value);
-        return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-    }
-    private static function sortRecursive(array &$value): void
-    {
-        if (!array_is_list($value)) {
-            ksort($value, SORT_STRING);
-        } foreach ($value as &$item) {
-            if (is_array($item)) {
-                self::sortRecursive($item);
-            }
-        }
     }
 }

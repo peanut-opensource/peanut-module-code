@@ -6,12 +6,23 @@
         "owner": "Peanut Module Code maintainers",
         "source": "this versioned file",
         "credentials_policy": "references only; secrets are never stored in Git",
-        "allocation_status": "unallocated; register environment-specific resources before connection or startup"
+        "allocation_status": "Local PHP development listener registered. Database and other services use the maintainer resource registry."
     },
     "resources": {
         "tooling": [],
         "databases": [],
-        "local_listeners": [],
+        "local_listeners": [
+            {
+                "id": "peanut-module-code-dev-api",
+                "role": "backend",
+                "environment": "local-development",
+                "service_type": "ThinkPHP HTTP",
+                "port": 5020,
+                "working_directory": "server",
+                "source": "Peanut Service Manager",
+                "health_check": "GET /installapi/v1/installation/password-policy via registered platform HTTPS host"
+            }
+        ],
         "containers": [],
         "optional_services": [],
         "backups": [],
