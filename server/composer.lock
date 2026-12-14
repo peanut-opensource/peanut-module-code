@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e35d1a40d4d943cff0ea8e60483b514b",
+    "content-hash": "8f5d9b4329b549b3ba5856587714a337",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
