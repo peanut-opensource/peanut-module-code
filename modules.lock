@@ -1392,7 +1392,7 @@
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "2dd83d04d6dce26d9373331f72cb84a084d80ff84620be6177eb92349b475c71"
+                "sha256": "058b7c78fb4e7c6f6405eac343f331068d0bbcab38c759b534a57d5e54835d01"
             },
             "trust": {
                 "channel": "bundled",
