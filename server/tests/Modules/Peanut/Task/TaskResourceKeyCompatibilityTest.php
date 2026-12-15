@@ -280,6 +280,47 @@ final class TaskResourceKeyCompatibilityTest extends TestCase
         self::assertSame([1], $fixture->store->dueTenantIds());
     }
 
+    public function testSchedulerContinuesAfterTenantTaskFailure(): void
+    {
+        [$fixture, $provider] = $this->queued();
+        $provider->allowedTenants = [1, 2];
+        Db::execute('CREATE TABLE pa_crontab (id INTEGER PRIMARY KEY, tenant_id INTEGER, status INTEGER, delete_time INTEGER)');
+        Db::execute('CREATE TABLE pa_tenant (id INTEGER PRIMARY KEY, status TEXT)');
+        Db::execute("INSERT INTO pa_tenant VALUES (1, 'active'), (2, 'active')");
+        $fixture->publisher($this->catalog(), $provider)->publish(
+            TaskResourceKeyCompatibilityFixture\context(Provider::RESOURCE, tenant: 2),
+            $provider->taskType(), ['order_id' => 71], 'scheduler-other-active',
+        );
+        $contexts = new \app\common\execution\ExecutionContextStore();
+        $current = new \app\common\execution\CurrentExecutionContext($contexts);
+        $directory = new \PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery($current);
+        $crontabs = new \PeanutAdmin\Modules\Task\Service\CrontabSchedulerService(
+            $contexts, $current, new \PeanutAdmin\Kernel\Tenancy\ThinkPhpTenantLockStore(),
+            new \app\common\services\audit\AuditContractHost($current),
+            new \app\common\tenancy\PlatformTenantDataGateway($current), $directory,
+        );
+        $visited = [];
+        $runtime = $this->createMock(\PeanutAdmin\Modules\Task\Contract\TaskJobRuntime::class);
+        $runtime->expects(self::exactly(2))->method('runTenant')->willReturnCallback(
+            static function (int $tenantId) use (&$visited, $fixture, $provider): int {
+                $visited[] = $tenantId;
+                if (count($visited) === 1) {
+                    throw TaskJobException::internal();
+                }
+                self::assertSame('succeeded', $fixture->worker($provider, null, $tenantId)->runOnce());
+                return 1;
+            },
+        );
+        $scheduler = new \PeanutAdmin\Modules\Task\Service\TaskSchedulerService($runtime, $crontabs, $contexts, $fixture->store, $directory);
+        $this->expectExceptionMessage('TASK_SCHEDULER_PARTIAL_FAILURE');
+        try {
+            $scheduler->runDue(time());
+        } finally {
+            self::assertEqualsCanonicalizing([1, 2], $visited);
+            self::assertTrue($contexts->isEmpty());
+        }
+    }
+
     private function catalog(): ResourceOperationCatalog
     {
         $catalog = $this->createMock(ResourceOperationCatalog::class);

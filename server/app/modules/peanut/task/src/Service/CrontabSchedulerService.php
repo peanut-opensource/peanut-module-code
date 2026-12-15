@@ -13,6 +13,7 @@ use app\common\tenancy\PlatformTenantDataGateway;
 use PeanutAdmin\Modules\Task\Model\Crontab;
 use PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery;
 use PeanutAdmin\Modules\Task\Enum\CrontabEnum;
+use PeanutAdmin\Modules\Task\Job\Application\TaskJobException;
 use PeanutAdmin\Kernel\Scheduling\ScheduleWindow;
 use PeanutAdmin\Kernel\Tenancy\TenantScope;
 use PeanutAdmin\Kernel\Context\TenantSystemContext;
@@ -33,9 +34,10 @@ final class CrontabSchedulerService
 
     /**
      * @param callable(TenantScope,array<string,mixed>):void $trigger
+     * @param callable(int,string,TaskJobException):void|null $reportFailure
      * @return list<int> active Tenant IDs whose Task workers must be serviced
      */
-    public function runDue(int $now, callable $trigger): array
+    public function runDue(int $now, callable $trigger, ?callable $reportFailure = null): array
     {
         $tenantIds = [];
         // Freeze this discovery window and walk owned rows in bounded batches.
@@ -63,7 +65,14 @@ final class CrontabSchedulerService
                     continue;
                 }
                 $tenantIds[$tenantId] = true;
-                $this->consider($item, $now, $trigger);
+                try {
+                    $this->consider($item, $now, $trigger);
+                } catch (TaskJobException $error) {
+                    if ($reportFailure === null) {
+                        throw $error;
+                    }
+                    $reportFailure($tenantId, 'schedule', $error);
+                }
             }
         }
         return array_map('intval', array_keys($tenantIds));
