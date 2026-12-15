@@ -58,6 +58,7 @@ final readonly class TaskSchedulerService implements TaskScheduler
         if ($failed) {
             throw new \RuntimeException('TASK_SCHEDULER_PARTIAL_FAILURE');
         }
+        TaskSchedulerHeartbeat::recordSuccess();
     }
 
     public function start(TenantScope $scope, array $item): void

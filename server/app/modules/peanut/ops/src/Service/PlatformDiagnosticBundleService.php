@@ -110,6 +110,7 @@ final readonly class PlatformDiagnosticBundleService
             ],
             'runtime' => $status,
             'modules' => $modules,
+            'task_scheduler' => $this->taskDiagnostics?->schedulerStatus(),
             'failed_tasks' => [
                 'instance' => $this->failedOpsTaskGroups($since),
                 // A missing Task module leaves the aggregate unavailable.

@@ -259,6 +259,11 @@ final class TaskResourceKeyCompatibilityTest extends TestCase
         $scheduler->runDue(time());
         self::assertSame('succeeded', $fixture->row($job->jobKey)['status']);
         self::assertSame([2], $fixture->store->dueTenantIds());
+        $status = (new \PeanutAdmin\Modules\Task\Service\TaskDiagnosticService())->schedulerStatus();
+        self::assertNotNull($status['last_success_at']);
+        self::assertSame(1, $status['due_jobs']);
+        self::assertGreaterThanOrEqual(0, $status['oldest_due_wait_seconds']);
+        self::assertSame(0, $status['expired_leases']);
     }
 
     public function testSchedulerDiscoversDueRetriesAndExpiredLeasesOncePerTenant(): void
@@ -318,6 +323,7 @@ final class TaskResourceKeyCompatibilityTest extends TestCase
         } finally {
             self::assertEqualsCanonicalizing([1, 2], $visited);
             self::assertTrue($contexts->isEmpty());
+            self::assertNull(\PeanutAdmin\Modules\Task\Service\TaskSchedulerHeartbeat::lastSuccess());
         }
     }
 

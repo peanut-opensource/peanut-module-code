@@ -178,6 +178,10 @@ final class Fixture
         }
         $this->app = new App($directory . '/');
         \think\Container::setInstance($this->app);
+        $this->app->config->set(['stores' => ['file' => [
+            'type' => \think\cache\driver\File::class,
+            'path' => $directory . '/cache/',
+        ]]], 'cache');
         $this->db = new DbManager();
         $this->db->setConfig(['default' => 'taskkey007', 'connections' => ['taskkey007' => [
             'type' => Sqlite::class, 'database' => ':memory:', 'prefix' => 'pa_',
