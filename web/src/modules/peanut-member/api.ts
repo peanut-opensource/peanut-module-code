@@ -220,17 +220,19 @@ export function deleteMemberTag(id: number, signal?: AbortSignal) {
   return axios.post('/adminapi/v1/member/member-tag/delete', { id }, { signal });
 }
 
-export function getAccountLogList(params: AccountLogParams) {
+export function getAccountLogList(params: AccountLogParams, signal?: AbortSignal) {
   return axios.get<AccountLogListRes>(
     '/adminapi/v1/member/account-log/lists',
     {
       params,
+      signal,
     }
   );
 }
 
-export function getUmChangeType() {
+export function getUmChangeType(signal?: AbortSignal) {
   return axios.get<AccountLogChangeTypeMap>(
-    '/adminapi/v1/member/account-log/get-um-change-type'
+    '/adminapi/v1/member/account-log/get-um-change-type',
+    { signal }
   );
 }

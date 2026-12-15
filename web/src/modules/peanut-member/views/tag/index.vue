@@ -13,52 +13,15 @@
     </PageHeader>
     <el-card class="general-card">
       <CrudPage
-        :loading="loading"
-        :data="renderData"
-        :pagination="pagination"
+        v-bind="pageBindings"
         :fields="fields"
+        :filters="[{ key: 'name', label: t('memberTag.field.name') }]"
+        :actions="actions"
+        :action-label="t('memberTag.columns.operations')"
         column-storage-key="peanut-member-tag"
-        pagination-layout="total"
         row-key="id"
         border
-      >
-        <template #columns>
-          <el-table-column
-            v-if="canEdit || canDelete"
-            :label="$t('memberTag.columns.operations')"
-            width="160"
-          >
-            <template #default="{ row }">
-              <el-space>
-                <el-button
-                  v-if="canEdit"
-                  link
-                  size="small"
-                  @click="handleEdit(row)"
-                >
-                  {{ $t('memberTag.operation.edit') }}
-                </el-button>
-                <el-popconfirm
-                  v-if="canDelete"
-                  :title="$t('memberTag.delete.confirm')"
-                  @confirm="handleDelete(row)"
-                >
-                  <template #reference>
-                    <el-button
-                      link
-                      type="danger"
-                      size="small"
-                      :disabled="deleting"
-                    >
-                      {{ $t('memberTag.operation.delete') }}
-                    </el-button>
-                  </template>
-                </el-popconfirm>
-              </el-space>
-            </template>
-          </el-table-column>
-        </template>
-      </CrudPage>
+      />
     </el-card>
 
     <el-dialog
@@ -71,18 +34,7 @@
       :close-on-click-modal="false"
     >
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
-        <el-form-item prop="name" :label="$t('memberTag.field.name')">
-          <el-input
-            v-model="form.name"
-            :placeholder="$t('memberTag.field.name.placeholder')"
-          />
-        </el-form-item>
-        <el-form-item prop="remark" :label="$t('memberTag.field.remark')">
-          <el-input
-            v-model="form.remark"
-            :placeholder="$t('memberTag.field.remark.placeholder')"
-          />
-        </el-form-item>
+        <CrudFields :fields="formFields" :model="form" />
       </el-form>
       <template #footer>
         <el-button @click="modalVisible = false">
@@ -108,6 +60,7 @@
   import { Plus } from '@element-plus/icons-vue';
   import { ElMessage } from 'element-plus';
   import { hasPermission } from '@/hooks/permission';
+  import CrudFields from '@/components/crud/CrudFields.vue';
   import CrudPage from '@/components/crud/CrudPage.vue';
   import useCrudModal from '@/hooks/useCrudModal';
   import useCrudTable from '@/hooks/useCrudTable';
@@ -137,23 +90,35 @@
     { key: 'remark', label: t('memberTag.columns.remark') },
   ]);
 
+  const formFields = computed(() =>
+    fields.value.map(({ key }) => ({
+      key,
+      label: t('memberTag.field.' + key),
+      placeholder: t('memberTag.field.' + key + '.placeholder'),
+    }))
+  );
+
   const {
-    data: renderData,
-    pagination,
-    loading,
+    pageBindings,
     deleting,
+    deleteError,
     fetchList,
     handleDelete: remove,
-  } = useCrudTable<MemberTagRecord, Record<string, never>>({
-    initialFilters: {},
-    initialPageSize: 1,
-    load: async ({ signal }) => {
+  } = useCrudTable<MemberTagRecord, { name: string }>({
+    initialFilters: { name: '' },
+    initialPageSize: 10,
+    load: async ({ filters, page, pageSize, signal }) => {
       const { data } = await getMemberTagList(signal);
+      const rows = data.filter((row) => row.name.includes(filters.name.trim()));
+      const current = Math.min(
+        page,
+        Math.max(1, Math.ceil(rows.length / pageSize))
+      );
       return {
-        items: data,
-        total: data.length,
-        page: 1,
-        pageSize: Math.max(1, data.length),
+        items: rows.slice((current - 1) * pageSize, current * pageSize),
+        total: rows.length,
+        page: current,
+        pageSize,
       };
     },
     deleteRecord: (record, signal) => deleteMemberTag(record.id, signal),
@@ -193,18 +158,31 @@
   };
 
   const handleDelete = async (record: MemberTagRecord) => {
-    if (canDelete.value && (await remove(record))) {
+    if (!canDelete.value) return;
+    if (await remove(record)) {
       ElMessage.success(t('memberTag.tip.success'));
+    } else if (deleteError.value) {
+      ElMessage.error(deleteError.value);
     }
   };
+  const actions = computed(() => [
+    {
+      key: 'edit',
+      label: t('memberTag.operation.edit'),
+      visible: canEdit.value,
+      run: handleEdit,
+    },
+    {
+      key: 'delete',
+      label: t('memberTag.operation.delete'),
+      visible: canDelete.value,
+      disabled: deleting.value,
+      confirm: t('memberTag.delete.confirm'),
+      run: handleDelete,
+    },
+  ]);
 </script>
 
 <script lang="ts">
   export default { name: 'MemberTag' };
 </script>
-
-<style scoped lang="less">
-  .container {
-    padding: 0 20px 20px 20px;
-  }
-</style>
