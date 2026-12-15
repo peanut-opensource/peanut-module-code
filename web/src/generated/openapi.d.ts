@@ -6281,7 +6281,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 查询会员标签 */
+        /** 查询会员标签（无分页参数返回全量数组；指定 page_no 或 page_size 返回分页） */
         get: operations["listMemberTags"];
         put?: never;
         post?: never;
@@ -13344,7 +13344,13 @@ export interface components {
             /** @enum {integer} */
             code: 20000;
             msg: string;
-            data: components["schemas"]["MemberAdminListTag"][];
+            data: components["schemas"]["MemberAdminListTag"][] | components["schemas"]["MemberTagPage"];
+        };
+        MemberTagPage: {
+            lists: components["schemas"]["MemberAdminListTag"][];
+            count: number;
+            pageNo: number;
+            pageSize: number;
         };
         MemberLoginData: {
             token: string;
@@ -28336,14 +28342,18 @@ export interface operations {
     };
     listMemberTags: {
         parameters: {
-            query?: never;
+            query?: {
+                page_no?: components["parameters"]["PageNo"];
+                page_size?: components["parameters"]["PageSize"];
+                name?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description 查询会员标签成功 */
+            /** @description 查询会员标签（无分页参数返回全量数组；指定 page_no 或 page_size 返回分页）成功 */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -28352,6 +28362,7 @@ export interface operations {
                     "application/json": components["schemas"]["MemberTagListResponse"];
                 };
             };
+            400: components["responses"]["ErrorResponse"];
             401: components["responses"]["ErrorResponse"];
             403: components["responses"]["ErrorResponse"];
         };

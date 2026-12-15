@@ -65,7 +65,7 @@
   import useCrudModal from '@/hooks/useCrudModal';
   import useCrudTable from '@/hooks/useCrudTable';
   import {
-    getMemberTagList,
+    getMemberTagPage,
     addMemberTag,
     editMemberTag,
     deleteMemberTag,
@@ -108,17 +108,14 @@
     initialFilters: { name: '' },
     initialPageSize: 10,
     load: async ({ filters, page, pageSize, signal }) => {
-      const { data } = await getMemberTagList(signal);
-      const rows = data.filter((row) => row.name.includes(filters.name.trim()));
-      const current = Math.min(
-        page,
-        Math.max(1, Math.ceil(rows.length / pageSize))
-      );
+      const { data } = await getMemberTagPage({
+        name: filters.name.trim(), page_no: page, page_size: pageSize,
+      }, signal);
       return {
-        items: rows.slice((current - 1) * pageSize, current * pageSize),
-        total: rows.length,
-        page: current,
-        pageSize,
+        items: data.lists,
+        total: data.count,
+        page: data.pageNo,
+        pageSize: data.pageSize,
       };
     },
     deleteRecord: (record, signal) => deleteMemberTag(record.id, signal),

@@ -217,6 +217,18 @@ export function getMemberTagList(signal?: AbortSignal) {
   });
 }
 
+export function getMemberTagPage(
+  params: { name: string; page_no: number; page_size: number },
+  signal?: AbortSignal
+) {
+  return axios.get<{
+    lists: MemberTagRecord[];
+    count: number;
+    pageNo: number;
+    pageSize: number;
+  }>('/adminapi/v1/member/member-tag/lists', { params, signal });
+}
+
 export function addMemberTag(data: MemberTagForm, signal?: AbortSignal) {
   return axios.post('/adminapi/v1/member/member-tag/add', data, { signal });
 }

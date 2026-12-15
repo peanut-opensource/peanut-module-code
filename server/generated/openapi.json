@@ -39566,11 +39566,26 @@
                     "Member"
                 ],
                 "operationId": "listMemberTags",
-                "summary": "查询会员标签",
-                "parameters": [],
+                "summary": "查询会员标签（无分页参数返回全量数组；指定 page_no 或 page_size 返回分页）",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PageNo"
+                    },
+                    {
+                        "$ref": "#/components/parameters/PageSize"
+                    },
+                    {
+                        "in": "query",
+                        "name": "name",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 120
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
-                        "description": "查询会员标签成功",
+                        "description": "查询会员标签（无分页参数返回全量数组；指定 page_no 或 page_size 返回分页）成功",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -39582,11 +39597,17 @@
                     "401": {
                         "$ref": "#/components/responses/ErrorResponse"
                     },
+                    "400": {
+                        "$ref": "#/components/responses/ErrorResponse"
+                    },
                     "403": {
                         "$ref": "#/components/responses/ErrorResponse"
                     }
                 },
                 "x-peanut-audience": "tenant_admin",
+                "x-peanut-errors": [
+                    "MEMBER_TAG_FILTER_INVALID"
+                ],
                 "security": [
                     {
                         "bearerAuth": {}
@@ -73444,10 +73465,48 @@
                         "type": "string"
                     },
                     "data": {
+                        "oneOf": [
+                            {
+                                "type": "array",
+                                "items": {
+                                    "$ref": "#/components/schemas/MemberAdminListTag"
+                                }
+                            },
+                            {
+                                "$ref": "#/components/schemas/MemberTagPage"
+                            }
+                        ]
+                    }
+                }
+            },
+            "MemberTagPage": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "lists",
+                    "count",
+                    "pageNo",
+                    "pageSize"
+                ],
+                "properties": {
+                    "lists": {
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/MemberAdminListTag"
                         }
+                    },
+                    "count": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "pageNo": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "pageSize": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100
                     }
                 }
             },

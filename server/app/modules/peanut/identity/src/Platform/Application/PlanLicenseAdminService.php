@@ -120,6 +120,24 @@ final readonly class PlanLicenseAdminService
         return $this->menuEntitlementSnapshot($plan);
     }
 
+    /** Read/lock the explicitly selected, already configured, single-test-tenant plan.
+     * The host must run a confirmed write inside the same transaction as this check.
+     */
+    public function developmentTestPlan(int $planId, int $tenantId, string $code, bool $lock = false): array
+    {
+        $plan = Db::name('plan')->where('id', $planId)->lock($lock)->find();
+        if ($plan === null || $code === '' || $plan['code'] !== $code || $plan['status'] !== 'active'
+            || (int) ($plan['menu_selection_configured'] ?? 0) !== 1) {
+            throw new AdminAccessException('DEV_GRANT_TARGET_DENIED', 403, 'A configured active test plan is required.');
+        }
+        $tenants = array_values(array_unique(array_map('intval',
+            Db::name('tenant_license')->where('plan_id', $planId)->lock($lock)->column('tenant_id'))));
+        if ($tenants !== [$tenantId]) {
+            throw new AdminAccessException('DEV_GRANT_TARGET_DENIED', 403, 'The plan must belong exclusively to the test tenant.');
+        }
+        return $this->menuEntitlementSnapshot($plan, $lock);
+    }
+
     public function saveMenuEntitlements(PlatformContext $actor, array $input): array
     {
         $this->fields($input, ['id', 'expected_revision', 'menu_ids', 'change_reason']);

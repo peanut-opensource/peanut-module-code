@@ -124,7 +124,7 @@
         },
         {
             "path": "server/app/modules/peanut/member/api/metadata/openapi.php",
-            "sha256": "c0b4c6ba22cfaa5a65a3542b32462abc43e20a40ff7d7f8c047b1557dadea281"
+            "sha256": "6ca76ab472e9d172108d3be687fe23b395b0f2e33b3138f79d2484ab58faf615"
         },
         {
             "path": "server/app/modules/peanut/member/route/app.php",
@@ -8306,7 +8306,7 @@
             },
             "controller": "PeanutAdmin\\Modules\\Member\\Controller\\MemberTagController",
             "action": "lists",
-            "summary": "查询会员标签",
+            "summary": "查询会员标签（无分页参数返回全量数组；指定 page_no 或 page_size 返回分页）",
             "description": null,
             "auth": {
                 "mode": "tenant_permission",
@@ -8327,6 +8327,7 @@
                 }
             ],
             "errors": [
+                400,
                 401,
                 403
             ],

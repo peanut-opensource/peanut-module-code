@@ -343,6 +343,11 @@ final class MemberAdministrationService implements MemberAdministration
         return $this->queries->tags($this->executionContext->tenantAdmin());
     }
 
+    public function tagPage(array $params): PageResult
+    {
+        return $this->queries->tagPage($this->executionContext->tenantAdmin(), $params);
+    }
+
     public function createTag(array $params): void
     {
         $this->tags->create(

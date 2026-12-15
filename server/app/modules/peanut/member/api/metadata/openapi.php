@@ -146,10 +146,12 @@ $memberContract = [
         )],
         '/adminapi/v1/member/member-tag/lists' => ['get' => $operation(
             'listMemberTags',
-            '查询会员标签',
+            '查询会员标签（无分页参数返回全量数组；指定 page_no 或 page_size 返回分页）',
             'MemberTagListResponse',
             'tenant_admin',
-            statuses: [403],
+            [...$pageParameters, ['in' => 'query', 'name' => 'name', 'schema' => ['type' => 'string', 'maxLength' => 120]]],
+            errors: ['MEMBER_TAG_FILTER_INVALID'],
+            statuses: [400, 403],
         )],
         '/adminapi/v1/member/member-tag/edit' => ['post' => $operation(
             'updateMemberTag',
@@ -506,7 +508,20 @@ $memberContract = [
                 'properties' => [
                     'code' => ['type' => 'integer', 'enum' => [20000]],
                     'msg' => ['type' => 'string'],
-                    'data' => ['type' => 'array', 'items' => $schema('MemberAdminListTag')],
+                    'data' => ['oneOf' => [
+                        ['type' => 'array', 'items' => $schema('MemberAdminListTag')],
+                        $schema('MemberTagPage'),
+                    ]],
+                ],
+            ],
+            'MemberTagPage' => [
+                'type' => 'object', 'additionalProperties' => false,
+                'required' => ['lists', 'count', 'pageNo', 'pageSize'],
+                'properties' => [
+                    'lists' => ['type' => 'array', 'items' => $schema('MemberAdminListTag')],
+                    'count' => ['type' => 'integer', 'minimum' => 0],
+                    'pageNo' => ['type' => 'integer', 'minimum' => 1],
+                    'pageSize' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
                 ],
             ],
             'MemberLoginData' => [

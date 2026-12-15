@@ -30,6 +30,8 @@ interface MemberAdministration
     /** @return list<array<string,mixed>> */
     public function tags(): array;
 
+    public function tagPage(array $params): PageResult;
+
     public function createTag(array $params): void;
 
     public function updateTag(array $params): void;

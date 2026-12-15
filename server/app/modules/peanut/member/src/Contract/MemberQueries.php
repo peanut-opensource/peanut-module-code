@@ -37,6 +37,8 @@ interface MemberQueries
     /** @return list<array<string, mixed>> */
     public function tags(TenantContext|TenantSystemContext $context): array;
 
+    public function tagPage(TenantContext $context, array $params): PageResult;
+
     public function balanceSnapshot(
         AuthenticatedMemberContext|TenantContext|TenantSystemContext $context,
         int $memberId,
