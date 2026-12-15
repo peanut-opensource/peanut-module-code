@@ -61,6 +61,7 @@ final class ModuleProvider extends \think\Service implements ModuleProviderContr
                 $app->bound(\PeanutAdmin\Modules\Workflow\Adapter\WorkflowAttachmentResolver::class) ? $app->make(\PeanutAdmin\Modules\Workflow\Adapter\WorkflowAttachmentResolver::class) : null,
                 $app->bound(\PeanutAdmin\Modules\Task\Contract\TrustedJobPublisher::class) ? $app->make(\PeanutAdmin\Modules\Task\Contract\TrustedJobPublisher::class) : null,
                 $app->bound(\PeanutAdmin\Modules\Task\Contract\TaskJobRuntime::class) ? $app->make(\PeanutAdmin\Modules\Task\Contract\TaskJobRuntime::class)->jobs() : null,
+                $app->make(\PeanutAdmin\Modules\Workflow\Application\WorkflowNotificationDelivery::class),
             ),
         ];
         $selected = $this->app->make(\PeanutAdmin\Kernel\Module\CompiledModuleRegistry::class)->moduleKeys();

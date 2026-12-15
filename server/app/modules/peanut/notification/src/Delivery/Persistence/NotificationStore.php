@@ -21,6 +21,7 @@ use PeanutAdmin\Modules\Notification\Delivery\Persistence\Model\NotificationOutb
 use PeanutAdmin\Modules\Notification\Delivery\Persistence\Model\NotificationTemplateRecord;
 use PeanutAdmin\Modules\Notification\Delivery\Persistence\Model\SmsRateBucketRecord;
 use PeanutAdmin\Modules\Notification\Delivery\Sms\SmsReceipt;
+use PeanutAdmin\Modules\Notification\Delivery\Task\ExternalChannels;
 use think\db\BaseQuery;
 use think\db\Raw;
 
@@ -97,7 +98,7 @@ final class NotificationStore
             'name' => (string) $row['name'],
             'subject_template' => (string) $row['subject_template'],
             'body_template' => (string) $row['body_template'],
-            'channels' => $this->stringList((string) $row['channels_json'], ['inbox', 'sms']),
+            'channels' => $this->stringList((string) $row['channels_json'], ExternalChannels::templateKeys()),
             'variables' => $this->stringList((string) $row['variable_keys_json']),
             'revision' => (int) $row['revision'],
         ];
@@ -126,6 +127,7 @@ final class NotificationStore
             }
         }
         $now = $this->now();
+        $inbox = in_array('inbox', $template['channels'], true);
         $messageId = (int) NotificationMessageRecord::insertGetId([
             'message_key' => $messageKey,
             'tenant_id' => $context->tenantId,
@@ -137,6 +139,7 @@ final class NotificationStore
             'subject' => $subject,
             'body' => $body,
             'status' => 'unread',
+            'inbox_delivered_at' => $inbox ? $now : null,
             'created_by_member_id' => $context->memberId,
             'revision' => 1,
             'created_at' => $now,
@@ -160,6 +163,7 @@ final class NotificationStore
 
         $outbox = [];
         foreach ($template['channels'] as $channel) {
+            if ($channel === 'inbox') { continue; }
             $outboxKey = 'outbox_' . bin2hex(random_bytes(16));
             NotificationOutboxRecord::insert([
                 'outbox_key' => $outboxKey,
@@ -176,10 +180,14 @@ final class NotificationStore
             $outbox[] = new OutboxRecord($outboxKey, $context->tenantId, $channel, 'pending', null);
         }
         $this->event($context->tenantId, $messageId, 'tenant.notification.created', $context->memberId, [
-            'channel_count' => count($outbox),
+            'channel_count' => count($template['channels']),
             'attachment_count' => count($attachments),
             'template_key' => $template['template_key'],
         ]);
+
+        if ($inbox) {
+            $this->event($context->tenantId, $messageId, 'tenant.notification.delivered', null, ['channel' => 'inbox']);
+        }
 
         return [
             'message' => $this->messageById($context->tenantId, $messageId, $recipient->memberId),
@@ -191,7 +199,7 @@ final class NotificationStore
     {
         $query = NotificationMessageRecord::where('tenant_id', $tenantId)
             ->where('recipient_member_id', $memberId);
-        $this->deliveredInbox($query);
+        $query->whereNotNull('inbox_delivered_at');
         if ($status !== 'all') {
             $query->where('status', $status);
         }
@@ -267,6 +275,7 @@ final class NotificationStore
 
         $rows = NotificationMessageRecord::where('tenant_id', $context->tenantId)
             ->where('recipient_member_id', $context->memberId)
+            ->whereNotNull('inbox_delivered_at')
             ->whereIn('message_key', $uniqueKeys)
             ->order('id', 'asc')
             ->lock(true)
@@ -439,6 +448,9 @@ final class NotificationStore
         if ($updated !== 1) {
             throw NotificationException::conflict();
         }
+        // Only pre-migration inbox jobs reach this handler.
+        NotificationMessageRecord::where('tenant_id', $tenantId)->where('id', $row['message_id'])
+            ->update(['inbox_delivered_at' => $now]);
         $this->event($tenantId, (int) $row['message_id'], 'tenant.notification.delivered', null, ['channel' => 'inbox']);
     }
 
@@ -579,18 +591,8 @@ final class NotificationStore
     private function messageRow(int $tenantId, int $memberId, string $messageKey, bool $lock): ?array
     {
         $query = NotificationMessageRecord::where('tenant_id', $tenantId)->where('recipient_member_id', $memberId)->where('message_key', $messageKey);
-        $this->deliveredInbox($query);
+        $query->whereNotNull('inbox_delivered_at');
         return $this->find($query, $lock);
-    }
-
-    private function deliveredInbox(BaseQuery $query): void
-    {
-        $messages = (new NotificationMessageRecord())->getTable();
-        $outbox = (new NotificationOutboxRecord())->getTable();
-        $query->whereExists(static function (\think\db\Query $delivery) use ($messages, $outbox): void {
-            $delivery->table($outbox)->whereColumn($outbox . '.tenant_id', '=', $messages . '.tenant_id')->whereColumn($outbox . '.message_id', '=', $messages . '.id')
-                ->where($outbox . '.channel', 'inbox')->where($outbox . '.status', 'delivered')->fieldRaw('1');
-        });
     }
 
     /** @return array<string, mixed> */

@@ -39,6 +39,7 @@ final readonly class WorkflowCommands
         private ?WorkflowAttachmentResolver $attachments = null,
         private ?TrustedJobPublisher $tasks = null,
         private ?\PeanutAdmin\Modules\Task\Contract\TaskJobService $taskJobs = null,
+        private ?WorkflowNotificationDelivery $notifications = null,
     ) {}
 
     public function start(AuthorizedOperationContext $c, array $r, string $key): array
@@ -845,10 +846,13 @@ final readonly class WorkflowCommands
                 'business_key' => $instance['subject_key'], 'operation' => $source['operation'], 'permission_keys' => $source['permission_keys'],
                 'recipients' => [['member_id' => (int) $instance['initiated_by_member_id'], 'variables' => ['title' => (string) ($instance['snapshot_json']['fields']['title'] ?? $instance['subject_key']), 'decision' => $action]]],
                 'file_keys' => array_column($attachments, 'file_key'),
-                'source_session' => ['account_id' => $c->tenantContext->accountId, 'member_id' => $c->tenantContext->memberId, 'session_key' => $c->tenantContext->sessionKey,
-                    'client_key' => $c->tenantContext->clientKey, 'request_id' => $c->tenantContext->requestId]];
+            ];
         }
-        (new Event())->save(['tenant_id' => $instance['tenant_id'], 'instance_id' => $instance['id'], 'node_execution_id' => $node['id'] ?? null, 'sequence_no' => $sequence, 'event_key' => 'tenant.workflow.' . $action, 'transition_key' => $edge, 'from_node_key' => $node['node_key'] ?? null, 'to_node_key' => $instance['current_node_key'], 'actor_type' => $system ? 'tenant_system' : 'member', 'actor_member_id' => $system ? null : $c->tenantContext->memberId, 'subject_revision_key' => $instance['subject_revision_key'], 'subject_revision_sha256' => $instance['subject_revision_sha256'], 'comment_text' => $comment, 'comment_sha256' => $comment === null ? null : hash('sha256', $comment), 'attachment_snapshots_json' => $attachments, 'metadata_json' => $metadata, 'notification_fact_json' => $notification, 'occurred_at' => $now]);
+        $event = new Event();
+        $event->save(['tenant_id' => $instance['tenant_id'], 'instance_id' => $instance['id'], 'node_execution_id' => $node['id'] ?? null, 'sequence_no' => $sequence, 'event_key' => 'tenant.workflow.' . $action, 'transition_key' => $edge, 'from_node_key' => $node['node_key'] ?? null, 'to_node_key' => $instance['current_node_key'], 'actor_type' => $system ? 'tenant_system' : 'member', 'actor_member_id' => $system ? null : $c->tenantContext->memberId, 'subject_revision_key' => $instance['subject_revision_key'], 'subject_revision_sha256' => $instance['subject_revision_sha256'], 'comment_text' => $comment, 'comment_sha256' => $comment === null ? null : hash('sha256', $comment), 'attachment_snapshots_json' => $attachments, 'metadata_json' => $metadata, 'notification_fact_json' => $notification, 'occurred_at' => $now]);
+        if ($notification !== null) {
+            ($this->notifications ?? throw WorkflowException::providerUnavailable())->deliverInbox($c, $event);
+        }
         if ($system) {
             $this->audit->tenantSystem((int) $instance['tenant_id'], 'tenant.workflow.' . $action, 'peanut.workflow.instance.read', $c->tenantContext->requestId, ['instance_key' => $instance['instance_key'], 'revision' => (int) $instance['revision']]);
         } else {

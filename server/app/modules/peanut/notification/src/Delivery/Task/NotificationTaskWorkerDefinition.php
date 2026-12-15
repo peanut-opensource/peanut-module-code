@@ -15,7 +15,7 @@ final readonly class NotificationTaskWorkerDefinition implements TaskWorkerDefin
 {
     public function __construct(
         private InboxTaskHandler $inbox,
-        private SmsTaskHandler $sms,
+        private \think\App $app,
         private NotificationAsyncAuthorization $authorization,
     ) {}
 
@@ -36,7 +36,15 @@ final readonly class NotificationTaskWorkerDefinition implements TaskWorkerDefin
 
     public function handlers(): array
     {
-        return [$this->inbox, $this->sms];
+        $handlers = [$this->inbox]; // Already queued legacy jobs only.
+        foreach (ExternalChannels::DEFINITIONS as $key => $channel) {
+            $handler = $this->app->make($channel['handler']);
+            if ($handler->key() !== 'notification.' . $key) {
+                throw new \LogicException('NOTIFICATION_HANDLER_KEY_MISMATCH');
+            }
+            $handlers[] = $handler;
+        }
+        return $handlers;
     }
 
     public function reauthorize(VerifiedJobEnvelope $envelope): AuthorizedOperationContext

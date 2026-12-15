@@ -7,17 +7,24 @@ It collects selected Module providers independently of Workflow;
 their optional `notificationProducers(App)` method returns
 `NotificationProducer` instances. Registration rejects duplicate keys. Each
 producer fixes resource/operation/task/handler, authorizes publication and reads,
-and resolves its own committed fact into template, frozen recipients, variables
+and resolves its own authorized event fact into template, frozen recipients, variables
 and file keys. Do not bind a competing registry or accept caller-selected content.
 
-The real consumer `Workflow\Application\WorkflowNotificationDelivery` runs
-`dispatchCommitted` after the actual Workflow commit. It reads the event fact,
-builds `NotificationPublicationIdentity(producer_key, event_key, business_key)`
-and calls `NotificationService::publishProduced`. That service rejects an active
-outer transaction, resolves the producer, reauthorizes, then stores rendered
-template snapshots, inbox messages and outbox records in the native transaction.
-Workflow records the outbox keys and dispatches through the existing Task worker.
-Queued acceptance is not delivered state.
+For approval decisions, Workflow saves the event and calls
+`WorkflowNotificationDelivery::deliverInbox` inside the command transaction.
+The registered producer must be able to read its own event on that connection.
+Notification reauthorizes, renders and writes one unread message per recipient,
+deduplicated by tenant, publication identity and recipient. The event receipt
+is `[]` (materialized with no jobs); SQL NULL means not materialized. Failure
+rolls back the decision. No subsequent login session or worker is required.
+
+Only messages with `inbox_delivered_at` are visible or mutable in the inbox.
+The migration backfills delivered legacy inbox rows only. The old handler and
+recovery path are for existing jobs, not new publications. Register external
+channels in `Delivery/Task/ExternalChannels::DEFINITIONS` with a lowercase key
+(`^[a-z][a-z0-9_]{0,15}$`, excluding `inbox`), a `notification.<key>` TaskHandler
+and an attempt limit. Only external keys produce outbox records. The dispatcher
+and worker use the same definitions; SMS still requires a verified recipient.
 
 This producer path accepts exactly `['inbox']`. The generic template engine
 supports inbox/SMS and rejects missing, extra or malformed template variables;
@@ -39,7 +46,7 @@ registry is not evidence of a delivered Workflow notification.
 
 ## Errors and recovery
 
-Failed materialization retains `NOTIFICATION_DELIVERY_PENDING`; diagnostics
+For legacy events only, failed materialization retains `NOTIFICATION_DELIVERY_PENDING`; diagnostics
 reports the original event/outbox/Task state. Use only returned
 `available_actions`: `retry_original` or `reauthorize`, with the original outbox
 and expected job revision. Recovery rechecks source, tenant, Workflow diagnostics

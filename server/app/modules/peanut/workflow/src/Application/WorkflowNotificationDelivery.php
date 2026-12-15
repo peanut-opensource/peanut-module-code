@@ -13,14 +13,26 @@ use PeanutAdmin\Modules\Workflow\Persistence\Model\WorkflowInstanceRecord as Ins
 use PeanutAdmin\Modules\Workflow\Persistence\Model\WorkflowDefinitionVersionRecord as Version;
 use think\facade\Db;
 
-/** Committed Event facts materialize in the existing Notification outbox; no second queue. */
+/** A null receipt is pending; [] is a delivered inbox with no external jobs. */
 final readonly class WorkflowNotificationDelivery
 {
     public function __construct(private WorkflowLifecycleQueries $lifecycle, private WorkflowAuthorizationResolver $authorization, private WorkflowCommandTransaction $transactions, private \PeanutAdmin\Modules\Identity\Audit\AuditService $audit,
         private ?\PeanutAdmin\Modules\Notification\Delivery\Application\NotificationService $notifications = null,
         private ?\PeanutAdmin\Modules\Task\Contract\TaskJobService $jobs = null) {}
 
-    /** Outer callers must invoke after their actual commit. Native HTTP invokes after command return and PDO proof. */
+    /** The event, message and receipt commit or roll back together. */
+    public function deliverInbox(AuthorizedOperationContext $c, Event $event): void
+    {
+        if (!Db::connect()->getPdo()->inTransaction() || (int) $event['tenant_id'] !== $c->tenantContext->tenantId) {
+            throw WorkflowException::assignmentDenied();
+        }
+        $publication = $this->publish($c, $event);
+        if ($publication['outbox'] !== []) { throw WorkflowException::internal(); }
+        Event::where('tenant_id', $c->tenantContext->tenantId)->where('id', $event['id'])
+            ->update(['notification_outbox_json' => '[]']);
+    }
+
+    /** Recovery only: pre-migration events may still lack a receipt. */
     public function dispatchCommitted(AuthorizedOperationContext $c, string $instanceKey, ?int $sequenceNo = null): void
     {
         try { $this->dispatch($c, $instanceKey, $sequenceNo); }
@@ -34,7 +46,9 @@ final readonly class WorkflowNotificationDelivery
         [$instance] = $this->instance($c, $instanceKey, 'read', ['peanut.workflow.instance.read']);
         $pending = $this->eventQuery($c, $instance);
         if ($sequenceNo !== null) { $pending->where('sequence_no', $sequenceNo); }
-        else { $pending->where(function ($query): void { $query->whereNull('notification_outbox_json')->whereRaw('JSON_LENGTH(notification_outbox_json)=0', [], 'OR')->whereNotNull('notification_last_error', 'OR'); }); }
+        $pending->where(function ($query): void {
+            $query->whereNull('notification_outbox_json')->whereNotNull('notification_last_error', 'OR');
+        });
         foreach ($pending->order('sequence_no')->limit(100)->select() as $event) {
             try { $this->materialize($c, $event); }
             catch (\Throwable) {
@@ -84,8 +98,9 @@ final readonly class WorkflowNotificationDelivery
                 if ($canRecover && $job === null && in_array($state->status, ['pending', 'retryable'], true)) { $actions = ['reauthorize']; }
                 $outboxes[] = ['outbox_key' => $state->outboxKey, 'delivery_status' => $state->status, 'task' => $job, 'available_actions' => $actions];
             }
-            $items[] = ['sequence_no' => (int) $event['sequence_no'], 'status' => $outboxes === [] ? 'pending_materialization' : 'materialized',
-                'last_error' => $event['notification_last_error'], 'outboxes' => $outboxes, 'available_actions' => $canRecover && $outboxes === [] ? ['reauthorize'] : []];
+            $pending = $event['notification_outbox_json'] === null;
+            $items[] = ['sequence_no' => (int) $event['sequence_no'], 'status' => $pending ? 'pending_materialization' : 'materialized',
+                'last_error' => $event['notification_last_error'], 'outboxes' => $outboxes, 'available_actions' => $canRecover && $pending ? ['reauthorize'] : []];
         }
         return ['items' => $items, 'page' => $page, 'page_size' => $pageSize, 'total' => $total];
     }
@@ -104,7 +119,7 @@ final readonly class WorkflowNotificationDelivery
                 $fact = $event['notification_fact_json'];
                 $this->notifications->assertPublicationSource($c, new \PeanutAdmin\Modules\Notification\Contract\NotificationPublicationIdentity($fact['producer_key'], $fact['event_key'], $fact['business_key']));
                 if ($input['outbox_key'] === null) {
-                    if ($input['expected_job_revision'] !== null || $input['strategy'] !== 'reauthorize') { throw WorkflowException::definitionInvalid(); }
+                    if ($event['notification_outbox_json'] !== null || $input['expected_job_revision'] !== null || $input['strategy'] !== 'reauthorize') { throw WorkflowException::definitionInvalid(); }
                 } else {
                     if (!is_string($input['outbox_key']) || !in_array($input['outbox_key'], $event['notification_outbox_json'] ?? [], true)
                         || !is_int($input['expected_job_revision']) || $input['expected_job_revision'] < 1) { throw WorkflowException::definitionInvalid(); }
@@ -118,12 +133,17 @@ final readonly class WorkflowNotificationDelivery
         return $receipt;
     }
 
-    private function materialize(AuthorizedOperationContext $c, Event $event): void
+    private function publish(AuthorizedOperationContext $c, Event $event): array
     {
         if ($this->notifications === null) { throw WorkflowException::providerUnavailable(); }
         $fact = $event['notification_fact_json'];
         $identity = new \PeanutAdmin\Modules\Notification\Contract\NotificationPublicationIdentity($fact['producer_key'], $fact['event_key'], $fact['business_key']);
-        $publication = $this->notifications->publishProduced($c, $identity);
+        return $this->notifications->publishProduced($c, $identity);
+    }
+
+    private function materialize(AuthorizedOperationContext $c, Event $event): void
+    {
+        $publication = $this->publish($c, $event);
         $outboxes = array_map(static fn($record): string => $record->outboxKey, $publication['outbox']);
         Event::where('tenant_id', $c->tenantContext->tenantId)->where('id', $event['id'])->update(['notification_outbox_json' => json_encode($outboxes, JSON_THROW_ON_ERROR)]);
         foreach ($publication['outbox'] as $outbox) {

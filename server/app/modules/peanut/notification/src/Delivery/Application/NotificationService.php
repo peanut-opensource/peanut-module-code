@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PeanutAdmin\Modules\Notification\Delivery\Application;
 
 use PeanutAdmin\Kernel\Context\AuthorizedOperationContext;
+use PeanutAdmin\Modules\Notification\Delivery\Task\ExternalChannels;
 use think\facade\Db;
 use PeanutAdmin\Modules\Notification\Delivery\Package;
 use PeanutAdmin\Modules\Notification\Delivery\Persistence\NotificationStore;
@@ -128,14 +129,15 @@ final readonly class NotificationService
         return ['messages' => $messages, 'outbox' => $outbox];
     }
 
-    /** Only a registered producer may materialize its own committed immutable business fact. */
+    /** Only a registered producer may materialize its own immutable business fact in the source transaction or during recovery. */
     public function publishProduced(AuthorizedOperationContext $basis, \PeanutAdmin\Modules\Notification\Contract\NotificationPublicationIdentity $identity): array
     {
-        $pdo = Db::connect()->getPdo();
-        if (!$pdo instanceof \PDO || $pdo->inTransaction()) { throw NotificationException::invalid('NOTIFICATION_COMMITTED_FACT_REQUIRED'); }
         $this->assertAvailable($basis->tenantContext->tenantId);
         $producer = $this->producers->require($identity->producerKey);
         $context = $producer->authorize($basis->tenantContext, $identity);
+        if ($context->tenantContext->tenantId !== $basis->tenantContext->tenantId) {
+            throw NotificationException::denied();
+        }
         $publication = $producer->publication($context, $identity);
         $template = $publication['template'];
         $this->assertTemplateInput($template['template_key'], $template['name'], $template['subject_template'], $template['body_template'], $template['channels'], $template['variables']);
@@ -286,13 +288,13 @@ final readonly class NotificationService
             || trim($name) === '' || mb_strlen(trim($name)) > 160
             || $subject === '' || mb_strlen($subject) > 255 || $body === '' || mb_strlen($body) > 10000
             || str_contains($name . $subject . $body, "\0")
-            || $channels === [] || count($channels) > 2 || count($variables) > 32
+            || $channels === [] || count($channels) > count(ExternalChannels::templateKeys()) || count($variables) > 32
         ) {
             throw NotificationException::invalid('NOTIFICATION_TEMPLATE_INVALID');
         }
         $seenChannels = [];
         foreach ($channels as $channel) {
-            if (!in_array($channel, ['inbox', 'sms'], true) || isset($seenChannels[$channel])) {
+            if (!in_array($channel, ExternalChannels::templateKeys(), true) || isset($seenChannels[$channel])) {
                 throw NotificationException::invalid('NOTIFICATION_TEMPLATE_INVALID');
             }
             $seenChannels[$channel] = true;
