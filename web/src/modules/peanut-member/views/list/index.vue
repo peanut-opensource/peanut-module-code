@@ -528,7 +528,7 @@
   import CrudDetailDrawer from '@/components/crud/CrudDetailDrawer.vue';
   import TableResultsToolbar from '@/components/crud/TableResultsToolbar.vue';
   import useLoading from '@/hooks/loading';
-  import { hasPermission } from '@/hooks/permission';
+  import { hasApiAccess } from '@/hooks/permission';
   import { useUserStore } from '@/store';
   import { getSessionSnapshot } from '@/utils/auth';
   import {
@@ -569,9 +569,14 @@
       generation.value,
       user.id,
       user.accountId,
+      user.tenantId,
       user.tenantName,
       user.role,
       user.permissions,
+      user.authorization_source,
+      user.apiAccessGeneration,
+      user.api_access,
+      user.action_bindings,
     ])
   );
   let disposed = false;
@@ -986,7 +991,12 @@
 
   const fetchTags = async () => {
     tagsRequest?.abort();
-    if (!hasPermission('peanut.member.tag.list', route.path)) return;
+    if (!hasApiAccess(
+      'GET',
+      '/adminapi/v1/member/member-tag/lists',
+      'peanut.member.tag.list',
+      route.path
+    )) return;
     const controller = new AbortController();
     tagsRequest = controller;
     const key = contextKey.value;
@@ -1043,7 +1053,12 @@
       queryParams.createTime = [];
       pagination.current = 1;
       pagination.total = 0;
-      if (hasPermission('peanut.member.list', route.path)) fetchData(1);
+      if (hasApiAccess(
+        'GET',
+        '/adminapi/v1/member/member/lists',
+        'peanut.member.list',
+        route.path
+      )) fetchData(1);
       else setLoading(false);
       fetchTags();
     },

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6b6f63c556878d7b37dc98a44c95587d",
+    "content-hash": "3529862fb720764b2e8720c072294c0d",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
@@ -2778,11 +2778,11 @@
         },
         {
             "name": "peanut-business/peanut-member",
-            "version": "1.0.30",
+            "version": "1.0.31",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/member",
-                "reference": "a166042297ea7473b4437d55150f41207b157500"
+                "reference": "bd80ca088b209d6c0fcb96e6d560357243c23558"
             },
             "require": {
                 "firebase/php-jwt": "^7.1",
@@ -3076,11 +3076,11 @@
         },
         {
             "name": "peanut-business/peanut-task",
-            "version": "1.0.38",
+            "version": "1.0.39",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/task",
-                "reference": "523e5028360eca54377631beccd1ded48f7e1c90"
+                "reference": "4ce21e24125e2c18229066ff0ab3ade60915d58c"
             },
             "require": {
                 "dragonmantank/cron-expression": "^3.3",
