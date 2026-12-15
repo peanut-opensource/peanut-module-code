@@ -7,6 +7,8 @@ namespace PeanutAdmin\Modules\Member\Service;
 use PeanutAdmin\Modules\Member\Model\Member;
 use PeanutAdmin\Modules\Member\Model\MemberTag;
 use PeanutAdmin\Modules\Member\Model\MemberTagRelation;
+use app\common\contract\audit\AuditResource;
+use app\common\services\audit\AuditContractHost;
 use app\common\exception\BusinessException;
 use PeanutAdmin\Modules\Member\Contract\MemberProfileCommands;
 use PeanutAdmin\Modules\Member\Contract\MemberSessions;
@@ -41,7 +43,8 @@ final class MemberProfileContractService implements MemberProfileCommands
         Db::transaction(function () use ($context, $memberId, $profile, $tagIds): void {
             $disabled = array_key_exists('status', $profile) && (int) $profile['status'] === 0;
             $sessions = $disabled ? $this->sessions() : null;
-            $member = $this->member($context, $memberId, $disabled);
+            $member = $this->member($context, $memberId, array_key_exists('status', $profile));
+            $oldStatus = (int) $member->getData('status');
             $data = [];
             foreach (['nickname', 'avatar', 'mobile', 'email', 'birthday'] as $field) {
                 if (array_key_exists($field, $profile)) {
@@ -62,6 +65,12 @@ final class MemberProfileContractService implements MemberProfileCommands
             if ($disabled) {
                 $sessions->revokeAll($context->tenantId, $memberId, 'member_disabled', time());
             }
+            if (isset($data['status'])) {
+                app(AuditContractHost::class)->recordBusinessChange(
+                    $context, new AuditResource('member.profile', (string) $memberId),
+                    ['status' => $oldStatus], ['status' => $data['status']],
+                );
+            }
             if ($tagIds !== null) {
                 $this->replaceTags($context, $memberId, $tagIds);
             }
@@ -70,8 +79,8 @@ final class MemberProfileContractService implements MemberProfileCommands
 
     public function updateAdminField(TenantContext $context, int $memberId, string $field, mixed $value): void
     {
-        if ($field === 'status' && (int) $value === 0) {
-            $this->disableMember($context, $memberId);
+        if ($field === 'status') {
+            $this->updateStatus($context, $memberId, (int) $value);
             return;
         }
         $this->member($context, $memberId)->save([$field => $value]);
@@ -79,11 +88,7 @@ final class MemberProfileContractService implements MemberProfileCommands
 
     public function updateStatus(TenantContext $context, int $memberId, int $status): void
     {
-        if ($status === 0) {
-            $this->disableMember($context, $memberId);
-            return;
-        }
-        $this->member($context, $memberId)->save(['status' => $status]);
+        $this->updateAdminMember($context, $memberId, ['status' => $status], null);
     }
 
     public function updateSelfField(AuthenticatedMemberContext|TenantContext $context, int $memberId, string $field, mixed $value): void
@@ -168,18 +173,6 @@ final class MemberProfileContractService implements MemberProfileCommands
             throw BusinessException::notFound('MEMBER_NOT_FOUND', '用户不存在');
         }
         return $member;
-    }
-
-    private function disableMember(TenantContext $context, int $memberId): void
-    {
-        $sessions = $this->sessions();
-        Db::transaction(function () use ($context, $memberId, $sessions): void {
-            $member = $this->member($context, $memberId, true);
-            $member->status = 0;
-            $member->session_revision = (int) $member->getData('session_revision') + 1;
-            $member->save();
-            $sessions->revokeAll($context->tenantId, $memberId, 'member_disabled', time());
-        });
     }
 
     private function sessions(): MemberSessions

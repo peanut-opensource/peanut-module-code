@@ -1098,7 +1098,7 @@
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "a4c87f6346a0ca4239345c30ef8f8d35fb83984111358314c2302847da794c61"
+                "sha256": "45270fd7bb06dd33ded7bc4ca9926fc94e9800a19d494327864331ec12ab678f"
             },
             "trust": {
                 "channel": "bundled",
