@@ -10,6 +10,8 @@ use PeanutAdmin\Modules\Member\Model\MemberTag;
 use PeanutAdmin\Modules\Member\Model\MemberTagRelation;
 use DateTimeImmutable;
 use app\common\exception\BusinessException;
+use app\common\contract\audit\AuditResource;
+use app\common\services\audit\AuditContractHost;
 use PeanutAdmin\Modules\Member\Value\AccountLogEnum;
 use app\common\http\PageResult;
 use app\common\contract\idempotency\IdempotentCommandExecutor;
@@ -85,10 +87,11 @@ final class MemberAdministrationService implements MemberAdministration
 
     public function memberDetail(int $id): array
     {
-        $data = $this->queries->memberFields($this->executionContext->tenantAdmin(), $id, [
+        $context = $this->executionContext->tenantAdmin();
+        $data = $this->queries->memberFields($context, $id, [
             'id', 'sn', 'account', 'nickname', 'avatar', 'real_name',
             'sex', 'mobile', 'create_time', 'login_time', 'channel',
-            'user_money',
+            'user_money', 'status',
         ]);
         if ($data === []) {
             return [];
@@ -96,12 +99,17 @@ final class MemberAdministrationService implements MemberAdministration
 
         $data['id'] = (int) $data['id'];
         $data['sex'] = (int) $data['sex'];
+        $data['status'] = (int) $data['status'];
         $data['channel'] = MemberChannelEnum::getDesc((int) $data['channel']);
         $data['avatar'] = $this->files->getFileUrl((string) ($data['avatar'] ?? ''));
         $data['create_time'] = self::formatTime($data['create_time']);
         $data['login_time'] = self::formatTime($data['login_time']);
         $data['user_money'] = (float) $data['user_money'];
         $data['balance'] = $data['user_money'];
+        $data['audit_history'] = app(AuditContractHost::class)->businessFieldHistory(
+            $context, new AuditResource('member.profile', (string) $id),
+            array_fill_keys(MemberProfileCommands::ADMIN_AUDIT_FIELDS, true),
+        );
         return $data;
     }
 
@@ -333,6 +341,11 @@ final class MemberAdministrationService implements MemberAdministration
     public function tags(): array
     {
         return $this->queries->tags($this->executionContext->tenantAdmin());
+    }
+
+    public function tagPage(array $params): PageResult
+    {
+        return $this->queries->tagPage($this->executionContext->tenantAdmin(), $params);
     }
 
     public function createTag(array $params): void

@@ -75,12 +75,21 @@ export interface MemberDetail {
   avatar: string;
   real_name: string;
   sex: 0 | 1 | 2;
+  status?: number;
   mobile: string;
   create_time: string;
   login_time: string;
   channel: string;
   user_money: number;
   balance: number;
+  audit_history?: {
+    id: string;
+    occurred_at: string;
+    actor_member_id?: number | null;
+    actor_name?: string | null;
+    before: Record<string, unknown>;
+    after: Record<string, unknown>;
+  }[];
 }
 
 export type MemberEditableField = 'account' | 'sex' | 'mobile' | 'real_name';
@@ -208,6 +217,18 @@ export function getMemberTagList(signal?: AbortSignal) {
   });
 }
 
+export function getMemberTagPage(
+  params: { name: string; page_no: number; page_size: number },
+  signal?: AbortSignal
+) {
+  return axios.get<{
+    lists: MemberTagRecord[];
+    count: number;
+    pageNo: number;
+    pageSize: number;
+  }>('/adminapi/v1/member/member-tag/lists', { params, signal });
+}
+
 export function addMemberTag(data: MemberTagForm, signal?: AbortSignal) {
   return axios.post('/adminapi/v1/member/member-tag/add', data, { signal });
 }
@@ -220,17 +241,19 @@ export function deleteMemberTag(id: number, signal?: AbortSignal) {
   return axios.post('/adminapi/v1/member/member-tag/delete', { id }, { signal });
 }
 
-export function getAccountLogList(params: AccountLogParams) {
+export function getAccountLogList(params: AccountLogParams, signal?: AbortSignal) {
   return axios.get<AccountLogListRes>(
     '/adminapi/v1/member/account-log/lists',
     {
       params,
+      signal,
     }
   );
 }
 
-export function getUmChangeType() {
+export function getUmChangeType(signal?: AbortSignal) {
   return axios.get<AccountLogChangeTypeMap>(
-    '/adminapi/v1/member/account-log/get-um-change-type'
+    '/adminapi/v1/member/account-log/get-um-change-type',
+    { signal }
   );
 }

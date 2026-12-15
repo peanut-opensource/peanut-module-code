@@ -10,6 +10,9 @@ use PeanutAdmin\Kernel\Context\TenantSystemContext;
 
 interface MemberProfileCommands
 {
+    /** Admin-visible profile fields whose history is recorded and exposed in member detail. */
+    public const ADMIN_AUDIT_FIELDS = ['account', 'nickname', 'real_name', 'sex', 'mobile', 'status'];
+
     /** The caller owns the surrounding transaction when profile and tags change together. */
     public function createAdminMember(TenantContext $context, array $profile, array $tagIds): void;
 

@@ -11,6 +11,32 @@ use think\facade\Db;
 
 final readonly class TaskDiagnosticService implements TaskDiagnosticQuery
 {
+    public function schedulerStatus(): array
+    {
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $cutoff = $now->format('Y-m-d H:i:s.v');
+        $heartbeat = TaskSchedulerHeartbeat::lastSuccess();
+        $ready = Db::name('task_job') // @phpstan-ignore peanut.rawDbQuery (Instance-wide queue counts for authorized Platform Ops.)
+            ->where('status', 'queued')
+            ->where('available_at', '<=', $cutoff)
+            ->fieldRaw('COUNT(*) AS due_jobs, MIN(available_at) AS oldest_due')
+            ->find();
+        $expired = Db::name('task_job') // @phpstan-ignore peanut.rawDbQuery (Instance-wide lease count for authorized Platform Ops.)
+            ->where('status', 'running')
+            ->where('lease_expires_at', '<=', $cutoff)
+            ->count();
+        $oldest = $ready['oldest_due'] ?? null;
+
+        return [
+            'last_success_at' => $heartbeat === null ? null : gmdate('Y-m-d\TH:i:s\Z', $heartbeat),
+            'due_jobs' => (int) ($ready['due_jobs'] ?? 0),
+            'oldest_due_wait_seconds' => is_string($oldest)
+                ? max(0, $now->getTimestamp() - (new DateTimeImmutable($oldest, new DateTimeZone('UTC')))->getTimestamp())
+                : null,
+            'expired_leases' => (int) $expired,
+        ];
+    }
+
     public function failedGroupsSince(DateTimeImmutable $since, int $limit): array
     {
         if ($limit < 1 || $limit > 100) {

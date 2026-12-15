@@ -27,6 +27,7 @@ use PeanutAdmin\Modules\Notification\Delivery\Sms\LocalDevSmsProvider;
 use PeanutAdmin\Modules\Notification\Delivery\Sms\SmsProvider;
 use PeanutAdmin\Modules\Notification\Delivery\Sms\SmsRecipientResolver;
 use PeanutAdmin\Modules\Notification\Delivery\Sms\UnavailableSmsRecipientResolver;
+use PeanutAdmin\Modules\Notification\Delivery\Task\ExternalChannels;
 use PeanutAdmin\Modules\Notification\Delivery\Task\NotificationOutboxDispatcher;
 use PeanutAdmin\Modules\Notification\Delivery\Task\NotificationTaskWorkerDefinition;
 use PeanutAdmin\Modules\Notification\Delivery\Task\OutboxTaskSubmissionProvider;
@@ -83,6 +84,8 @@ final class ModuleProvider implements ModuleProviderContract, TaskWorkerContribu
                 $app->make(\PeanutAdmin\Kernel\Module\ModuleAvailability::class),
                 $app->make(\PeanutAdmin\Modules\Notification\Delivery\Task\InboxTaskHandler::class),
                 $app->bound(\PeanutAdmin\Modules\Task\Contract\TrustedJobPublisher::class) ? $app->make(\PeanutAdmin\Modules\Task\Contract\TrustedJobPublisher::class) : null,
+                $app->bound(\PeanutAdmin\Modules\Task\Contract\TaskJobRuntime::class) ? $app->make(NotificationOutboxDispatcher::class) : null,
+                $app->make(\PeanutAdmin\Modules\Notification\Infrastructure\Authorization\NotificationAsyncAuthorization::class),
             ),
             RecipientResolver::class => TenantMemberRecipientResolver::class,
             SmsRecipientResolver::class => UnavailableSmsRecipientResolver::class,
@@ -92,8 +95,11 @@ final class ModuleProvider implements ModuleProviderContract, TaskWorkerContribu
             NotificationOutboxDispatcher::class => fn(App $app): NotificationOutboxDispatcher => new NotificationOutboxDispatcher(
                 $app->make(NotificationStore::class),
                 $app->make(TaskJobRuntime::class)->publisher(
-                    new OutboxTaskSubmissionProvider('inbox', $app->make(\PeanutAdmin\Modules\Notification\Infrastructure\Authorization\NotificationAsyncAuthorization::class), $app->make(NotificationTaskWorkerDefinition::class)),
-                    new OutboxTaskSubmissionProvider('sms', $app->make(\PeanutAdmin\Modules\Notification\Infrastructure\Authorization\NotificationAsyncAuthorization::class), $app->make(NotificationTaskWorkerDefinition::class)),
+                    ...array_map(static fn(string $channel) => new OutboxTaskSubmissionProvider(
+                        $channel,
+                        $app->make(\PeanutAdmin\Modules\Notification\Infrastructure\Authorization\NotificationAsyncAuthorization::class),
+                        $app->make(NotificationTaskWorkerDefinition::class),
+                    ), array_keys(ExternalChannels::definitions())),
                 ),
             ),
         ];

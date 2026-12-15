@@ -55,7 +55,7 @@ final readonly class WorkflowLifecycleQueries
         }
         $facts = Db::name('workflow_event')->whereNotNull('notification_fact_json'); // @phpstan-ignore peanut.rawDbQuery (The fact query and its clones preserve the tenant predicate for tenant maintenance.)
         if ($tenantId !== null) { $facts->where('tenant_id', $tenantId); }
-        $pending = (int) (clone $facts)->whereRaw('(notification_outbox_json IS NULL OR JSON_LENGTH(notification_outbox_json)=0)')->count();
+        $pending = (int) (clone $facts)->whereNull('notification_outbox_json')->count();
         $sources = (clone $facts)->fieldRaw("DISTINCT JSON_UNQUOTE(JSON_EXTRACT(notification_fact_json, '$.producer_key')) AS producer_key")->limit(101)->select()->toArray();
         if (count($sources) > 100) { throw WorkflowException::blocked('Workflow notification source capacity exceeded; lifecycle review is required.'); }
         $keys = array_column($sources, 'producer_key');

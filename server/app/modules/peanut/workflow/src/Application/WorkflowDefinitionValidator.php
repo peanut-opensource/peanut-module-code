@@ -13,11 +13,6 @@ final readonly class WorkflowDefinitionValidator
 {
     public function __construct(private WorkflowScenarioProvider $scenarios, private ?\PeanutAdmin\Modules\Task\Contract\TrustedJobPublisher $tasks, private \PeanutAdmin\Kernel\Module\ModuleAvailability $modules, private ?\PeanutAdmin\Modules\Notification\Contract\NotificationProducerRegistry $producers = null) {}
 
-    private static function hasTaskPublisher(?\PeanutAdmin\Modules\Task\Contract\TrustedJobPublisher $tasks): bool
-    {
-        return $tasks !== null;
-    }
-
     public function validate(AuthorizedOperationContext $context, string $module, string $workflow, WorkflowGraph $graph): void
     {
         $scenario = $this->scenarios->scenario($context, $module, $workflow);
@@ -40,15 +35,12 @@ final readonly class WorkflowDefinitionValidator
             }
         }
         if (in_array('workflow.notification', $graph->data['required_capabilities'], true)) {
-            if ($this->producers === null || !self::hasTaskPublisher($this->tasks) || !is_string($scenario['notification']['producer_key'] ?? null)) { throw WorkflowException::unsupported('workflow.notification'); }
+            if ($this->producers === null || !is_string($scenario['notification']['producer_key'] ?? null)) { throw WorkflowException::unsupported('workflow.notification'); }
             try {
-                foreach (['peanut.notification', 'peanut.task'] as $moduleKey) {
-                    $this->modules->assertAvailable(\PeanutAdmin\Kernel\Tenancy\TenantScope::fromTrustedContext($context->tenantContext->tenantId, 'workflow'), $moduleKey, new \DateTimeImmutable('now', new \DateTimeZone('UTC')), true);
-                }
+                $this->modules->assertAvailable(\PeanutAdmin\Kernel\Tenancy\TenantScope::fromTrustedContext($context->tenantContext->tenantId, 'workflow'), 'peanut.notification', new \DateTimeImmutable('now', new \DateTimeZone('UTC')), true);
                 $producer = $this->producers->require($scenario['notification']['producer_key']);
                 if ($producer->resourceKey() !== $graph->data['subject_resource_key']) { throw WorkflowException::unsupported('workflow.notification.producer'); }
-                $this->tasks->assertRegistered($producer->taskType(), $producer->resourceKey(), $producer->operation());
-            } catch (\PeanutAdmin\Kernel\Module\ModuleException|\PeanutAdmin\Modules\Notification\Delivery\Application\NotificationException|\PeanutAdmin\Modules\Task\Job\Application\TaskJobException) {
+            } catch (\PeanutAdmin\Kernel\Module\ModuleException|\PeanutAdmin\Modules\Notification\Delivery\Application\NotificationException) {
                 throw WorkflowException::unsupported('workflow.notification.provider');
             }
         }

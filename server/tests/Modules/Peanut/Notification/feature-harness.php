@@ -5,30 +5,18 @@ declare(strict_types=1);
 $root = dirname(__DIR__, 4);
 require_once $root . '/vendor/autoload.php';
 use PeanutAdmin\Kernel\Auth\TenantContext;
-use PeanutAdmin\Kernel\Auth\ValidatedTenantSession;
-use PeanutAdmin\Kernel\Context\AuthorizationDecision;
 use PeanutAdmin\Kernel\Context\AuthorizedOperationContext;
-use PeanutAdmin\Modules\Notification\Delivery\Application\AttachmentReference;
-use PeanutAdmin\Modules\Notification\Delivery\Application\AttachmentResolver;
 use PeanutAdmin\Modules\Notification\Delivery\Application\NotificationException;
-use PeanutAdmin\Modules\Notification\Delivery\Application\NotificationMessage;
 use PeanutAdmin\Modules\Notification\Delivery\Application\NotificationService;
-use PeanutAdmin\Modules\Notification\Delivery\Application\OutboxRecord;
-use PeanutAdmin\Modules\Notification\Delivery\Application\RecipientResolver;
-use PeanutAdmin\Modules\Notification\Delivery\Application\RecipientSnapshot;
 use PeanutAdmin\Modules\Notification\Delivery\Application\TemplateRenderer;
 use PeanutAdmin\Modules\Notification\Delivery\Database\Schema;
-use PeanutAdmin\Modules\Notification\Delivery\Package;
 use PeanutAdmin\Modules\Notification\Delivery\Persistence\NotificationStore;
-use PeanutAdmin\Modules\Notification\Delivery\Persistence\SmsDispatch;
 use PeanutAdmin\Modules\Notification\Delivery\Sms\LocalDevSmsProvider;
 use PeanutAdmin\Modules\Notification\Delivery\Sms\SmsProvider;
 use PeanutAdmin\Modules\Notification\Delivery\Sms\SmsProviderException;
 use PeanutAdmin\Modules\Notification\Delivery\Sms\SmsReceipt;
 use PeanutAdmin\Modules\Notification\Delivery\Sms\SmsRecipient;
 use PeanutAdmin\Modules\Notification\Delivery\Sms\SmsRecipientResolver;
-use PeanutAdmin\Modules\Notification\Delivery\Task\InboxTaskHandler;
-use PeanutAdmin\Modules\Notification\Delivery\Task\OutboxTaskSubmissionProvider;
 use PeanutAdmin\Modules\Notification\Delivery\Task\SmsTaskHandler;
 use PeanutAdmin\Modules\Task\Contract\JobExecution;
 use PeanutAdmin\Modules\Task\Contract\RetryableTaskException;
@@ -75,8 +63,6 @@ function notificationFeatureCases(
     NotificationStore $repository,
     NotificationService $service,
     AuthorizedOperationContext $manage,
-    \PeanutAdmin\Modules\Notification\Infrastructure\Authorization\NotificationAsyncAuthorization $authorization,
-    \PeanutAdmin\Modules\Task\Contract\TrustedJobPublisher $publisher,
 ): void {
     $read = operation('read', 101, 301, 501);
     expectCode('NOTIFICATION_PERMISSION_DENIED', fn() => $service->publish($read, 'security.alert', [['member_id' => 501, 'variables' => ['code' => 'x']]]), 'permission boundary');
@@ -95,19 +81,15 @@ function notificationFeatureCases(
     $foreign = operation('manage', 202, 302, 502)->tenantContext;
     expectCode('NOTIFICATION_RECIPIENT_UNAVAILABLE', fn() => $resolver->resolve($foreign, 501), 'SMS recipient lookup revalidates actor identity');
     $sequence = 0;
-    $fresh = static function (string $channel = 'sms') use ($pdo, $service, $manage, $repository, &$sequence): JobExecution {
+    $fresh = static function () use ($pdo, $service, $manage, $repository, &$sequence): JobExecution {
         $pdo->exec('DELETE FROM pa_sms_rate_bucket');
         $published = $service->publish($manage, 'security.alert', [['member_id' => 501, 'variables' => ['code' => 'FEATURE-' . ++$sequence]]]);
-        foreach ($published['outbox'] as $outbox) {
-            if ($outbox->channel !== $channel) {
-                continue;
-            }
-            $job = 'job_' . str_pad(dechex($sequence), 32, '0', STR_PAD_LEFT);
-            \think\facade\Db::transaction(fn() => $repository->bindJob(101, $outbox->outboxKey, $job));
-            $lease = static function (): void {};
-            return new JobExecution($job, 101, 1, ['outbox_key' => $outbox->outboxKey], $lease, $lease);
-        }
-        throw new RuntimeException('Missing requested channel');
+        featureSame(['sms'], array_column($published['outbox'], 'channel'), 'mixed publication returns only the SMS outbox');
+        $outbox = $published['outbox'][0];
+        $job = 'job_' . str_pad(dechex($sequence), 32, '0', STR_PAD_LEFT);
+        \think\facade\Db::transaction(fn() => $repository->bindJob(101, $outbox->outboxKey, $job));
+        $lease = static function (): void {};
+        return new JobExecution($job, 101, 1, ['outbox_key' => $outbox->outboxKey], $lease, $lease);
     };
     $failure = static function (JobExecution $execution) use ($pdo): array {
         $statement = $pdo->prepare('SELECT status,last_error_code,provider_receipt_code FROM pa_notification_outbox WHERE outbox_key=?');
@@ -164,11 +146,6 @@ function notificationFeatureCases(
     $fault($execution, 'processing', fn() => $retry('SMS_OUTBOX_PERSISTENCE_FAILED', fn() => $handler->handle($manage, $execution)));
     featureSame('queued', $failure($execution)['status'], 'failed begin rolls back');
 
-    $execution = $fresh('inbox');
-    $inbox = new InboxTaskHandler($repository, $authorization);
-    $fault($execution, 'delivered', fn() => $retry('NOTIFICATION_INBOX_PERSISTENCE_FAILED', fn() => $inbox->handle($manage, $execution)));
-    featureSame('queued', $failure($execution)['status'], 'failed inbox delivery rolls back');
-
     $execution = $fresh();
     $permanent = new SmsTaskHandler($repository, $resolver, new class implements SmsProvider {
         public function key(): string
@@ -188,12 +165,14 @@ function notificationFeatureCases(
     $fault($execution, 'delivered', fn() => $retry('SMS_DELIVERY_COMMIT_UNKNOWN', fn() => $handler->handle($manage, $execution)));
     featureSame('retryable', $failure($execution)['status'], 'unknown delivery state persisted');
     featureSame('SMS_DELIVERY_COMMIT_UNKNOWN', $failure($execution)['last_error_code'], 'unknown delivery error persisted');
+    $accepted = $provider->acceptedCount();
     $handler->handle($manage, $execution);
     featureSame('delivered', $failure($execution)['status'], 'unknown commit recovers through same idempotency key');
+    featureSame($accepted, $provider->acceptedCount(), 'unknown commit recovery does not send twice');
 
     featureSame(6, count(Schema::tableNames()), 'owned delivery table count');
     $schema = implode("\n", array_map(Schema::createSql(...), Schema::tableNames()));
-    foreach (['tenant_id', 'recipient_phone_masked', 'recipient_phone_digest', 'dispatch_job_key', 'pa_sms_rate_bucket'] as $needle) {
+    foreach (['tenant_id', 'inbox_delivered_at', 'recipient_phone_masked', 'recipient_phone_digest', 'dispatch_job_key', 'pa_sms_rate_bucket'] as $needle) {
         featureSame(true, str_contains($schema, $needle), 'schema retains ' . $needle);
     }
     featureSame(false, str_contains($schema, 'phone_e164') || str_contains($schema, 'provider_secret'), 'schema stores no raw phone or secret');

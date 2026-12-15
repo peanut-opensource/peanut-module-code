@@ -197,6 +197,7 @@ trait WorkflowMysqlFixture
             ['workflow_event', 'INSERT'] => ['instance_id', 'sequence_no'],
             ['tenant_audit_event', 'INSERT'] => ['event_type'],
             ['task_job', 'INSERT'] => ['job_key'],
+            ['notification_event', 'INSERT'] => ['message_id', 'event_key'],
             ['workflow_definition', 'UPDATE'] => ['module_key', 'workflow_key', 'revision'],
             ['workflow_instance', 'UPDATE'] => ['instance_key', 'revision'],
             ['workflow_node_execution', 'UPDATE'] => ['node_execution_key', 'revision'],
@@ -564,26 +565,20 @@ final class WorkflowRuntimeTest extends TestCase
         self::assertSame(1, (int) Db::table('test_workflow_action')->count());
     }
 
-    public function testCommittedNotificationFactUsesNativeOutboxAndTaskWithoutReplayDuplicates(): void
+    public function testDecisionAndInboxCommitTogetherWithoutWorkerOrReplayDuplicates(): void
     {
-        $notificationTask = $this->createStub(\PeanutAdmin\Modules\Task\Contract\TaskSubmissionProvider::class);
-        $notificationTask->method('taskType')->willReturn('workflow.inbox');
-        $notificationTask->method('resourceKey')->willReturn('subject.item');
-        $notificationTask->method('operation')->willReturn('approve');
-        $notificationTask->method('build')->willReturnCallback(static fn($context, $input) => new \PeanutAdmin\Modules\Task\Contract\TaskSubmission('notification.inbox', $input));
-        $tasks = $this->nativeTasks($notificationTask);
+        $this->nativeTasks();
         $server = dirname(__DIR__, 6);
         require_once $server . '/app/modules/peanut/notification/database/migrations/20261102000001_initial_notification_schema.php';
         $migration = new \InitialNotificationSchema('testing', 20261102000001, new \think\console\Input([]), new \think\console\Output('buffer'));
         $this->runNativeMigration($migration);
-        $this->pdo->exec("INSERT INTO pa_tenant_session (session_key,tenant_id,account_id,tenant_member_id,client_key,account_security_revision,tenant_security_revision,member_security_revision,issued_at,last_seen_at,idle_expires_at,absolute_expires_at,created_at,updated_at) VALUES ('01J00000000000000000000000',1,111,11,'admin-web',1,1,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'2035-01-01','2035-01-01',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))");
+        require_once $server . '/app/modules/peanut/notification/database/migrations/20261215000001_separate_notification_inbox.php';
+        $this->runNativeMigration(new \SeparateNotificationInbox('testing', 20261215000001, new \think\console\Input([]), new \think\console\Output('buffer')));
+        array_push($this->additionalStateTables, 'notification_message', 'notification_outbox', 'notification_event');
         $producer = $this->createStub(\PeanutAdmin\Modules\Notification\Contract\NotificationProducer::class);
         $producer->method('key')->willReturn('workflow.approved');
         $producer->method('resourceKey')->willReturn('subject.item');
-        $producer->method('operation')->willReturn('approve');
-        $producer->method('taskType')->willReturn('workflow.inbox');
-        $producer->method('handlerKey')->willReturn('notification.inbox');
-        $producer->method('authorize')->willReturnCallback(fn($tenant, $identity) => WorkflowCapabilityCompositionTest::subjectContext($this->context(), $identity->businessKey, 'approve'));
+        $producer->method('authorize')->willReturnCallback(fn($tenant, $identity) => WorkflowCapabilityCompositionTest::subjectContext($this->context(member: 12), $identity->businessKey, 'approve'));
         $producer->method('authorizeRead')->willReturnCallback(fn($tenant, $identity) => WorkflowCapabilityCompositionTest::subjectContext($this->context(), $identity->businessKey));
         $producer->method('publication')->willReturnCallback(function ($context, $identity): array {
             $fact = $this->queries->notificationFact($context, $identity->producerKey, $identity->eventKey, $identity->businessKey);
@@ -595,46 +590,35 @@ final class WorkflowRuntimeTest extends TestCase
         $this->scenarioMetadata['notification'] = ['producer_key' => 'workflow.approved'];
         $graph = WorkflowGraphTest::validGraph(true);
         $graph['required_capabilities'][] = 'workflow.notification';
-        $this->definitions = new WorkflowDefinitionService($this->transactions, $this->scenarios, $this->assignments, new AuditService(), $this->lifecycle, new WorkflowDefinitionValidator($this->scenarios, $tasks, $this->availability, $producers), $this->authorization);
-        $this->commands = new WorkflowCommands($this->transactions, $this->authorization, $this->assignments, $this->scenarios, $this->queries, new AuditService(), $this->lifecycle, tasks: $tasks);
+        $this->definitions = new WorkflowDefinitionService($this->transactions, $this->scenarios, $this->assignments, new AuditService(), $this->lifecycle, new WorkflowDefinitionValidator($this->scenarios, null, $this->availability, $producers), $this->authorization);
         $members = new \PeanutAdmin\Modules\Identity\Membership\Query\ThinkPhpTenantMemberDirectory();
         $store = new \PeanutAdmin\Modules\Notification\Delivery\Persistence\NotificationStore($members);
         $recipients = $this->createStub(\PeanutAdmin\Modules\Notification\Delivery\Application\RecipientResolver::class);
         $recipients->method('snapshot')->willReturn(new \PeanutAdmin\Modules\Notification\Delivery\Application\RecipientSnapshot(11, 111, 'Initiator', null, null));
         $async = new \PeanutAdmin\Modules\Notification\Infrastructure\Authorization\NotificationAsyncAuthorization($this->createStub(\app\common\contract\authorization\AdminAuthorizationQuery::class), $this->createStub(\PeanutAdmin\Modules\Identity\Contract\TenantSessionAccess::class), $members, $store, $producers, $this->availability);
-        $notifications = new \PeanutAdmin\Modules\Notification\Delivery\Application\NotificationService($store, $recipients, null, new \PeanutAdmin\Modules\Notification\Delivery\Application\TemplateRenderer(), $producers, $this->availability, new \PeanutAdmin\Modules\Notification\Delivery\Task\InboxTaskHandler($store, $async), $tasks);
+        $notifications = new \PeanutAdmin\Modules\Notification\Delivery\Application\NotificationService($store, $recipients, null, new \PeanutAdmin\Modules\Notification\Delivery\Application\TemplateRenderer(), $producers, $this->availability, new \PeanutAdmin\Modules\Notification\Delivery\Task\InboxTaskHandler($store, $async));
         $delivery = new \PeanutAdmin\Modules\Workflow\Application\WorkflowNotificationDelivery($this->lifecycle, $this->authorization, $this->transactions, new AuditService(), $notifications);
+        $this->commands = new WorkflowCommands($this->transactions, $this->authorization, $this->assignments, $this->scenarios, $this->queries, new AuditService(), $this->lifecycle, notifications: $delivery);
         $this->publish($graph);
         $instance = $this->start();
         [$item, $request] = $this->request($instance);
-        $approved = $this->commands->decide($this->context(member: 12), $item, $request, 'workflow-approve');
-        self::assertSame(0, (int) Db::name('notification_message')->count());
-        self::assertSame(1, (int) Db::name('workflow_event')->whereNotNull('notification_fact_json')->count());
-        $this->pdo->exec('ALTER TABLE pa_notification_message ADD CONSTRAINT chk_workflow_notification_failure CHECK (1 = 0)');
-        try {
-            $delivery->dispatchCommitted($this->context(), $instance['instance_key']);
-        } finally {
-            $this->pdo->exec('ALTER TABLE pa_notification_message DROP CHECK chk_workflow_notification_failure');
-        }
-        self::assertSame(0, (int) Db::name('notification_message')->count());
+        $decide = fn() => $this->commands->decide($this->context(member: 12), $item, $request, 'workflow-approve');
+        $this->assertRollback('notification_event', 'INSERT', $decide);
+        $approved = $decide();
+        $inbox = $store->inbox(1, 11, 'unread', 1, 20);
+        self::assertSame(1, $inbox['total']);
+        self::assertSame('approve: subject-1', $inbox['items'][0]->body);
+        self::assertSame(0, $store->inbox(1, 12, 'unread', 1, 20)['total']);
+        self::assertSame('[]', Db::name('workflow_event')->whereNotNull('notification_fact_json')->value('notification_outbox_json'));
+        self::assertSame(WorkflowGraph::json($approved), WorkflowGraph::json($decide()));
+        $delivery->dispatchCommitted($this->context(), $instance['instance_key']);
+        self::assertSame(1, (int) Db::name('notification_message')->count());
         self::assertSame(0, (int) Db::name('notification_outbox')->count());
         self::assertSame(0, (int) Db::name('task_job')->count());
-        self::assertSame('NOTIFICATION_DELIVERY_PENDING', Db::name('workflow_event')->whereNotNull('notification_fact_json')->value('notification_last_error'));
-        self::assertSame($approved['revision'], $this->queries->instance($this->context(member: 12), $instance['instance_key'])['revision']);
-        $delivery->dispatchCommitted($this->context(), $instance['instance_key']);
-        self::assertSame(1, (int) Db::name('notification_message')->count());
-        self::assertSame(1, (int) Db::name('notification_outbox')->count());
-        self::assertSame(1, (int) Db::name('task_job')->count());
-        self::assertSame(WorkflowGraph::json($approved), WorkflowGraph::json($this->commands->decide($this->context(member: 12), $item, $request, 'workflow-approve')));
-        $delivery->dispatchCommitted($this->context(), $instance['instance_key']);
-        self::assertSame(1, (int) Db::name('notification_message')->count());
-        self::assertSame(1, (int) Db::name('notification_outbox')->count());
-        self::assertSame(1, (int) Db::name('task_job')->count());
-        self::assertNull(Db::name('workflow_event')->whereNotNull('notification_fact_json')->value('notification_last_error'));
         self::assertFalse($this->pdo->inTransaction());
     }
 
-    private function nativeTasks(?\PeanutAdmin\Modules\Task\Contract\TaskSubmissionProvider $additional = null): \PeanutAdmin\Modules\Task\Contract\TrustedJobPublisher
+    private function nativeTasks(): \PeanutAdmin\Modules\Task\Contract\TrustedJobPublisher
     {
         $server = dirname(__DIR__, 6);
         require_once $server . '/app/modules/peanut/task/database/migrations/20261101010006_initial_task_schema.php';
@@ -649,7 +633,7 @@ final class WorkflowRuntimeTest extends TestCase
         $provider->method('build')->willReturnCallback(static fn($context, $input) => new \PeanutAdmin\Modules\Task\Contract\TaskSubmission('workflow.finalize', $input));
         $operations = $this->createStub(\PeanutAdmin\DataPermission\Catalog\ResourceOperationCatalog::class);
         $operations->method('find')->willReturn(new \PeanutAdmin\DataPermission\Catalog\ResourceOperation(1, 1, 'subject.item', 'peanut.workflow', 'workflow-test', 'tenant', 'finalize', 'write', 'single', 'all', ['subject.item.finalize'], []));
-        return new \PeanutAdmin\Modules\Task\Contract\TrustedJobPublisher(new \PeanutAdmin\Modules\Task\Job\Persistence\TaskJobStore(), new \PeanutAdmin\Modules\Task\Job\Submission\TaskSubmissionRegistry($additional === null ? [$provider] : [$provider, $additional]), new \PeanutAdmin\Kernel\Async\TrustedEnvelopeCodec(str_repeat('w', 32)), $operations, $entitlements);
+        return new \PeanutAdmin\Modules\Task\Contract\TrustedJobPublisher(new \PeanutAdmin\Modules\Task\Job\Persistence\TaskJobStore(), new \PeanutAdmin\Modules\Task\Job\Submission\TaskSubmissionRegistry([$provider]), new \PeanutAdmin\Kernel\Async\TrustedEnvelopeCodec(str_repeat('w', 32)), $operations, $entitlements);
     }
 
     public function testConcurrentHumanTransitionHasExactlyOneWinner(): void

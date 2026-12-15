@@ -358,7 +358,7 @@ class RechargeAdministrationService
         int $adminId,
     ): object {
         return RefundLog::create([
-            'sn' => RefundLog::generateSn(),
+            'sn' => RefundLog::generateSn($context),
             'record_id' => (int) $record->id,
             'user_id' => (int) $order->user_id,
             'handle_id' => $adminId,
@@ -408,6 +408,7 @@ class RechargeAdministrationService
 
         $success = $gatewayError === null;
         $businessMessage = $gatewayError ?? '操作成功';
+        $convergedOutcome = null;
 
         // 渠道请求完成后使用新的短事务锁定本次记录和日志，原子落下业务结果和幂等回执。
         Db::transaction(function () use (
@@ -420,14 +421,31 @@ class RechargeAdministrationService
             $result,
             $idempotency,
             $lease,
-            $success,
-            $businessMessage,
+            &$success,
+            &$businessMessage,
+            &$convergedOutcome,
         ): void {
             $lockedRecord = RefundRecord::where([])->lock(true)->findOrEmpty((int) $record->id);
             $lockedLog = RefundLog::where([])->lock(true)->findOrEmpty((int) $log->id);
             $lockedOrder = RechargeOrder::where([])->lock(true)->findOrEmpty((int) $order->id);
             if ($lockedRecord->isEmpty() || $lockedLog->isEmpty() || $lockedOrder->isEmpty()) {
                 throw BusinessException::conflict('REFUND_RESULT_STATE_INVALID', '退款结果关联数据不存在');
+            }
+
+            // 终态守卫：若后台对账已先将退款收敛为成功或失败，绝不覆写状态或重复回退余额。
+            if (
+                (int) $lockedRecord->refund_status !== RefundEnum::REFUND_ING
+                || (int) $lockedLog->refund_status !== RefundEnum::REFUND_ING
+            ) {
+                $alreadySucceeded = (int) $lockedRecord->refund_status === RefundEnum::REFUND_SUCCESS
+                    && (int) $lockedLog->refund_status === RefundEnum::REFUND_SUCCESS;
+                $success = $alreadySucceeded;
+                $businessMessage = $alreadySucceeded
+                    ? '操作成功'
+                    : ((string) $lockedLog->refund_msg !== '' ? (string) $lockedLog->refund_msg : $businessMessage);
+                $convergedOutcome = $alreadySucceeded ? 'success' : 'error';
+                self::finishRefundIdempotency($idempotency, $lease, $success, $businessMessage);
+                return;
             }
 
             if ($gatewayError !== null) {
@@ -468,6 +486,14 @@ class RechargeAdministrationService
             self::finishRefundIdempotency($idempotency, $lease, $success, $businessMessage);
         });
 
+        if ($convergedOutcome === 'success') {
+            return $businessMessage;
+        }
+        if ($convergedOutcome === 'error') {
+            throw $gatewayFailure instanceof \Throwable
+                ? $gatewayFailure
+                : BusinessException::conflict('REFUND_ALREADY_FAILED', $businessMessage);
+        }
         if ($gatewayFailure instanceof \Throwable) {
             throw $gatewayFailure;
         }

@@ -58,6 +58,27 @@ final class MemberQueryService implements MemberQueries
         return MemberTag::where([])->order('id', 'desc')->select()->toArray();
     }
 
+    public function tagPage(TenantContext $context, array $params): PageResult
+    {
+        $name = $params['name'] ?? '';
+        if (!is_string($name) || mb_strlen($name) > 120) {
+            throw \app\common\exception\BusinessException::invalid('MEMBER_TAG_FILTER_INVALID', '标签名称格式错误');
+        }
+        foreach (['page_no', 'page_size', 'page', 'limit'] as $key) {
+            if (array_key_exists($key, $params) && ((!is_int($params[$key]) && !is_string($params[$key]))
+                || filter_var($params[$key], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false)) {
+                throw \app\common\exception\BusinessException::invalid('MEMBER_TAG_FILTER_INVALID', '分页参数格式错误');
+            }
+        }
+        $query = MemberTag::where([])->order('id', 'desc');
+        if (trim($name) !== '') {
+            $query->whereLike('name', '%' . strtr(trim($name), ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%');
+        }
+        return PaginationInput::from($params)->result($query)->map(
+            static fn($row): array => $row instanceof \think\Model ? $row->toArray() : (array) $row,
+        );
+    }
+
     public function balanceSnapshot(
         AuthenticatedMemberContext|TenantContext|TenantSystemContext $context,
         int $memberId,

@@ -170,7 +170,7 @@ recovery uses diagnostics and does not repeat the Workflow decision.
 
 The development module requires the fixed Core source capability that validates selected `optional_dependencies`. The published Core v5.0.1 source does not yet provide that capability; a local development source must have its real Git identity and independent development lock, without changing the public package identity. Unqualified generated applications must not be described as compatible with the published lock.
 
-Service-task definitions require an available `peanut.task` module and a registered trusted publisher. Notification definitions require the actual Notification producer and Task capabilities; absent capabilities reject publication. No replacement notification implementation is supplied here. Artifact revisions are accessed through the selected scenario's exported query contract.
+Service-task definitions require an available `peanut.task` module and a registered trusted publisher. Notification definitions require the Notification module and a registered, resource-matched producer. Inbox delivery commits with the approval decision; it does not require a Task publisher or a live session after commit. Artifact revisions are accessed through the selected scenario's exported query contract.
 
 The optional `fixture.workflow-business` package contributes only the `receipt` scenario and requires Task for its receipt worker. It is excluded from generated product applications; selecting it in a development source does not enable a tenant or create data.
 

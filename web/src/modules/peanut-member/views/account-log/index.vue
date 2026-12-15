@@ -10,233 +10,140 @@
       <el-alert type="warning" :closable="false" style="margin-bottom: 16px">
         {{ $t('accountLog.alert') }}
       </el-alert>
-      <el-form
-        class="pa-page-filters pa-page-query"
-        :model="formModel"
-        label-position="left"
-        @submit.prevent="search"
-      >
-        <el-form-item
-          prop="user_info"
-          :label="$t('accountLog.form.userInfo')"
-        >
-          <el-input
-            v-model="formModel.user_info"
-            clearable
-            :placeholder="$t('accountLog.form.userInfo.placeholder')"
-            @keyup.enter="search"
-          />
-        </el-form-item>
-        <el-form-item
-          prop="change_type"
-          :label="$t('accountLog.form.changeType')"
-        >
-          <el-select
-            v-model="formModel.change_type"
-            clearable
-            :placeholder="$t('accountLog.form.changeType.placeholder')"
-            style="width: 100%"
-          >
-            <el-option
-              v-for="item in changeTypeOptions"
-              :key="item.value"
-              :label="item.label"
-              :value="item.value"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item
-          class="pa-page-filter-range"
-          prop="timeRange"
-          :label="$t('accountLog.form.time')"
-        >
-          <el-date-picker
-            v-model="formModel.timeRange"
-            type="datetimerange"
-            value-format="YYYY-MM-DD HH:mm:ss"
-            style="width: 100%"
-            clearable
-          />
-        </el-form-item>
-        <el-form-item class="pa-page-filters__actions">
-          <el-space>
-            <el-button type="primary" :icon="Search" @click="search">
-              {{ $t('accountLog.form.search') }}
-            </el-button>
-            <el-button :icon="Refresh" @click="reset">
-              {{ $t('accountLog.form.reset') }}
-            </el-button>
-          </el-space>
-        </el-form-item>
-      </el-form>
-      <el-table
-        v-loading="loading"
-        class="pa-page-table"
-        row-key="id"
-        :data="renderData"
+      <CrudPage
+        v-bind="pageBindings"
+        :filters="filters"
+        :fields="fields"
+        :page-sizes="[15, 30, 50, 100]"
+        column-storage-key="peanut-member-balance-log"
         border
       >
-        <el-table-column
-          prop="account"
-          :label="$t('accountLog.columns.account')"
-          width="125"
-          show-overflow-tooltip
-        />
-        <el-table-column :label="$t('accountLog.columns.nickname')" width="145">
-          <template #default="{ row }">
-            <el-space>
-              <el-avatar :size="40" :src="row.avatar">
-                {{ row.nickname?.slice(0, 1) }}
-              </el-avatar>
-              <span>{{ row.nickname || '-' }}</span>
-            </el-space>
-          </template>
-        </el-table-column>
-        <el-table-column
-          prop="mobile"
-          :label="$t('accountLog.columns.mobile')"
-          width="125"
-        />
-        <el-table-column
-          :label="$t('accountLog.columns.changeAmount')"
-          width="104"
-        >
-          <template #default="{ row }">
-            <span :class="{ 'amount-expense': row.action === 2 }">
-              {{ row.change_amount }}
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column
-          prop="left_amount"
-          :label="$t('accountLog.columns.leftAmount')"
-          width="104"
-        />
-        <el-table-column
-          prop="change_type_desc"
-          :label="$t('accountLog.columns.changeType')"
-          min-width="140"
-          show-overflow-tooltip
-        />
-        <el-table-column
-          prop="source_sn"
-          :label="$t('accountLog.columns.sourceSn')"
-          width="155"
-          show-overflow-tooltip
-        />
-        <el-table-column
-          prop="create_time"
-          :label="$t('accountLog.columns.createTime')"
-          width="165"
-        />
-        <template #empty><el-empty :image-size="64" /></template>
-      </el-table>
-      <div class="pagination-wrapper">
-        <el-pagination
-          :current-page="pagination.current"
-          :page-size="pagination.pageSize"
-          :total="pagination.total"
-          :page-sizes="[15, 30, 50, 100]"
-          layout="total, sizes, prev, pager, next"
-          @current-change="onPageChange"
-          @size-change="onPageSizeChange"
-        />
-      </div>
+        <template #cell-nickname="{ row }">
+          <el-space>
+            <el-avatar :size="40" :src="row.avatar">{{
+              row.nickname?.slice(0, 1)
+            }}</el-avatar>
+            <span>{{ row.nickname || '-' }}</span>
+          </el-space>
+        </template>
+        <template #cell-change_amount="{ row }">
+          <span :class="{ 'amount-expense': row.action === 2 }">{{
+            row.change_amount
+          }}</span>
+        </template>
+      </CrudPage>
     </el-card>
   </PageContent>
 </template>
 
 <script lang="ts" setup>
-  import { ref, reactive } from 'vue';
+  import { computed, ref } from 'vue';
+  import { useI18n } from 'vue-i18n';
   import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
-  import { Refresh, Search } from '@element-plus/icons-vue';
-  import useLoading from '@/hooks/loading';
+  import CrudPage from '@/components/crud/CrudPage.vue';
+  import type { CrudControl } from '@/components/crud/CrudFields.vue';
+  import useCrudTable from '@/hooks/useCrudTable';
   import {
     getAccountLogList,
     getUmChangeType,
     type AccountLogRecord,
-    type AccountLogParams,
   } from '@/modules/peanut-member/api';
 
-  const { loading, setLoading } = useLoading(true);
-  const renderData = ref<AccountLogRecord[]>([]);
-
-  const generateFormModel = () => ({
+  defineOptions({ name: 'FinanceAccountLog' });
+  const { t } = useI18n();
+  const changeTypes = ref<Array<{ label: string; value: string }>>([]);
+  const filters = computed<CrudControl[]>(() => [
+    {
+      key: 'user_info',
+      label: t('accountLog.form.userInfo'),
+      placeholder: t('accountLog.form.userInfo.placeholder'),
+    },
+    {
+      key: 'change_type',
+      label: t('accountLog.form.changeType'),
+      kind: 'select',
+      options: changeTypes.value,
+      placeholder: t('accountLog.form.changeType.placeholder'),
+    },
+    {
+      key: 'timeRange',
+      label: t('accountLog.form.time'),
+      kind: 'datetimerange',
+    },
+  ]);
+  const fields = computed(() => [
+    { key: 'account', label: t('accountLog.columns.account'), width: 125 },
+    { key: 'nickname', label: t('accountLog.columns.nickname'), width: 145 },
+    { key: 'mobile', label: t('accountLog.columns.mobile'), width: 125 },
+    {
+      key: 'change_amount',
+      label: t('accountLog.columns.changeAmount'),
+      width: 104,
+    },
+    {
+      key: 'left_amount',
+      label: t('accountLog.columns.leftAmount'),
+      width: 104,
+    },
+    {
+      key: 'change_type_desc',
+      label: t('accountLog.columns.changeType'),
+      width: 140,
+    },
+    { key: 'source_sn', label: t('accountLog.columns.sourceSn'), width: 155 },
+    {
+      key: 'create_time',
+      label: t('accountLog.columns.createTime'),
+      width: 165,
+    },
+  ]);
+  const initialFilters = {
     user_info: '',
     change_type: '',
     timeRange: [] as string[],
-  });
-  const formModel = ref(generateFormModel());
-
-  const pagination = reactive({
-    current: 1,
-    pageSize: 15,
-    total: 0,
-    showTotal: true,
-    showPageSize: true,
-  });
-
-  const changeTypeOptions = ref<Array<{ label: string; value: string }>>([]);
-
-  const fetchData = async (page = 1) => {
-    setLoading(true);
-    try {
-      const params: AccountLogParams = {
-        user_info: formModel.value.user_info || undefined,
-        change_type: formModel.value.change_type || undefined,
-        page_no: page,
-        page_size: pagination.pageSize,
-      };
-      if (formModel.value.timeRange?.length === 2) {
-        [params.start_time, params.end_time] = formModel.value.timeRange;
+  };
+  const { pageBindings, fetchList } = useCrudTable<
+    AccountLogRecord,
+    typeof initialFilters
+  >({
+    initialFilters,
+    initialPageSize: 15,
+    load: async ({ filters: query, page, pageSize, signal }) => {
+      if (!changeTypes.value.length) {
+        const types = await getUmChangeType(signal);
+        if (!signal.aborted) {
+          changeTypes.value = Object.entries(types.data).map(([value, label]) => ({
+            label,
+            value,
+          }));
+        }
       }
-      const { data } = await getAccountLogList(params);
-      renderData.value = data.lists;
-      pagination.current = data.pageNo;
-      pagination.pageSize = data.pageSize;
-      pagination.total = data.count;
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchChangeTypes = async () => {
-    const { data } = await getUmChangeType();
-    changeTypeOptions.value = Object.entries(data).map(([value, label]) => ({
-      label,
-      value,
-    }));
-  };
-
-  fetchData();
-  fetchChangeTypes();
-
-  const search = () => fetchData(1);
-  const onPageChange = (current: number) => fetchData(current);
-  const onPageSizeChange = (pageSize: number) => {
-    pagination.pageSize = pageSize;
-    fetchData(1);
-  };
-  const reset = () => {
-    formModel.value = generateFormModel();
-    fetchData(1);
-  };
-</script>
-
-<script lang="ts">
-  export default {
-    name: 'FinanceAccountLog',
-  };
+      const { data } = await getAccountLogList(
+        {
+          user_info: query.user_info || undefined,
+          change_type: query.change_type || undefined,
+          start_time: query.timeRange?.[0],
+          end_time: query.timeRange?.[1],
+          page_no: page,
+          page_size: pageSize,
+        },
+        signal
+      );
+      return {
+        items: data.lists,
+        total: data.count,
+        page: data.pageNo,
+        pageSize: data.pageSize,
+      };
+    },
+    errorMessage: (error) =>
+      error instanceof Error ? error.message : String(error),
+  });
+  fetchList();
 </script>
 
 <style scoped lang="less">
   .amount-expense {
     color: var(--el-color-danger);
-  }
-
-  .pagination-wrapper {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 16px;
   }
 </style>

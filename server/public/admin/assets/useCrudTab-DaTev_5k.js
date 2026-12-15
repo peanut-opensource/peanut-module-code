@@ -1,0 +1,1 @@
+import{az as c,bM as n,aJ as s,w as l,bC as v,bD as i,bu as f,e as b,x as d}from"./index-DXhy_0iF.js";function m(t,p){const e=c(n,null),o=e?s(e.currentRoute.value):void 0,a=d(!0),u=b(()=>a.value&&(!e||s(e.currentRoute.value)===o));return l(u,r=>{r||t()},{flush:"sync"}),v(()=>{a.value=!0}),i(()=>{a.value=!1}),f(()=>{a.value=!1,t()}),u}export{m as u};

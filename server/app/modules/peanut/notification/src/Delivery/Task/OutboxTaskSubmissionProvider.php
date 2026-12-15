@@ -19,9 +19,7 @@ final readonly class OutboxTaskSubmissionProvider implements TaskSubmissionProvi
         private \PeanutAdmin\Modules\Notification\Infrastructure\Authorization\NotificationAsyncAuthorization $authorization,
         private NotificationTaskWorkerDefinition $worker,
     ) {
-        if (!in_array($channel, ['inbox', 'sms'], true)) {
-            throw NotificationException::invalid();
-        }
+        ExternalChannels::attempts($channel);
     }
 
     public function taskType(): string
@@ -62,11 +60,11 @@ final readonly class OutboxTaskSubmissionProvider implements TaskSubmissionProvi
             throw NotificationException::invalid();
         }
 
-        $this->authorization->bind($context, $input['outbox_key']);
+        $this->authorization->bind($context, $input['outbox_key'], $this->channel);
         return new TaskSubmission(
             'notification.' . $this->channel,
             ['outbox_key' => $input['outbox_key']],
-            $this->channel === 'sms' ? 6 : 3,
+            ExternalChannels::attempts($this->channel),
         );
     }
 }

@@ -6281,7 +6281,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 查询会员标签 */
+        /** 查询会员标签（无分页参数返回全量数组；指定 page_no 或 page_size 返回分页） */
         get: operations["listMemberTags"];
         put?: never;
         post?: never;
@@ -13344,7 +13344,13 @@ export interface components {
             /** @enum {integer} */
             code: 20000;
             msg: string;
-            data: components["schemas"]["MemberAdminListTag"][];
+            data: components["schemas"]["MemberAdminListTag"][] | components["schemas"]["MemberTagPage"];
+        };
+        MemberTagPage: {
+            lists: components["schemas"]["MemberAdminListTag"][];
+            count: number;
+            pageNo: number;
+            pageSize: number;
         };
         MemberLoginData: {
             token: string;
@@ -13369,6 +13375,20 @@ export interface components {
             channel: string;
             user_money: number;
             balance: number;
+            /** @enum {integer} */
+            status?: 0 | 1;
+            audit_history?: {
+                id: string;
+                occurred_at: string;
+                actor_member_id?: number | null;
+                actor_name?: string | null;
+                before: {
+                    [key: string]: unknown;
+                };
+                after: {
+                    [key: string]: unknown;
+                };
+            }[];
         };
         MemberCenterData: {
             id: number;
@@ -17354,7 +17374,16 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AdminRolePermissionsReplaceRequest"] | components["schemas"]["AdminRoleNodeGrantsReplaceRequest"];
+                "application/json": components["schemas"]["AdminRolePermissionsReplaceRequest"] | components["schemas"]["AdminRoleNodeGrantsReplaceRequest"] | {
+                    /** @enum {boolean} */
+                    development_delta: true;
+                    confirm_sha256?: string;
+                    change_reason?: string;
+                    role_id: number | string;
+                    node_keys?: string[];
+                    api_ids?: string[];
+                    permission_keys?: string[];
+                };
             };
         };
         responses: {
@@ -17368,7 +17397,25 @@ export interface operations {
                         /** @enum {integer} */
                         code: 20000;
                         msg: string;
-                        data: components["schemas"]["AdminRolePermissions"] | components["schemas"]["AdminRoleNodeGrants"];
+                        data: components["schemas"]["AdminRolePermissions"] | components["schemas"]["AdminRoleNodeGrants"] | {
+                            /** @enum {string} */
+                            kind: "plan_menu" | "role_direct" | "role_legacy";
+                            tenant_id: number;
+                            target_id: number;
+                            target_key: string;
+                            revision: number;
+                            missing: {
+                                [key: string]: string[];
+                            };
+                            unavailable: {
+                                [key: string]: string[];
+                            };
+                            next: {
+                                [key: string]: string[];
+                            };
+                            confirm_sha256: string;
+                            applied: boolean;
+                        };
                     };
                 };
             };
@@ -21583,7 +21630,15 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TenantPlanUpdate"] | components["schemas"]["TenantPlanMenusWrite"];
+                "application/json": components["schemas"]["TenantPlanUpdate"] | components["schemas"]["TenantPlanMenusWrite"] | {
+                    /** @enum {boolean} */
+                    development_delta: true;
+                    confirm_sha256?: string;
+                    change_reason?: string;
+                    id: number;
+                    tenant_id: number;
+                    menu_ids: number[];
+                };
             };
         };
         responses: {
@@ -21597,7 +21652,25 @@ export interface operations {
                         /** @enum {integer} */
                         code: 20000;
                         msg: string;
-                        data: components["schemas"]["TenantPlan"] | components["schemas"]["TenantPlanMenus"];
+                        data: components["schemas"]["TenantPlan"] | components["schemas"]["TenantPlanMenus"] | {
+                            /** @enum {string} */
+                            kind: "plan_menu" | "role_direct" | "role_legacy";
+                            tenant_id: number;
+                            target_id: number;
+                            target_key: string;
+                            revision: number;
+                            missing: {
+                                [key: string]: string[];
+                            };
+                            unavailable: {
+                                [key: string]: string[];
+                            };
+                            next: {
+                                [key: string]: string[];
+                            };
+                            confirm_sha256: string;
+                            applied: boolean;
+                        };
                     };
                 };
             };
@@ -28322,14 +28395,18 @@ export interface operations {
     };
     listMemberTags: {
         parameters: {
-            query?: never;
+            query?: {
+                page_no?: components["parameters"]["PageNo"];
+                page_size?: components["parameters"]["PageSize"];
+                name?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description 查询会员标签成功 */
+            /** @description 查询会员标签（无分页参数返回全量数组；指定 page_no 或 page_size 返回分页）成功 */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -28338,6 +28415,7 @@ export interface operations {
                     "application/json": components["schemas"]["MemberTagListResponse"];
                 };
             };
+            400: components["responses"]["ErrorResponse"];
             401: components["responses"]["ErrorResponse"];
             403: components["responses"]["ErrorResponse"];
         };

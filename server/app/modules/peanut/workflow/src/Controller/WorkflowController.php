@@ -135,9 +135,7 @@ final class WorkflowController extends BaseAdminController
     {
         return $this->respond(function () use ($key, $method, $operation): array {
             $context = $this->context('task.' . $operation, $operation);
-            $result = $this->commands->$method($context, $key, $this->request->post(), $this->idempotency());
-            $this->notifications->dispatchCommitted($context, $result['instance_key'], $result['event_cursor']);
-            return $result;
+            return $this->commands->$method($context, $key, $this->request->post(), $this->idempotency());
         });
     }
     private function instanceAction(string $key, string $method, string $permission): Json

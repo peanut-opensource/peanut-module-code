@@ -53,6 +53,7 @@ function memberTenantRun(TenantContext $context, callable $callback): mixed
 function createMemberTenantSchema(PDO $pdo): void
 {
     IdentityMysqlFixture::install($pdo, [
+        dirname(__DIR__, 2) . '/app/modules/peanut/settings/database/migrations',
         dirname(__DIR__, 2) . '/app/modules/peanut/member/database/migrations',
     ]);
 }

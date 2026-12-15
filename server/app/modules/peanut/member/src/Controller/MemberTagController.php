@@ -6,6 +6,7 @@ namespace PeanutAdmin\Modules\Member\Controller;
 
 use app\adminapi\controller\BaseAdminController;
 use app\common\traits\CrudTrait;
+use app\common\http\PageResult;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Modules\Member\Contract\MemberAdministration;
 use PeanutAdmin\Modules\Member\Validation\MemberTagValidate;
@@ -55,8 +56,11 @@ class MemberTagController extends BaseAdminController
         return $this->validateCrudInput($context, $scene, $params);
     }
 
-    protected function performLists(mixed $context, array $params): array
+    protected function performLists(mixed $context, array $params): PageResult|array
     {
+        if (array_key_exists('page_no', $params) || array_key_exists('page_size', $params)) {
+            return $this->members->tagPage($params);
+        }
         return $this->members->tags();
     }
 

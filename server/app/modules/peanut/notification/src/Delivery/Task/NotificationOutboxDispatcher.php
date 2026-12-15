@@ -9,6 +9,7 @@ use think\facade\Db;
 use PeanutAdmin\Modules\Notification\Delivery\Application\NotificationException;
 use PeanutAdmin\Modules\Notification\Delivery\Package;
 use PeanutAdmin\Modules\Notification\Delivery\Persistence\NotificationStore;
+use PeanutAdmin\Modules\Notification\Delivery\Application\OutboxRecord;
 use PeanutAdmin\Modules\Task\Contract\JobRecord;
 use PeanutAdmin\Modules\Task\Contract\TrustedJobPublisher;
 
@@ -33,5 +34,17 @@ final readonly class NotificationOutboxDispatcher
             $this->repository->bindJob($context->tenantContext->tenantId, $outboxKey, $job->jobKey);
             return $job;
         });
+    }
+
+    /** Called while the authorized recovery transaction holds the original binding. */
+    public function replace(AuthorizedOperationContext $context, OutboxRecord $outbox, JobRecord $original): void
+    {
+        $job = $this->publisher->publish(
+            $context,
+            'notification.' . $outbox->channel . '.dispatch',
+            ['outbox_key' => $outbox->outboxKey],
+            'notification-recovery:' . hash('sha256', $original->jobKey . ':' . $original->revision),
+        );
+        $this->repository->replaceJob($context->tenantContext->tenantId, $outbox->outboxKey, $original->jobKey, $job->jobKey);
     }
 }

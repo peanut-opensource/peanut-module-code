@@ -69,6 +69,12 @@ final readonly class RoleAdminService
         return ['items' => array_values($items), 'total' => $total];
     }
 
+    /** Bounded candidate lookup; the existing native writer still revalidates every key. */
+    public function assignableDevelopmentPermissionKeys(int $tenantId, array $keys): array
+    {
+        return array_column($this->assignablePermissions($tenantId, $keys), 'key');
+    }
+
     /** @return array<string, mixed> */
     public function create(TenantContext $actor, string $key, string $name, ?string $description): array
     {

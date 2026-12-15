@@ -89,6 +89,7 @@ final class Provider implements TaskSubmissionProvider, TaskWorkerDefinition, Ta
     public bool $allowed = true;
     public ?string $currentResource = null;
     public ?Closure $beforeFinalFence = null;
+    public array $allowedTenants = [1];
 
     public function __construct(
         private string $resource = self::RESOURCE,
@@ -135,13 +136,14 @@ final class Provider implements TaskSubmissionProvider, TaskWorkerDefinition, Ta
     {
         ++$this->authorizationCalls;
         $targets = array_map(static fn(RequestedTargetSet $set): array => $set->toArray(), $envelope->requestedTargets);
-        if (!$this->allowed || $envelope->tenantId !== 1 || $envelope->accountId !== 101 || $envelope->memberId !== 11
+        if (!$this->allowed || !in_array($envelope->tenantId, $this->allowedTenants, true)
+            || $envelope->accountId !== 100 + $envelope->tenantId || $envelope->memberId !== 10 + $envelope->tenantId
             || $envelope->resourceKey !== $this->resource || $envelope->operation !== $this->op
             || $targets !== [(new RequestedTargetSet($this->resource, ['71']))->toArray()]) {
             throw new AuthException('SYNTHETIC_TASK_SCOPE_DENIED', 403);
         }
         // A case-different current authorization is negative input to the real JobAuthorizationFence.
-        return context($this->currentResource ?? $this->resource, $this->op, targetResource: $this->resource);
+        return context($this->currentResource ?? $this->resource, $this->op, tenant: $envelope->tenantId, targetResource: $this->resource);
     }
 
     public function handle(AuthorizedOperationContext $context, JobExecution $execution): void
@@ -176,6 +178,10 @@ final class Fixture
         }
         $this->app = new App($directory . '/');
         \think\Container::setInstance($this->app);
+        $this->app->config->set(['stores' => ['file' => [
+            'type' => \think\cache\driver\File::class,
+            'path' => $directory . '/cache/',
+        ]]], 'cache');
         $this->db = new DbManager();
         $this->db->setConfig(['default' => 'taskkey007', 'connections' => ['taskkey007' => [
             'type' => Sqlite::class, 'database' => ':memory:', 'prefix' => 'pa_',

@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Payment\Model;
 
+use PeanutAdmin\Kernel\Sequence\BusinessNumberRule;
+use PeanutAdmin\Modules\Settings\Contract\TenantBusinessNumbers;
+use PeanutAdmin\Kernel\Auth\TenantContext;
+use PeanutAdmin\Kernel\Context\TenantSystemContext;
 use app\common\model\TenantOwnedModel;
 
 /**
@@ -19,13 +23,13 @@ class RefundLog extends TenantOwnedModel
 {
     protected $name = 'refund_log';
 
-    /** Provider request identity remains globally unique across Tenants. */
-    public static function generateSn(): string
+    /** The log has a global unique index. Even a 19-digit tenant ID fits in 32 characters. */
+    public static function generateSn(TenantContext|TenantSystemContext $context): string
     {
-        do {
-            $sn = date('YmdHis') . str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        } while (self::where('sn', $sn)->count() > 0);
-
-        return $sn;
+        return TenantBusinessNumbers::next(
+            $context,
+            'payment.refund.log',
+            new BusinessNumberRule('R' . $context->tenantId . '-', '', 11, 'never'),
+        );
     }
 }

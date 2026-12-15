@@ -1,5 +1,7 @@
 # Identity：正式能力复用
 
+开发测试授权辅助入口配套 Scaffold 5.1.42 或更新兼容版本；旧宿主不会自动获得该入口。
+
 `peanut.identity` 是必需核心模块，账号、员工成员、组织、角色、会话和安全审计由它维护；客户档案属于 Member。正式 PHP 导出以 [`module.json`](module.json) 的 `contracts.exports` 为准，容器绑定由 [`ModuleProvider`](src/ModuleProvider.php) 登记。消费者声明模块依赖并构造注入公开合同，不读取 Identity 私表或持久化 Model。
 
 ## 平台角色迁移等价性审计
