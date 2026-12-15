@@ -358,7 +358,7 @@ class RechargeAdministrationService
         int $adminId,
     ): object {
         return RefundLog::create([
-            'sn' => RefundLog::generateSn(),
+            'sn' => RefundLog::generateSn($context),
             'record_id' => (int) $record->id,
             'user_id' => (int) $order->user_id,
             'handle_id' => $adminId,

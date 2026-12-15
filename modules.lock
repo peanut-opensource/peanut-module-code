@@ -1098,7 +1098,7 @@
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "fc2dd1b4836651b966d23eb6f5f919bae3aeee78aa2128437c8d433f16a1f0ed"
+                "sha256": "a4c87f6346a0ca4239345c30ef8f8d35fb83984111358314c2302847da794c61"
             },
             "trust": {
                 "channel": "bundled",
@@ -1200,7 +1200,7 @@
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "bd8401a6117fe64590628be4b7d9436137aac0ebb634951f0cdb791c2f3d221e"
+                "sha256": "ead5f21b7016c759bcbf3a3948c76d18e26f6ef4b4bc20539710ee641361268f"
             },
             "trust": {
                 "channel": "bundled",
@@ -1462,7 +1462,7 @@
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "0d6cdfe1320b81e642ddc6c61f176ae01bb6304d516f11739580a0cfed259039"
+                "sha256": "af7ec45a9ffc52b96d6b0e9eac74b3621e95deb2c3a72da3c1cad6de1a3b66d3"
             },
             "trust": {
                 "channel": "bundled",
@@ -1728,7 +1728,7 @@
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "6256054e9b5edd1143f6fb634b5869f0f281bcf4a1f59ccc5d291a8c2046dab4"
+                "sha256": "147bf84d2a5770cb85b2802b4a9b20c26fbd51207cd0d26349f31c89685dc1a0"
             },
             "trust": {
                 "channel": "bundled",
@@ -1794,7 +1794,7 @@
                 }
             ],
             "manifest": "server/app/modules/peanut/settings/module.json",
-            "manifest_sha256": "43bd8d82d4f79102251a2e4a54607303870eb479c89e8a51fc4da9b1e96dc40a"
+            "manifest_sha256": "9c6bfd7f4744a7125e6b12a3e01e9c9f9287b3a75a051f480a4d04a8ae6d2425"
         },
         {
             "key": "peanut.task",
@@ -1802,7 +1802,7 @@
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "221f1c03e38224abd6f4cf050cdfcd0fe0b1c3f0f25641546a363af48b8af1ba"
+                "sha256": "f4abe1ae3fa15ee704633c5d64a258b9ce9e437a8d9e4b0000064bd6c8e97351"
             },
             "trust": {
                 "channel": "bundled",
@@ -1872,7 +1872,7 @@
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "1e3497adb79c06dbb614f8fe0159c16c228e30a63ed65534f5855dcf5210afc4"
+                "sha256": "f3f8ac66bfa39285175fe810d708bd8661c135e37b79b4b808fc351449983994"
             },
             "trust": {
                 "channel": "bundled",

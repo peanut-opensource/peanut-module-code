@@ -197,3 +197,17 @@ protected const CRUD_WRITABLE_FIELDS = [
 平台 HTTP 卸载沿已有 Ops 队列交给 CLI，提交后按任务状态确认结果。正常退役先将目标后端和客户端源码移入现有 quarantine，再撤销目标自己引入的 Composer require/path repository、开发 metapackage 及精确 workspace 路径；宿主依赖、其他模块节点和共享 workspace glob 保留，目标源码已不再被 glob 匹配。原生 Composer、pnpm/npm 更新锁和安装结果，重建受影响客户端并刷新编译登记后才完成退役。失败保留原确认计划和 quarantine 声明，沿同一入口继续，不重建业务数据。锁外但已有安装记录的旧模块，可从原 canonical 插件与模块声明停用、退役；不为清理而加入当前运行锁或激活其旧依赖。
 
 模块在 module.json 的 `database.owned_tables` 声明自有表，以 `backend.migrations: "database/migrations"` 声明自己的 ThinkPHP 原生迁移。安装和升级按目标模块及其强依赖收集迁移，沿用原生数字顺序、执行器和单一账本；宿主尚未应用的迁移先由宿主原生入口处理。薄模板首次创建时不携带官方模块作者源码且 `modules.lock` 为空；应用按宿主版本化组合清单选择 mandatory/default/optional 根模块，由 CLI 与原生入口准备源码和依赖闭包后再安装迁移。已有表由其初始迁移核对并保留数据，不通过补写账本伪造执行。停用、卸载保留表、设置值、附件及迁移历史；清除业务数据需要单独明确授权。模块声明目录与必需静态默认由所属模块安装处理，租户级必需数据由真实租户初始化处理；应用组合初始化基础套餐与当前许可证，不以包安装成功代替租户权益或成员角色授权。
+
+### 租户业务编号
+
+依赖 peanut.settings（持有 pa_business_sequence），在业务写入的同一数据库事务内调用：
+
+```php
+use PeanutAdmin\Kernel\Sequence\BusinessNumberRule;
+use PeanutAdmin\Modules\Settings\Contract\TenantBusinessNumbers;
+
+$sn = TenantBusinessNumbers::next($context, 'purchase.order',
+    new BusinessNumberRule('PO-', 'Ymd-', 4, 'day')); // PO-20261215-0001
+```
+
+只传可信租户上下文；使用稳定且独立的业务键。按应用时区 day/month/year/never 计数，日期必须能区分重置周期。溢出抛异常，不循环。回滚时计数也回滚，提交前不要将号码发往外部。单独调用会提交一次分配，不能保证后续业务失败时无空号。仍须保留业务唯一索引；跨租户全局唯一场景在前缀带租户标识。历史流水不改，新余额流水为 B + 年月日 + 11 位序号，退款日志为 R + 租户 ID + 连字符 + 11 位序号，不改变网关退款单号。

@@ -31,6 +31,7 @@
   },
   "database": {
     "owned_tables": [
+      "pa_business_sequence",
       "pa_setting_definition",
       "pa_setting_deployment_value",
       "pa_setting_tenant_value",
@@ -40,6 +41,7 @@
   },
   "contracts": {
     "exports": [
+      "PeanutAdmin\\Modules\\Settings\\Contract\\TenantBusinessNumbers",
       "PeanutAdmin\\Modules\\Settings\\Contract\\TenantSettingsCommands",
       "PeanutAdmin\\Modules\\Settings\\Contract\\TenantSettingsQuery",
       "PeanutAdmin\\Modules\\Settings\\Contract\\TenantApplicationSettings",

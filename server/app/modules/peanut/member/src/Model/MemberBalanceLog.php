@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Member\Model;
 
+use PeanutAdmin\Kernel\Sequence\BusinessNumberRule;
+use PeanutAdmin\Modules\Settings\Contract\TenantBusinessNumbers;
 use app\common\model\TenantOwnedModel;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Kernel\Context\TenantSystemContext;
@@ -16,13 +18,8 @@ class MemberBalanceLog extends TenantOwnedModel
     protected $name = 'member_balance_log';
     protected $deleteTime = 'delete_time';
 
-    /** 生成 20 位数字流水号。 */
     public static function generateSn(TenantContext|TenantSystemContext $context): string
     {
-        do {
-            $sn = date('YmdHis') . str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        } while (MemberBalanceLog::where([])->withTrashed()->where('sn', $sn)->count() > 0);
-
-        return $sn;
+        return TenantBusinessNumbers::next($context, 'member.balance', new BusinessNumberRule('B', 'Ymd', 11, 'day'));
     }
 }
