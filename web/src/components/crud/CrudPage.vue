@@ -2,18 +2,18 @@
   <section class="crud-page">
     <div v-if="$slots.search || (filters?.length && filterModel)" class="crud-page__search pa-page-query">
       <div v-show="searchExpanded" class="crud-page__search-fields">
-        <el-form
+        <div
           v-if="filters?.length && filterModel"
-          class="pa-page-filters"
-          :model="filterModel"
           @submit.prevent="$emit('search')"
         >
-          <CrudFields
-            :fields="filters"
-            :model="filterModel"
-            :search="() => $emit('search')"
-          />
-        </el-form>
+          <el-form class="pa-page-filters" :model="filterModel">
+            <CrudFields
+              :fields="filters"
+              :model="filterModel"
+              :search="() => $emit('search')"
+            />
+          </el-form>
+        </div>
         <slot name="search" />
       </div>
       <div v-if="!hideSearchActions" class="crud-page__search-actions">
@@ -215,7 +215,10 @@
       </el-table-column>
       <slot name="columns" />
       <template #empty>
-        <slot name="empty"><el-empty :image-size="64" /></slot>
+        <slot name="empty">
+          <span v-if="loading">正在加载</span>
+          <el-empty v-else :image-size="64" description="暂无数据" />
+        </slot>
       </template>
       <slot />
     </el-table>

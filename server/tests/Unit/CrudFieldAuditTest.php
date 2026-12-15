@@ -45,6 +45,8 @@ final class CrudFieldAuditTest extends TestCase
         $database->exec(<<<'SQL'
             CREATE TABLE pa_crud_audit_fixture (id INTEGER PRIMARY KEY, tenant_id INTEGER, label TEXT, email TEXT, secret TEXT);
             INSERT INTO pa_crud_audit_fixture VALUES (42, 1, 'old', 'old@example.test', 'old-secret'), (43, 2, 'other', '', '');
+            CREATE TABLE pa_tenant_member (id INTEGER, tenant_id INTEGER, display_name TEXT);
+            INSERT INTO pa_tenant_member VALUES (3,1,'Operator Alice'),(3,2,'Foreign name');
             CREATE TABLE pa_tenant_audit_event (id INTEGER PRIMARY KEY AUTOINCREMENT, tenant_id INTEGER, event_type TEXT, action TEXT, outcome TEXT, reason_code TEXT, actor_tenant_id INTEGER, actor_tenant_member_id INTEGER, actor_account_id INTEGER, actor_platform_operator_id INTEGER, actor_type TEXT, target_resource_type TEXT COLLATE NOCASE, target_resource_id TEXT COLLATE NOCASE, boundary_target_type TEXT, boundary_target_id TEXT, target_count INTEGER, target_set_digest TEXT, authorization_basis_json TEXT, request_id TEXT, operation_id TEXT, ip_address TEXT, user_agent_hash TEXT, before_json TEXT, after_json TEXT, metadata_json TEXT, occurred_at TEXT);
             SQL);
         $service = new class extends AbstractCrudService {
@@ -89,6 +91,8 @@ final class CrudFieldAuditTest extends TestCase
         ]);
         $history = $service->detail($context, 42)['audit_history'];
         self::assertCount(1, $history);
+        self::assertSame(3, $history[0]['actor_member_id']);
+        self::assertSame('Operator Alice', $history[0]['actor_name']);
         self::assertSame(['label' => 'old', 'secret' => '******'], $history[0]['before']);
         self::assertSame(['label' => 'new', 'secret' => '******'], $history[0]['after']);
 
