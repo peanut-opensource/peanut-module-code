@@ -292,10 +292,18 @@ final class FileAdministrationService implements FileAdministration
                 $this->storage->delete($tenantId, $fileKey);
                 $storageDeleted++;
             } catch (\Throwable $e) {
+                $restored = File::withTrashed()
+                    ->where('id', $fileId)
+                    ->where('delete_time', $now)
+                    ->update(['delete_time' => null]);
+                if ($restored > 0) {
+                    $deleted--;
+                }
                 \think\facade\Log::warning('FILE_STORAGE_DELETE_DEFERRED', [
                     'tenant_id' => $tenantId,
                     'file_id' => $fileId,
                     'file_key' => $fileKey,
+                    'restored' => $restored > 0,
                     'error' => $e->getMessage(),
                 ]);
             }
@@ -388,6 +396,10 @@ final class FileAdministrationService implements FileAdministration
         $fileResult = $fileIds === []
             ? ['files_deleted' => 0, 'storage_deleted' => 0]
             : $this->delete($fileIds);
+
+        if ($fileIds !== [] && $fileResult['files_deleted'] < count($fileIds)) {
+            throw new \RuntimeException('部分素材外部存储删除失败，已恢复对应素材，请重试');
+        }
 
         Db::transaction(function () use ($categoryIds): void {
             $query = FileCate::where([])->whereIn('id', $categoryIds);
