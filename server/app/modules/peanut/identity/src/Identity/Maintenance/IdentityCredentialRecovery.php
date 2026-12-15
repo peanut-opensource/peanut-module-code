@@ -26,7 +26,7 @@ use RuntimeException;
 use think\db\Raw;
 use think\facade\Db;
 
-/** Local credential maintenance; initial and current shared identities have separate admission contracts. */
+/** Local credential maintenance under initial-grant or current-account admission. */
 final readonly class IdentityCredentialRecovery
 {
     public const TENANT_OWNER_ACTOR = 'peanut.identity.credential-recovery.tenant-owner';
@@ -198,53 +198,125 @@ final readonly class IdentityCredentialRecovery
         callable $nativeGuard,
     ): array {
         $this->assertCurrentSharedContexts($tenant, $platform);
+        return $this->recoverCurrentAccount($tenant, $platform, $newPassword, $plan, $nativeGuard);
+    }
+
+    public function inspectCurrentDistinctAccount(
+        TenantSystemContext|PlatformSystemContext $context,
+        int $subjectId,
+        int $accountId,
+        int $credentialId,
+    ): array {
+        $this->assertCurrentDistinctContext($context);
+        return $this->currentDistinctSnapshot($context, $subjectId, $accountId, $credentialId, false);
+    }
+
+    public function recoverCurrentDistinctAccount(
+        TenantSystemContext|PlatformSystemContext $context,
+        #[SensitiveParameter] string $newPassword,
+        array $plan,
+        callable $nativeGuard,
+    ): array {
+        $this->assertCurrentDistinctContext($context);
+        return $this->recoverCurrentAccount(
+            $context instanceof TenantSystemContext ? $context : null,
+            $context instanceof PlatformSystemContext ? $context : null,
+            $newPassword,
+            $plan,
+            $nativeGuard,
+        );
+    }
+
+    private function recoverCurrentAccount(
+        ?TenantSystemContext $tenant,
+        ?PlatformSystemContext $platform,
+        #[SensitiveParameter] string $newPassword,
+        array $plan,
+        callable $nativeGuard,
+    ): array {
+        $context = $tenant ?? $platform;
+        $shared = $tenant !== null && $platform !== null;
+        $surface = $shared ? 'current-shared' : ($tenant !== null ? 'tenant-owner' : 'platform-operator');
+        $mode = $shared ? 'current-existing-shared' : 'current-existing-distinct';
+        $planStatus = $shared ? 'approved' : 'prepared';
+        $surfaces = $shared ? ['tenant', 'platform'] : [$tenant !== null ? 'tenant' : 'platform'];
+        $protocol = $shared ? 'peanut.current-shared-credential-maintenance.v1' : 'peanut.current-distinct-credential-maintenance.v1';
         $origin = $plan['caller_origin'] ?? [];
         $before = $plan['snapshot'] ?? null;
-        if (($plan['protocol'] ?? null) !== 'peanut.current-shared-credential-maintenance.v1'
-            || ($plan['mode'] ?? null) !== 'current-existing-shared' || ($plan['status'] ?? null) !== 'approved'
+        if (($plan['protocol'] ?? null) !== $protocol || ($plan['mode'] ?? null) !== $mode
+            || ($plan['status'] ?? null) !== $planStatus
             || ($origin['kind'] ?? null) !== 'local-cli' || ($origin['uid'] ?? null) !== posix_geteuid()
             || ($origin['username'] ?? null) !== (posix_getpwuid(posix_geteuid())['name'] ?? null)
             || !is_array($before) || ($before['eligible'] ?? null) !== true
-            || !is_array($before['affected_tenant_ids'] ?? null) || $before['affected_tenant_ids'] === []
-            || ($before['tenant_id'] ?? null) !== $tenant->tenantId
-            || ($plan['operation_id'] ?? null) !== $tenant->operationId || $tenant->operationId !== $platform->operationId
-            || preg_match('/\A[a-z0-9][a-z0-9._-]{0,63}\z/D', $tenant->operationId) !== 1
+            || !is_array($before['affected_tenant_ids'] ?? null)
+            || ($before['tenant_id'] ?? null) !== $tenant?->tenantId
+            || ($plan['operation_id'] ?? null) !== $context->operationId
+            || preg_match('/\A[a-z0-9][a-z0-9._-]{0,63}\z/D', $context->operationId) !== 1
             || !is_string($plan['plan_sha256'] ?? null) || preg_match('/\A[a-f0-9]{64}\z/D', $plan['plan_sha256']) !== 1
             || !is_string($plan['approval_ref'] ?? null) || $plan['approval_ref'] === ''
             || !is_string($plan['password_ref'] ?? null) || !str_starts_with($plan['password_ref'], 'server/private/credentials/')) {
             throw new RuntimeException('IDENTITY_CURRENT_RECOVERY_PLAN_INVALID');
         }
+        if (!$shared && (($plan['target'] ?? null) !== $surface || ($before['target'] ?? null) !== $surface
+            || !is_int($plan['subject_id'] ?? null) || $plan['subject_id'] !== ($before['subject_id'] ?? null))) {
+            throw new RuntimeException('IDENTITY_CURRENT_RECOVERY_PLAN_INVALID');
+        }
+
         $nativeGuard();
-        $operation = $plan['operation_id'];
-        $metadata = ['mode' => 'current-existing-shared', 'approval_ref' => $plan['approval_ref'],
+        $operation = $context->operationId;
+        $affectedTenantIds = $before['affected_tenant_ids'];
+        $metadata = ['mode' => $mode, 'approval_ref' => $plan['approval_ref'],
             'operation_id' => $operation, 'password_ref' => $plan['password_ref'], 'caller_origin' => $origin,
-            'plan_sha256' => $plan['plan_sha256'],
-            'affected_surfaces' => ['tenant', 'platform'], 'affected_tenant_ids' => $before['affected_tenant_ids']];
+            'plan_sha256' => $plan['plan_sha256'], 'affected_surfaces' => $surfaces, 'affected_tenant_ids' => $affectedTenantIds];
+        if (!$shared) {
+            $metadata += ['target' => $surface, 'subject_id' => $plan['subject_id']];
+        }
+        $readLockedSnapshot = fn (): array => $shared
+            ? $this->currentSharedSnapshot($tenant->tenantId, $before['account_id'], $before['credential_id'], true)
+            : $this->currentDistinctSnapshot($context, $plan['subject_id'], $before['account_id'], $before['credential_id'], true);
+
         return $this->recover(
-            'current-shared', $before['account_id'], $before['credential_id'], $newPassword,
+            $surface, $before['account_id'], $before['credential_id'], $newPassword,
             $operation, $operation, $plan['approval_ref'], $origin['username'], $plan['password_ref'],
-            function () use ($nativeGuard, $before): array {
+            function () use ($nativeGuard, $before, $readLockedSnapshot): array {
                 $nativeGuard();
-                $current = $this->currentSharedSnapshot($before['tenant_id'], $before['account_id'], $before['credential_id'], true);
-                self::assertCurrentSharedSnapshot($before, $current, false);
+                $current = $readLockedSnapshot();
+                self::assertCurrentSnapshot($before, $current, false);
                 return $current;
             },
-            function (array $old, array $after, array $revoked) use ($tenant, $platform, $metadata, $operation, $nativeGuard): void {
-                $current = $this->currentSharedSnapshot($old['tenant_id'], $old['account_id'], $old['credential_id'], true);
-                self::assertCurrentSharedSnapshot($old, $current, true);
+            function (array $old, array $after, array $revoked) use (
+                $tenant, $platform, $metadata, $operation, $nativeGuard, $readLockedSnapshot, $surfaces, $affectedTenantIds,
+            ): void {
+                self::assertCurrentSnapshot($old, $readLockedSnapshot(), true);
                 $beforeJson = $this->json($old);
                 $afterJson = $this->json($after + ['revoked' => $revoked, 'failed_attempts' => 0,
-                    'affected_surfaces' => ['tenant', 'platform'], 'affected_tenant_ids' => $old['affected_tenant_ids']]);
-                $this->audit->appendTenantEvent($old['tenant_id'], 'identity.credential.recovered', self::TENANT_OWNER_OPERATION,
-                    'success', null, $old['tenant_id'], null, null, null, 'tenant_system', 'credential',
-                    (string) $old['credential_id'], null, null, 1, null, $this->json($metadata), $operation, $operation,
-                    null, null, $beforeJson, $afterJson, $this->json($metadata + ['actor_key' => $tenant->actorKey]));
-                $this->audit->appendPlatformEvent('identity.credential.recovered', self::PLATFORM_OPERATOR_OPERATION,
-                    'success', null, null, null, 'credential', (string) $old['credential_id'], $operation, $operation,
-                    null, null, $beforeJson, $afterJson, $this->json($metadata + ['actor_key' => $platform->actorKey]));
+                    'affected_surfaces' => $surfaces, 'affected_tenant_ids' => $affectedTenantIds]);
+                if ($tenant !== null) {
+                    $this->audit->appendTenantEvent($tenant->tenantId, 'identity.credential.recovered', self::TENANT_OWNER_OPERATION,
+                        'success', null, $tenant->tenantId, null, null, null, 'tenant_system', 'credential',
+                        (string) $old['credential_id'], null, null, 1, null, $this->json($metadata), $operation, $operation,
+                        null, null, $beforeJson, $afterJson, $this->json($metadata + ['actor_key' => $tenant->actorKey]));
+                }
+                if ($platform !== null) {
+                    $this->audit->appendPlatformEvent('identity.credential.recovered', self::PLATFORM_OPERATOR_OPERATION,
+                        'success', null, null, null, 'credential', (string) $old['credential_id'], $operation, $operation,
+                        null, null, $beforeJson, $afterJson, $this->json($metadata + ['actor_key' => $platform->actorKey]));
+                }
                 $nativeGuard();
             },
+            $mode,
         );
+    }
+
+    private function assertCurrentDistinctContext(TenantSystemContext|PlatformSystemContext $context): void
+    {
+        $tenant = $context instanceof TenantSystemContext;
+        if (PHP_SAPI !== 'cli' || !function_exists('posix_geteuid') || !function_exists('posix_getpwuid')
+            || $context->actorKey !== ($tenant ? self::TENANT_OWNER_ACTOR : self::PLATFORM_OPERATOR_ACTOR)
+            || $context->operation !== ($tenant ? self::TENANT_OWNER_OPERATION : self::PLATFORM_OPERATOR_OPERATION)
+            || $context->operationId === '') {
+            throw new RuntimeException('IDENTITY_CURRENT_RECOVERY_CONTEXT_INVALID');
+        }
     }
 
     private function assertCurrentSharedContexts(TenantSystemContext $tenant, PlatformSystemContext $platform): void
@@ -260,8 +332,16 @@ final readonly class IdentityCredentialRecovery
     private function currentSharedSnapshot(int $tenantId, int $accountId, int $credentialId, bool $lock): array
     {
         if (min($tenantId, $accountId, $credentialId) < 1) { throw new RuntimeException('IDENTITY_CURRENT_RECOVERY_TARGET_INVALID'); }
+        return self::currentSharedSnapshotFromRows(
+            $tenantId, $accountId, $credentialId, $this->currentAccountRows($tenantId, $accountId, $credentialId, $lock),
+            $this->accountSessionCounts($accountId),
+        );
+    }
+
+    private function currentAccountRows(?int $tenantId, int $accountId, int $credentialId, bool $lock): array
+    {
         $tenantFields = ['id', 'status', 'security_revision', 'authorization_revision', 'revision'];
-        $tenant = Tenant::where('id', $tenantId)->field($tenantFields)->lock($lock)->find();
+        $tenant = $tenantId === null ? null : Tenant::where('id', $tenantId)->field($tenantFields)->lock($lock)->find();
         $account = Account::where('id', $accountId)->field(['id', 'status', 'security_revision', 'locked_until', 'last_login_at'])->lock($lock)->find();
         $credential = Credential::where('id', $credentialId)->where('account_id', $accountId)
             ->field(['id', 'account_id', 'kind', 'identifier_type', 'identifier_normalized', 'status', 'revision', 'failed_attempts', 'locked_until', 'expires_at'])->lock($lock)->find();
@@ -288,11 +368,93 @@ final readonly class IdentityCredentialRecovery
                 'role.key' => 'role_key', 'role.is_builtin' => 'role_is_builtin', 'role.status' => 'role_status',
                 'role.revision' => 'role_revision', 'role.archived_at' => 'role_archived_at'])
             ->order('binding.id')->lock($lock)->select()->toArray();
-        return self::currentSharedSnapshotFromRows($tenantId, $accountId, $credentialId, [
+        return [
             'tenant' => $tenant?->toArray(), 'account' => $account?->toArray(), 'credential' => $credential?->toArray(),
             'members' => $members, 'tenants' => $tenants, 'operators' => $operators,
             'member_roles' => $memberRoles, 'platform_roles' => $platformRoles,
-        ], $this->accountSessionCounts($accountId));
+        ];
+    }
+
+    private function currentDistinctSnapshot(
+        TenantSystemContext|PlatformSystemContext $context,
+        int $subjectId,
+        int $accountId,
+        int $credentialId,
+        bool $lock,
+    ): array {
+        if (min($subjectId, $accountId, $credentialId) < 1) {
+            throw new RuntimeException('IDENTITY_CURRENT_RECOVERY_TARGET_INVALID');
+        }
+        $tenantId = $context instanceof TenantSystemContext ? $context->tenantId : null;
+        return self::currentDistinctSnapshotFromRows(
+            $tenantId, $subjectId, $accountId, $credentialId,
+            $this->currentAccountRows($tenantId, $accountId, $credentialId, $lock), $this->accountSessionCounts($accountId),
+        );
+    }
+
+    private static function currentDistinctSnapshotFromRows(
+        ?int $tenantId,
+        int $subjectId,
+        int $accountId,
+        int $credentialId,
+        array $rows,
+        array $sessions,
+    ): array {
+        $account = $rows['account'];
+        $credential = $rows['credential'];
+        if ($account === null || (int) $account['id'] !== $accountId || $account['status'] !== 'active' || $account['locked_until'] !== null
+            || $credential === null || (int) $credential['id'] !== $credentialId || (int) $credential['account_id'] !== $accountId
+            || $credential['kind'] !== 'email_password' || $credential['identifier_type'] !== 'email' || $credential['status'] !== 'active'
+            || $credential['locked_until'] !== null || $credential['expires_at'] !== null || (int) $credential['failed_attempts'] < 0) {
+            throw new RuntimeException('IDENTITY_CURRENT_RECOVERY_TARGET_INELIGIBLE');
+        }
+
+        $tenant = $rows['tenant'];
+        if ($tenantId !== null) {
+            $target = 'tenant-owner';
+            $subjects = $rows['members'];
+            $oppositeSubjects = $rows['operators'];
+            $roles = self::currentSharedOrderedRows($rows['member_roles'], ['binding_id', 'tenant_id', 'tenant_member_id', 'role_id',
+                'role_is_builtin', 'role_authorization_revision'], 'binding_id');
+            $roleKey = 'core.tenant-owner';
+            $subjectField = 'tenant_member_id';
+        } else {
+            $target = 'platform-operator';
+            $subjects = $rows['operators'];
+            $oppositeSubjects = $rows['members'];
+            $roles = self::currentSharedOrderedRows($rows['platform_roles'], ['binding_id', 'platform_operator_id', 'role_id',
+                'role_is_builtin', 'role_revision'], 'binding_id');
+            $roleKey = 'platform.bootstrap-owner';
+            $subjectField = 'platform_operator_id';
+        }
+        if (count($subjects) !== 1 || $oppositeSubjects !== [] || (int) $subjects[0]['id'] !== $subjectId
+            || (int) $subjects[0]['account_id'] !== $accountId || $subjects[0]['status'] !== 'active'
+            || ($tenantId !== null && ($tenant === null || (int) $tenant['id'] !== $tenantId
+                || $tenant['status'] !== 'active' || (int) $subjects[0]['tenant_id'] !== $tenantId))) {
+            throw new RuntimeException('IDENTITY_CURRENT_RECOVERY_TARGET_INELIGIBLE');
+        }
+        $activeRoleCount = 0;
+        foreach ($roles as $role) {
+            if ($role[$subjectField] !== $subjectId || ($tenantId !== null && $role['tenant_id'] !== $tenantId)
+                || $role['role_key'] === null || $role['role_status'] === null) {
+                throw new RuntimeException('IDENTITY_CURRENT_RECOVERY_ROLES_CHANGED');
+            }
+            if ($role['role_key'] === $roleKey && $role['role_status'] === 'active' && $role['role_archived_at'] === null
+                && $role['role_is_builtin'] === 1) {
+                $activeRoleCount++;
+            }
+        }
+        if ($activeRoleCount !== 1) {
+            throw new RuntimeException('IDENTITY_CURRENT_RECOVERY_ROLES_CHANGED');
+        }
+
+        return ['eligible' => true, 'target' => $target, 'tenant_id' => $tenantId, 'subject_id' => $subjectId,
+            'account_id' => $accountId, 'credential_id' => $credentialId,
+            'identifier_sha256' => hash('sha256', (string) $credential['identifier_normalized']),
+            'last_login_at' => $account['last_login_at'], 'security_revision' => (int) $account['security_revision'],
+            'credential_revision' => (int) $credential['revision'], 'failed_attempts' => (int) $credential['failed_attempts'],
+            'affected_tenant_ids' => $tenantId === null ? [] : [$tenantId], 'tenant' => $tenant,
+            'subject' => $subjects[0], 'roles' => $roles, ...$sessions];
     }
 
     /** The complete account affiliation is part of the approved business target, not an inferred extra tenant. */
@@ -370,7 +532,7 @@ final readonly class IdentityCredentialRecovery
         return $rows;
     }
 
-    private static function assertCurrentSharedSnapshot(array $before, array $current, bool $after): void
+    private static function assertCurrentSnapshot(array $before, array $current, bool $after): void
     {
         $expected = $before;
         if ($after) {
@@ -399,6 +561,7 @@ final readonly class IdentityCredentialRecovery
         string $passwordRef,
         callable $snapshot,
         callable $writeAudit,
+        ?string $currentMode = null,
     ): array {
         $this->passwordPolicy->assertValid($newPassword);
         if ($requestId === '' || $runId === '' || $approvalRef === '' || $maintenancePrincipal === '') {
@@ -420,6 +583,7 @@ final readonly class IdentityCredentialRecovery
                 $passwordRef,
                 $snapshot,
                 $writeAudit,
+                $currentMode,
             ): array {
                 $before = $snapshot();
                 if (($before['eligible'] ?? false) !== true) {
@@ -479,7 +643,7 @@ final readonly class IdentityCredentialRecovery
                             'approval_ref' => $approvalRef,
                             'maintenance_principal' => $maintenancePrincipal,
                             'password_ref' => $passwordRef,
-                            ...($surface === 'current-shared' ? ['mode' => 'current-existing-shared'] : []),
+                            ...($currentMode === null ? [] : ['mode' => $currentMode]),
                         ]),
                         'occurred_at' => new Raw('UTC_TIMESTAMP(3)'),
                     ]);
