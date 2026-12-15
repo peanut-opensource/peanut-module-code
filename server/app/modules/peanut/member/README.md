@@ -1,5 +1,7 @@
 # Member CRM reuse
 
+本版配套 Scaffold 5.1.42 或更新兼容版本；业务编号要求 PHP Core >=5.1.6 和 Settings >=1.0.31，标签分页与字段历史使用对应宿主 CRUD / AuditContractHost 契约。
+
 `peanut.member` owns tenant member profiles, tags, balances and sessions. Public
 PHP contracts are listed in `module.json` and bound by `src/ModuleProvider.php`.
 Consumers declare a dependency on `peanut.member` and inject its contracts; do
