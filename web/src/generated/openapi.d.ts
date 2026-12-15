@@ -13369,6 +13369,20 @@ export interface components {
             channel: string;
             user_money: number;
             balance: number;
+            /** @enum {integer} */
+            status?: 0 | 1;
+            audit_history?: {
+                id: string;
+                occurred_at: string;
+                actor_member_id?: number | null;
+                actor_name?: string | null;
+                before: {
+                    [key: string]: unknown;
+                };
+                after: {
+                    [key: string]: unknown;
+                };
+            }[];
         };
         MemberCenterData: {
             id: number;

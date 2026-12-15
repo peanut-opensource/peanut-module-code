@@ -43,8 +43,7 @@ final class MemberProfileContractService implements MemberProfileCommands
         Db::transaction(function () use ($context, $memberId, $profile, $tagIds): void {
             $disabled = array_key_exists('status', $profile) && (int) $profile['status'] === 0;
             $sessions = $disabled ? $this->sessions() : null;
-            $member = $this->member($context, $memberId, array_key_exists('status', $profile));
-            $oldStatus = (int) $member->getData('status');
+            $member = $this->member($context, $memberId, true);
             $data = [];
             foreach (['nickname', 'avatar', 'mobile', 'email', 'birthday'] as $field) {
                 if (array_key_exists($field, $profile)) {
@@ -59,16 +58,18 @@ final class MemberProfileContractService implements MemberProfileCommands
             if ($disabled) {
                 $data['session_revision'] = (int) $member->getData('session_revision') + 1;
             }
+            $auditFields = array_intersect_key($data, array_fill_keys(self::ADMIN_AUDIT_FIELDS, true));
+            $before = array_intersect_key($member->getData(), $auditFields);
             if ($data !== []) {
                 $member->save($data);
             }
             if ($disabled) {
                 $sessions->revokeAll($context->tenantId, $memberId, 'member_disabled', time());
             }
-            if (isset($data['status'])) {
+            if ($auditFields !== []) {
                 app(AuditContractHost::class)->recordBusinessChange(
                     $context, new AuditResource('member.profile', (string) $memberId),
-                    ['status' => $oldStatus], ['status' => $data['status']],
+                    $before, array_intersect_key($member->getData(), $auditFields),
                 );
             }
             if ($tagIds !== null) {
@@ -83,7 +84,17 @@ final class MemberProfileContractService implements MemberProfileCommands
             $this->updateStatus($context, $memberId, (int) $value);
             return;
         }
-        $this->member($context, $memberId)->save([$field => $value]);
+        Db::transaction(function () use ($context, $memberId, $field, $value): void {
+            $member = $this->member($context, $memberId, true);
+            $before = $member->getData($field);
+            $member->save([$field => $value]);
+            if (in_array($field, self::ADMIN_AUDIT_FIELDS, true)) {
+                app(AuditContractHost::class)->recordBusinessChange(
+                    $context, new AuditResource('member.profile', (string) $memberId),
+                    [$field => $before], [$field => $member->getData($field)],
+                );
+            }
+        });
     }
 
     public function updateStatus(TenantContext $context, int $memberId, int $status): void

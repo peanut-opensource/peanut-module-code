@@ -258,10 +258,12 @@
       </template>
     </el-dialog>
 
-    <el-drawer
+    <CrudDetailDrawer
       v-model="detailDrawerVisible"
       size="640px"
       :title="$t('member.detail.title')"
+      :audit-history="detail.audit_history"
+      :field-labels="detailFieldLabels"
       destroy-on-close
     >
       <div v-loading="detailLoading" style="width: 100%">
@@ -345,9 +347,12 @@
           <el-descriptions-item :label="$t('member.detail.loginTime')">
             {{ detail.login_time || '-' }}
           </el-descriptions-item>
+          <el-descriptions-item :label="$t('member.columns.status')">
+            {{ detail.status === undefined ? '-' : $t(detail.status === 1 ? 'member.status.normal' : 'member.status.disabled') }}
+          </el-descriptions-item>
         </el-descriptions>
       </div>
-    </el-drawer>
+    </CrudDetailDrawer>
 
     <el-dialog
       v-model="fieldModalVisible"
@@ -520,6 +525,7 @@
   import { ElMessage } from 'element-plus';
   import type { FormInstance } from 'element-plus';
   import TableActionsMenu from '@/components/crud/TableActionsMenu.vue';
+  import CrudDetailDrawer from '@/components/crud/CrudDetailDrawer.vue';
   import TableResultsToolbar from '@/components/crud/TableResultsToolbar.vue';
   import useLoading from '@/hooks/loading';
   import { hasPermission } from '@/hooks/permission';
@@ -724,10 +730,20 @@
     channel: '',
     user_money: 0,
     balance: 0,
+    status: undefined,
+    audit_history: [],
   });
   const detailDrawerVisible = ref(false);
   const detailLoading = ref(false);
   const detail = reactive<MemberDetail>(emptyDetail());
+  const detailFieldLabels = computed(() => ({
+    account: t('member.detail.account'),
+    nickname: t('member.detail.nickname'),
+    real_name: t('member.detail.realName'),
+    sex: t('member.detail.sex'),
+    mobile: t('member.detail.mobile'),
+    status: t('member.columns.status'),
+  }));
   const detailSexLabel = computed(
     () =>
       ({

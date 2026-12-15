@@ -75,12 +75,21 @@ export interface MemberDetail {
   avatar: string;
   real_name: string;
   sex: 0 | 1 | 2;
+  status?: number;
   mobile: string;
   create_time: string;
   login_time: string;
   channel: string;
   user_money: number;
   balance: number;
+  audit_history?: {
+    id: string;
+    occurred_at: string;
+    actor_member_id?: number | null;
+    actor_name?: string | null;
+    before: Record<string, unknown>;
+    after: Record<string, unknown>;
+  }[];
 }
 
 export type MemberEditableField = 'account' | 'sex' | 'mobile' | 'real_name';

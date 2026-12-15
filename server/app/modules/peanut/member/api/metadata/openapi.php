@@ -533,6 +533,22 @@ $memberContract = [
                     'mobile' => ['type' => 'string'], 'create_time' => ['type' => 'string'],
                     'login_time' => ['type' => 'string'], 'channel' => ['type' => 'string'],
                     'user_money' => ['type' => 'number'], 'balance' => ['type' => 'number'],
+                    'status' => ['type' => 'integer', 'enum' => [0, 1]],
+                    'audit_history' => [
+                        'type' => 'array',
+                        'items' => [
+                            'type' => 'object', 'additionalProperties' => false,
+                            'required' => ['id', 'occurred_at', 'before', 'after'],
+                            'properties' => [
+                                'id' => ['type' => 'string'],
+                                'occurred_at' => ['type' => 'string'],
+                                'actor_member_id' => ['type' => 'integer', 'nullable' => true],
+                                'actor_name' => ['type' => 'string', 'nullable' => true],
+                                'before' => ['type' => 'object', 'additionalProperties' => true],
+                                'after' => ['type' => 'object', 'additionalProperties' => true],
+                            ],
+                        ],
+                    ],
                 ],
             ],
             'MemberCenterData' => [

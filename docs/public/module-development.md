@@ -198,6 +198,10 @@ protected const CRUD_WRITABLE_FIELDS = [
 
 模块在 module.json 的 `database.owned_tables` 声明自有表，以 `backend.migrations: "database/migrations"` 声明自己的 ThinkPHP 原生迁移。安装和升级按目标模块及其强依赖收集迁移，沿用原生数字顺序、执行器和单一账本；宿主尚未应用的迁移先由宿主原生入口处理。薄模板首次创建时不携带官方模块作者源码且 `modules.lock` 为空；应用按宿主版本化组合清单选择 mandatory/default/optional 根模块，由 CLI 与原生入口准备源码和依赖闭包后再安装迁移。已有表由其初始迁移核对并保留数据，不通过补写账本伪造执行。停用、卸载保留表、设置值、附件及迁移历史；清除业务数据需要单独明确授权。模块声明目录与必需静态默认由所属模块安装处理，租户级必需数据由真实租户初始化处理；应用组合初始化基础套餐与当前许可证，不以包安装成功代替租户权益或成员角色授权。
 
+### 会员字段历史
+
+会员管理端的字段变更和详情读取统一复用宿主审计契约。管理端维护账号、昵称、姓名、性别、手机号、状态的变更记录，重复同值不新增历史；操作人名称为当前租户成员显示名，不是历史姓名快照。旧宿主仍可通过字段键映射读取历史；操作人、字段中文名称及浏览器本地时间展示需要配套 Scaffold 的 AuditContractHost 和 CrudDetailDrawer 更新。跨层开发使用宿主源头的改动联调，不在 Module 仓独立维护公共组件副本。
+
 ### 租户业务编号
 
 依赖 peanut.settings（持有 pa_business_sequence），在业务写入的同一数据库事务内调用：
@@ -207,7 +211,7 @@ use PeanutAdmin\Kernel\Sequence\BusinessNumberRule;
 use PeanutAdmin\Modules\Settings\Contract\TenantBusinessNumbers;
 
 $sn = TenantBusinessNumbers::next($context, 'purchase.order',
-    new BusinessNumberRule('PO-', 'Ymd-', 4, 'day')); // PO-20261215-0001
+    new BusinessNumberRule('PO-', 'Ymd-', 4, 'day', new \DateTimeZone('Asia/Shanghai'))); // PO-20261215-0001
 ```
 
-只传可信租户上下文；使用稳定且独立的业务键。按应用时区 day/month/year/never 计数，日期必须能区分重置周期。溢出抛异常，不循环。回滚时计数也回滚，提交前不要将号码发往外部。单独调用会提交一次分配，不能保证后续业务失败时无空号。仍须保留业务唯一索引；跨租户全局唯一场景在前缀带租户标识。历史流水不改，新余额流水为 B + 年月日 + 11 位序号，退款日志为 R + 租户 ID + 连字符 + 11 位序号，不改变网关退款单号。
+只传可信租户上下文；使用稳定且独立的业务键。显式时区同时决定日期和 day/month/year/never 重置边界；省略时保持 PHP 应用默认时区，既有业务不得直接切换时区或规则导致编号冲突。日期必须能区分重置周期。Settings 根据当前写连接表前缀解析 business_sequence，Core 的 MySqlSequenceStore 接收明确的物理表名并校验 SQL 标识符；自定义前缀部署须提供相匹配的表迁移。溢出抛异常，不循环。回滚时计数也回滚，提交前不要将号码发往外部。单独调用会提交一次分配，不能保证后续业务失败时无空号。仍须保留业务唯一索引；跨租户全局唯一场景在前缀带租户标识。历史流水不改，新余额流水为 B + 年月日 + 11 位序号，退款日志为 R + 租户 ID + 连字符 + 11 位序号，不改变网关退款单号。

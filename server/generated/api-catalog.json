@@ -124,7 +124,7 @@
         },
         {
             "path": "server/app/modules/peanut/member/api/metadata/openapi.php",
-            "sha256": "a408d758367cf8c91c9edf2a1ed2f42cd93f726eaa46db2508f5daeb426e4053"
+            "sha256": "c0b4c6ba22cfaa5a65a3542b32462abc43e20a40ff7d7f8c047b1557dadea281"
         },
         {
             "path": "server/app/modules/peanut/member/route/app.php",

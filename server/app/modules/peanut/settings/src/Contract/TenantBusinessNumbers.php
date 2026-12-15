@@ -21,7 +21,8 @@ final class TenantBusinessNumbers
     ): string {
         // Use the writer and participate in the caller's transaction, including rollback.
         return Db::transaction(static function ($connection) use ($context, $key, $rule): string {
-            $store = new MySqlSequenceStore($connection->getPdo(), $context->tenantId);
+            $table = (string) $connection->getConfig('prefix') . 'business_sequence';
+            $store = new MySqlSequenceStore($connection->getPdo(), $context->tenantId, $table);
             return (new BusinessNumberGenerator(new SequenceGenerator($store)))->next($key, $rule);
         });
     }
