@@ -223,6 +223,63 @@ final class TaskResourceKeyCompatibilityTest extends TestCase
         self::assertSame($before, $fixture->state());
     }
 
+    public function testSchedulerConsumesSignedJobWithoutCrontabAndSkipsInactiveTenant(): void
+    {
+        [$fixture, $provider, $job] = $this->queued();
+        Db::execute('CREATE TABLE pa_crontab (id INTEGER PRIMARY KEY, tenant_id INTEGER, status INTEGER, delete_time INTEGER)');
+        Db::execute('CREATE TABLE pa_tenant (id INTEGER PRIMARY KEY, status TEXT)');
+        Db::execute("INSERT INTO pa_tenant VALUES (1, 'active'), (2, 'suspended')");
+        $fixture->publisher($this->catalog(), $provider)->publish(
+            TaskResourceKeyCompatibilityFixture\context(Provider::RESOURCE, tenant: 2),
+            $provider->taskType(), ['order_id' => 71], 'scheduler-inactive',
+        );
+
+        $contexts = new \app\common\execution\ExecutionContextStore();
+        $current = new \app\common\execution\CurrentExecutionContext($contexts);
+        $directory = new \PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery($current);
+        $crontabs = new \PeanutAdmin\Modules\Task\Service\CrontabSchedulerService(
+            $contexts, $current, new \PeanutAdmin\Kernel\Tenancy\ThinkPhpTenantLockStore(),
+            new \app\common\services\audit\AuditContractHost($current),
+            new \app\common\tenancy\PlatformTenantDataGateway($current), $directory,
+        );
+        $runtime = $this->createMock(\PeanutAdmin\Modules\Task\Contract\TaskJobRuntime::class);
+        $runtime->expects(self::never())->method('enqueueCrontab');
+        $runtime->expects(self::once())->method('runTenant')->with(1, self::stringStartsWith('crontab-'))
+            ->willReturnCallback(static function () use ($fixture, $provider): int {
+                self::assertSame('succeeded', $fixture->worker($provider)->runOnce());
+                return 1;
+            });
+        $scheduler = new \PeanutAdmin\Modules\Task\Service\TaskSchedulerService($runtime, $crontabs, $contexts, $fixture->store, $directory);
+        try {
+            $contexts->run(new \app\common\execution\InstanceExecutionContext('fixture', 'nested'), fn() => $scheduler->runDue(time()));
+            self::fail('The scheduler must reject a nested execution root.');
+        } catch (DomainException $error) {
+            self::assertSame('TASK_EXECUTION_ROOT_REQUIRED', $error->getMessage());
+        }
+        $scheduler->runDue(time());
+        self::assertSame('succeeded', $fixture->row($job->jobKey)['status']);
+        self::assertSame([2], $fixture->store->dueTenantIds());
+    }
+
+    public function testSchedulerDiscoversDueRetriesAndExpiredLeasesOncePerTenant(): void
+    {
+        [$fixture, $provider, $job] = $this->queued();
+        $row = Db::name('task_job')->where('job_key', $job->jobKey);
+        $row->update(['attempt_count' => 1, 'max_attempts' => 3, 'available_at' => '2099-01-01 00:00:00.000']);
+        self::assertSame([], $fixture->store->dueTenantIds());
+        Db::name('task_job')->where('job_key', $job->jobKey)->update(['available_at' => '2000-01-01 00:00:00.000']);
+        self::assertSame([1], $fixture->store->dueTenantIds());
+        Db::name('task_job')->where('job_key', $job->jobKey)->update(['status' => 'running', 'lease_expires_at' => '2099-01-01 00:00:00.000']);
+        self::assertSame([], $fixture->store->dueTenantIds());
+        Db::name('task_job')->where('job_key', $job->jobKey)->update(['lease_expires_at' => '2000-01-01 00:00:00.000']);
+        self::assertSame([1], $fixture->store->dueTenantIds());
+        $fixture->publisher($this->catalog(), $provider)->publish(
+            TaskResourceKeyCompatibilityFixture\context(Provider::RESOURCE, tenant: 1),
+            $provider->taskType(), ['order_id' => 71], 'scheduler-second',
+        );
+        self::assertSame([1], $fixture->store->dueTenantIds());
+    }
+
     private function catalog(): ResourceOperationCatalog
     {
         $catalog = $this->createMock(ResourceOperationCatalog::class);

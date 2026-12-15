@@ -237,6 +237,19 @@ final class TaskJobStore
         return $this->map($this->rowById($tenantId, (int) $row['id']) ?? throw TaskJobException::internal(), $tenantId);
     }
 
+    /** Scheduler discovery returns owners only. Claim and lease recovery remain tenant-scoped.
+     * @return list<int>
+     */
+    public function dueTenantIds(): array
+    {
+        $this->assertStorageMode();
+        $ids = TaskJobRecord::where('tenant_id', '>', 0)
+            ->whereRaw("((status = 'queued' AND available_at <= UTC_TIMESTAMP(3)) OR (status = 'running' AND lease_expires_at <= UTC_TIMESTAMP(3)))")
+            ->distinct(true)->column('tenant_id');
+
+        return array_map('intval', $ids);
+    }
+
     public function claim(int $tenantId, string $workerId, int $leaseSeconds, ?string $jobKey = null): ?JobClaim
     {
         $this->assertStorageMode();

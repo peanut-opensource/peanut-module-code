@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Task\Service;
 
+use PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery;
+use PeanutAdmin\Modules\Task\Job\Persistence\TaskJobStore;
 use PeanutAdmin\Modules\Task\Contract\TaskJobRuntime;
 use PeanutAdmin\Modules\Task\Contract\TaskScheduler;
 use PeanutAdmin\Kernel\Tenancy\TenantScope;
@@ -15,6 +17,8 @@ final readonly class TaskSchedulerService implements TaskScheduler
         private TaskJobRuntime $tasks,
         private CrontabSchedulerService $crontabs,
         private ExecutionContextStore $execution,
+        private TaskJobStore $jobs,
+        private AdminDirectoryQuery $directory,
     ) {}
 
     public function runDue(int $now): void
@@ -28,7 +32,8 @@ final readonly class TaskSchedulerService implements TaskScheduler
                 $scope->contextIdentity(),
             ),
         );
-        foreach ($tenantIds as $tenantId) {
+        $otherOwners = array_diff($this->jobs->dueTenantIds(), $tenantIds);
+        foreach ([...$tenantIds, ...$this->directory->activeTenantIds($otherOwners)] as $tenantId) {
             $this->tasks->runTenant($tenantId, $this->workerId());
         }
     }
