@@ -37,7 +37,7 @@ final readonly class NotificationTaskWorkerDefinition implements TaskWorkerDefin
     public function handlers(): array
     {
         $handlers = [$this->inbox]; // Already queued legacy jobs only.
-        foreach (ExternalChannels::DEFINITIONS as $key => $channel) {
+        foreach (ExternalChannels::definitions() as $key => $channel) {
             $handler = $this->app->make($channel['handler']);
             if ($handler->key() !== 'notification.' . $key) {
                 throw new \LogicException('NOTIFICATION_HANDLER_KEY_MISMATCH');

@@ -351,6 +351,31 @@ final class NotificationStore
         return $message['producer_key'] === null ? null : new \PeanutAdmin\Modules\Notification\Contract\NotificationPublicationIdentity($message['producer_key'], $message['producer_event_key'], $message['producer_business_key']);
     }
 
+    /** Exact publication and destination used by the signed delivery authorization. */
+    public function committedDelivery(int $tenantId, string $outboxKey): array
+    {
+        $row = $this->outboxRow($tenantId, $outboxKey, false) ?? throw NotificationException::notFound();
+        $message = $this->messageByInternalId($tenantId, (int) $row['message_id']);
+        if ($row['channel'] === 'inbox' || $message['producer_key'] === null) {
+            throw NotificationException::denied();
+        }
+        $identity = new \PeanutAdmin\Modules\Notification\Contract\NotificationPublicationIdentity(
+            $message['producer_key'], $message['producer_event_key'], $message['producer_business_key'],
+        );
+        return [
+            'identity' => $identity,
+            'member_id' => (int) $message['recipient_member_id'],
+            'account_id' => (int) $message['recipient_account_id'],
+            'channel' => (string) $row['channel'],
+            'job_key' => $row['dispatch_job_key'],
+            'digest' => hash('sha256', $this->json([
+                $identity->digest($tenantId), $outboxKey, $row['channel'],
+                $message['recipient_member_id'], $message['recipient_account_id'],
+                $message['producer_payload_sha256'], $message['subject'], $message['body'], $row['recipient_phone_digest'],
+            ])),
+        ];
+    }
+
     public function bindActor(\PeanutAdmin\Kernel\Context\AuthorizedOperationContext $context, string $outboxKey): void
     {
         $tenant = $context->tenantContext;
@@ -431,7 +456,17 @@ final class NotificationStore
 
     public function deliverInbox(int $tenantId, string $outboxKey, string $jobKey): void
     {
-        $row = $this->assertJobOutbox($this->outboxRow($tenantId, $outboxKey, true), 'inbox', $jobKey);
+        $this->deliverLocal($tenantId, $outboxKey, $jobKey, 'inbox');
+    }
+
+    public function deliverSimulated(int $tenantId, string $outboxKey, string $jobKey): void
+    {
+        $this->deliverLocal($tenantId, $outboxKey, $jobKey, 'simulated');
+    }
+
+    private function deliverLocal(int $tenantId, string $outboxKey, string $jobKey, string $channel): void
+    {
+        $row = $this->assertJobOutbox($this->outboxRow($tenantId, $outboxKey, true), $channel, $jobKey);
         if ($row['status'] === 'delivered') {
             return;
         }
@@ -448,10 +483,12 @@ final class NotificationStore
         if ($updated !== 1) {
             throw NotificationException::conflict();
         }
-        // Only pre-migration inbox jobs reach this handler.
-        NotificationMessageRecord::where('tenant_id', $tenantId)->where('id', $row['message_id'])
-            ->update(['inbox_delivered_at' => $now]);
-        $this->event($tenantId, (int) $row['message_id'], 'tenant.notification.delivered', null, ['channel' => 'inbox']);
+        if ($channel === 'inbox') {
+            // Only pre-migration inbox jobs reach this branch.
+            NotificationMessageRecord::where('tenant_id', $tenantId)->where('id', $row['message_id'])
+                ->update(['inbox_delivered_at' => $now]);
+        }
+        $this->event($tenantId, (int) $row['message_id'], 'tenant.notification.delivered', null, ['channel' => $channel]);
     }
 
     public function beginSms(int $tenantId, string $outboxKey, string $jobKey): SmsDispatch

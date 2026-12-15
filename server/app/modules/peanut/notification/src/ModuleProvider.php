@@ -84,6 +84,8 @@ final class ModuleProvider implements ModuleProviderContract, TaskWorkerContribu
                 $app->make(\PeanutAdmin\Kernel\Module\ModuleAvailability::class),
                 $app->make(\PeanutAdmin\Modules\Notification\Delivery\Task\InboxTaskHandler::class),
                 $app->bound(\PeanutAdmin\Modules\Task\Contract\TrustedJobPublisher::class) ? $app->make(\PeanutAdmin\Modules\Task\Contract\TrustedJobPublisher::class) : null,
+                $app->bound(\PeanutAdmin\Modules\Task\Contract\TaskJobRuntime::class) ? $app->make(NotificationOutboxDispatcher::class) : null,
+                $app->make(\PeanutAdmin\Modules\Notification\Infrastructure\Authorization\NotificationAsyncAuthorization::class),
             ),
             RecipientResolver::class => TenantMemberRecipientResolver::class,
             SmsRecipientResolver::class => UnavailableSmsRecipientResolver::class,
@@ -97,7 +99,7 @@ final class ModuleProvider implements ModuleProviderContract, TaskWorkerContribu
                         $channel,
                         $app->make(\PeanutAdmin\Modules\Notification\Infrastructure\Authorization\NotificationAsyncAuthorization::class),
                         $app->make(NotificationTaskWorkerDefinition::class),
-                    ), array_keys(ExternalChannels::DEFINITIONS)),
+                    ), array_keys(ExternalChannels::definitions())),
                 ),
             ),
         ];

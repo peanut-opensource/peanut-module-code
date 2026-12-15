@@ -17,11 +17,22 @@ final class ExternalChannels
 
     public static function templateKeys(): array
     {
-        return ['inbox', ...array_keys(self::DEFINITIONS)];
+        return ['inbox', ...array_keys(self::definitions())];
+    }
+
+    /** @return array<string, array{handler: class-string<TaskHandler>, attempts: int}> */
+    public static function definitions(): array
+    {
+        $definitions = self::DEFINITIONS;
+        if (\think\facade\Config::get('peanut.environment') === 'development'
+            && \think\facade\Config::get('notification.delivery.simulated') === true) {
+            $definitions['simulated'] = ['handler' => SimulatedTaskHandler::class, 'attempts' => 3];
+        }
+        return $definitions;
     }
 
     public static function attempts(string $key): int
     {
-        return self::DEFINITIONS[$key]['attempts'] ?? throw NotificationException::invalid();
+        return self::definitions()[$key]['attempts'] ?? throw NotificationException::invalid();
     }
 }

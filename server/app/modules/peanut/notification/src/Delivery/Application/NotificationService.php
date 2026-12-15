@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace PeanutAdmin\Modules\Notification\Delivery\Application;
 
 use PeanutAdmin\Kernel\Context\AuthorizedOperationContext;
+use PeanutAdmin\Modules\Notification\Contract\CommittedNotificationProducer;
 use PeanutAdmin\Modules\Notification\Delivery\Task\ExternalChannels;
+use PeanutAdmin\Modules\Notification\Delivery\Task\NotificationOutboxDispatcher;
+use PeanutAdmin\Modules\Notification\Infrastructure\Authorization\NotificationAsyncAuthorization;
 use think\facade\Db;
 use PeanutAdmin\Modules\Notification\Delivery\Package;
 use PeanutAdmin\Modules\Notification\Delivery\Persistence\NotificationStore;
@@ -21,6 +24,8 @@ final readonly class NotificationService
         private \PeanutAdmin\Kernel\Module\ModuleAvailability $modules,
         private \PeanutAdmin\Modules\Notification\Delivery\Task\InboxTaskHandler $inboxDelivery,
         private ?\PeanutAdmin\Modules\Task\Contract\TrustedJobPublisher $publisher = null,
+        private ?NotificationOutboxDispatcher $external = null,
+        private ?NotificationAsyncAuthorization $deliveryAuthorization = null,
     ) {}
 
     /**
@@ -141,7 +146,10 @@ final readonly class NotificationService
         $publication = $producer->publication($context, $identity);
         $template = $publication['template'];
         $this->assertTemplateInput($template['template_key'], $template['name'], $template['subject_template'], $template['body_template'], $template['channels'], $template['variables']);
-        if ($template['channels'] !== ['inbox'] || count($publication['recipients']) < 1 || count($publication['recipients']) > 100 || count($publication['file_keys']) > 10) { throw NotificationException::invalid(); }
+        if (($template['channels'] !== ['inbox'] && !$producer instanceof CommittedNotificationProducer)
+            || count($publication['recipients']) < 1 || count($publication['recipients']) > 100 || count($publication['file_keys']) > 10) {
+            throw NotificationException::invalid();
+        }
         return Db::transaction(fn(): array => $this->materialize($context, $template, $publication['recipients'], $publication['file_keys'], $identity));
     }
 
@@ -158,6 +166,14 @@ final readonly class NotificationService
         $identity = $this->repository->publicationIdentity($basis->tenantContext->tenantId, $outboxKey) ?? throw NotificationException::denied();
         $producer = $this->producers->require($identity->producerKey);
         $context = $producer->authorize($basis->tenantContext, $identity);
+        if ($context->tenantContext->tenantId !== $basis->tenantContext->tenantId) { throw NotificationException::denied(); }
+        $existing = $this->repository->outboxForSubmission($context->tenantContext->tenantId, $outboxKey);
+        if ($existing->channel !== 'inbox') {
+            if (!$producer instanceof CommittedNotificationProducer || $this->external === null || $this->deliveryAuthorization === null) {
+                throw NotificationException::denied();
+            }
+            return $this->external->dispatch($this->deliveryAuthorization->committedSubmission($context, $outboxKey), $outboxKey);
+        }
         if ($this->publisher === null) { throw NotificationException::denied(); }
         return Db::transaction(function () use ($producer, $context, $outboxKey) {
             $outbox = $this->repository->outboxForSubmission($context->tenantContext->tenantId, $outboxKey);
@@ -185,18 +201,29 @@ final readonly class NotificationService
     public function recoverProduced(AuthorizedOperationContext $basis, AuthorizedOperationContext $taskContext, string $outboxKey, int $expectedJobRevision, string $strategy, \PeanutAdmin\Modules\Task\Contract\TaskJobService $jobs): OutboxRecord
     {
         $this->assertAvailable($basis->tenantContext->tenantId);
-        if (!in_array($strategy, ['retry_original', 'reauthorize'], true) || $taskContext->tenantContext !== $basis->tenantContext || $this->publisher === null) { throw NotificationException::denied(); }
+        if (!in_array($strategy, ['retry_original', 'reauthorize'], true) || $taskContext->tenantContext !== $basis->tenantContext) { throw NotificationException::denied(); }
         $identity = $this->repository->publicationIdentity($basis->tenantContext->tenantId, $outboxKey) ?? throw NotificationException::denied();
         $producer = $this->producers->require($identity->producerKey);
         $context = $producer->authorize($basis->tenantContext, $identity);
+        if ($context->tenantContext->tenantId !== $basis->tenantContext->tenantId) { throw NotificationException::denied(); }
         return Db::transaction(function () use ($basis, $taskContext, $outboxKey, $expectedJobRevision, $strategy, $jobs, $producer, $context): OutboxRecord {
             $observed = $this->repository->outboxState($context->tenantContext->tenantId, $outboxKey);
             if ($observed->jobKey === null) { throw NotificationException::conflict(); }
             $old = $jobs->detailForRecovery($taskContext, $observed->jobKey, $expectedJobRevision);
             $outbox = $this->repository->outboxState($context->tenantContext->tenantId, $outboxKey, true);
-            if ($old->status !== 'dead' || $old->taskType !== $producer->taskType() || $outbox->jobKey !== $old->jobKey || !in_array($outbox->status, ['queued', 'retryable'], true)) { throw NotificationException::conflict(); }
+            $external = $outbox->channel !== 'inbox';
+            $expectedType = $external ? 'notification.' . $outbox->channel . '.dispatch' : $producer->taskType();
+            if ($old->status !== 'dead' || $old->taskType !== $expectedType || $outbox->jobKey !== $old->jobKey || !in_array($outbox->status, ['queued', 'retryable'], true)) { throw NotificationException::conflict(); }
+            if ($external && $strategy === 'reauthorize') {
+                if (!$producer instanceof CommittedNotificationProducer || $this->external === null || $this->deliveryAuthorization === null) {
+                    throw NotificationException::denied();
+                }
+                $renewed = $this->deliveryAuthorization->committedSubmission($context, $outboxKey);
+                $this->external->replace($renewed, $outbox, $old);
+                return $this->repository->outboxState($basis->tenantContext->tenantId, $outboxKey);
+            }
             $job = $strategy === 'retry_original' ? $jobs->retry($taskContext, $old->jobKey, $old->revision)
-                : $this->publisher->publish($context, $producer->taskType(), ['outbox_key' => $outboxKey], 'notification-recovery:' . hash('sha256', $old->jobKey . ':' . $old->revision));
+                : ($this->publisher ?? throw NotificationException::denied())->publish($context, $producer->taskType(), ['outbox_key' => $outboxKey], 'notification-recovery:' . hash('sha256', $old->jobKey . ':' . $old->revision));
             $this->repository->replaceJob($basis->tenantContext->tenantId, $outboxKey, $old->jobKey, $job->jobKey);
             return $this->repository->outboxState($basis->tenantContext->tenantId, $outboxKey);
         });

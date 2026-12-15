@@ -60,7 +60,7 @@ final readonly class OutboxTaskSubmissionProvider implements TaskSubmissionProvi
             throw NotificationException::invalid();
         }
 
-        $this->authorization->bind($context, $input['outbox_key']);
+        $this->authorization->bind($context, $input['outbox_key'], $this->channel);
         return new TaskSubmission(
             'notification.' . $this->channel,
             ['outbox_key' => $input['outbox_key']],

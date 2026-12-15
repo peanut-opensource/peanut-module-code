@@ -14,6 +14,7 @@ final readonly class SmsSendRequest
         private string $outboxKey,
         private string $recipientE164,
         private string $body,
+        private bool $committedOutbox = false,
     ) {
         if (preg_match('/^job_[0-9a-f]{32}$/D', $jobKey) !== 1 || $tenantId < 1
             || preg_match('/^outbox_[0-9a-f]{32}$/D', $outboxKey) !== 1
@@ -31,7 +32,7 @@ final readonly class SmsSendRequest
 
     public function idempotencyKey(): string
     {
-        return $this->jobKey;
+        return $this->committedOutbox ? $this->outboxKey : $this->jobKey;
     }
 
     public function tenantId(): int

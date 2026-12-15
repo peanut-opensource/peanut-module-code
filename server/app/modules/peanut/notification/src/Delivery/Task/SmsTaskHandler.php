@@ -42,6 +42,7 @@ final readonly class SmsTaskHandler implements TaskHandler
             throw NotificationException::denied();
         }
         $outboxKey = $this->outboxKey($execution);
+        $committedOutbox = \PeanutAdmin\Modules\Notification\Infrastructure\Authorization\NotificationAsyncAuthorization::usesCommittedOutbox($context, $outboxKey);
         $execution->checkpoint();
         try {
             $dispatch = Db::transaction(
@@ -100,6 +101,7 @@ final readonly class SmsTaskHandler implements TaskHandler
                 $dispatch->outboxKey,
                 $recipient->number(),
                 $dispatch->messageBody(),
+                $committedOutbox,
             ));
             if (!hash_equals($this->provider->key(), $receipt->providerKey)) {
                 throw SmsProviderException::permanent('SMS_PROVIDER_RECEIPT_INVALID');

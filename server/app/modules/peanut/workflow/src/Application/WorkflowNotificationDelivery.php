@@ -13,23 +13,20 @@ use PeanutAdmin\Modules\Workflow\Persistence\Model\WorkflowInstanceRecord as Ins
 use PeanutAdmin\Modules\Workflow\Persistence\Model\WorkflowDefinitionVersionRecord as Version;
 use think\facade\Db;
 
-/** A null receipt is pending; [] is a delivered inbox with no external jobs. */
+/** A null receipt is pending. A materialized receipt lists any external outboxes. */
 final readonly class WorkflowNotificationDelivery
 {
     public function __construct(private WorkflowLifecycleQueries $lifecycle, private WorkflowAuthorizationResolver $authorization, private WorkflowCommandTransaction $transactions, private \PeanutAdmin\Modules\Identity\Audit\AuditService $audit,
         private ?\PeanutAdmin\Modules\Notification\Delivery\Application\NotificationService $notifications = null,
         private ?\PeanutAdmin\Modules\Task\Contract\TaskJobService $jobs = null) {}
 
-    /** The event, message and receipt commit or roll back together. */
+    /** The event, message, external jobs and receipt commit or roll back together. */
     public function deliverInbox(AuthorizedOperationContext $c, Event $event): void
     {
         if (!Db::connect()->getPdo()->inTransaction() || (int) $event['tenant_id'] !== $c->tenantContext->tenantId) {
             throw WorkflowException::assignmentDenied();
         }
-        $publication = $this->publish($c, $event);
-        if ($publication['outbox'] !== []) { throw WorkflowException::internal(); }
-        Event::where('tenant_id', $c->tenantContext->tenantId)->where('id', $event['id'])
-            ->update(['notification_outbox_json' => '[]']);
+        $this->materialize($c, $event);
     }
 
     /** Recovery only: pre-migration events may still lack a receipt. */
@@ -50,7 +47,7 @@ final readonly class WorkflowNotificationDelivery
             $query->whereNull('notification_outbox_json')->whereNotNull('notification_last_error', 'OR');
         });
         foreach ($pending->order('sequence_no')->limit(100)->select() as $event) {
-            try { $this->materialize($c, $event); }
+            try { Db::transaction(fn() => $this->materialize($c, $event)); }
             catch (\Throwable) {
                 Event::where('tenant_id', $c->tenantContext->tenantId)->where('id', $event['id'])->update(['notification_last_error' => 'NOTIFICATION_DELIVERY_PENDING']);
             }
