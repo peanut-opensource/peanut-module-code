@@ -42,7 +42,18 @@ final readonly class TenantEntryBindingAdminService
         string $changeReason,
     ): array {
         $this->authorization->assertAllowed($context, 'platform.tenant.update');
-        $host = TenantEntryBindingResolver::normalizeHost($host);
+        try {
+            $host = TenantEntryBindingResolver::normalizeHost($host);
+        } catch (\DomainException $exception) {
+            if ($exception->getMessage() !== 'TENANT_ENTRY_HOST_INVALID') {
+                throw $exception;
+            }
+            throw new BusinessException(
+                'TENANT_ENTRY_HOST_INVALID',
+                422,
+                'The domain name is invalid.',
+            );
+        }
         $clientKey = trim($clientKey);
         if (!in_array($clientKey, [
             TenantEntryBindingResolver::ADMIN_CLIENT,
