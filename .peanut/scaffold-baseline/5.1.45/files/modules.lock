@@ -887,11 +887,11 @@
         },
         {
             "key": "peanut.identity",
-            "version": "4.0.10",
+            "version": "4.0.11",
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "9ca4e36f11358b8aab8072b09f7124ac1388d54d2a174b089349e71c8e2a77ee"
+                "sha256": "2b1a1dcf3630fc476cf97d18d0d03f3605fc52fd0cbcdf423c6f428fc6b76399"
             },
             "trust": {
                 "channel": "bundled",
@@ -907,7 +907,7 @@
                     "modules": [
                         {
                             "key": "peanut.identity",
-                            "version": "4.0.10",
+                            "version": "4.0.11",
                             "kernel_constraint": "^1.0",
                             "dependencies": [],
                             "permissions": {
@@ -921,8 +921,8 @@
             "composer": [
                 {
                     "name": "peanut-business/peanut-identity",
-                    "version": "4.0.10",
-                    "sha256": "f85f3726b81a8e498d0add4f9c906066dc88bc7422437bf5fb9ef24b6f10a7c4"
+                    "version": "4.0.11",
+                    "sha256": "81eb3bf799db1bc92b2f0808e29d56ef1b17283199091fedcf09dd50480d4a42"
                 }
             ],
             "npm": [],
@@ -934,7 +934,7 @@
                 }
             ],
             "manifest": "server/app/modules/peanut/identity/module.json",
-            "manifest_sha256": "8d18d2a4baf59ae19818d1f6ffa9d62ed4ada7da69907a1b24173e3bc7450b81"
+            "manifest_sha256": "5096efb670b58217e43c8348a2af330f23c89bcf19cdb672ac5ad7ba22e24cc7"
         },
         {
             "key": "peanut.import-export",
