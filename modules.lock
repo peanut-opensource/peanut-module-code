@@ -891,7 +891,7 @@
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "5fa5e303f9f01ecb3488b03edfaba8b143f1cf6c4564ee95e6ba37ad4547db84"
+                "sha256": "9ca4e36f11358b8aab8072b09f7124ac1388d54d2a174b089349e71c8e2a77ee"
             },
             "trust": {
                 "channel": "bundled",
