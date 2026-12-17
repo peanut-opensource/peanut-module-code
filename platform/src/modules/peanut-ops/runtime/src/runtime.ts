@@ -494,9 +494,14 @@ export const createOpsConsoleRuntime = (
         state.maintenanceError = localError('OPS_MAINTENANCE_INVALID', 422);
         return Promise.resolve();
       }
-      const expected = state.maintenance?.revision ?? 0;
+      // The native endpoint creates a window only when no open window exists.
+      // A closed response is retained for display, not the next create revision.
+      if (state.maintenance !== null && state.maintenance.state !== 'closed') {
+        state.maintenanceError = localError('OPS_OPERATION_IN_PROGRESS', 409);
+        return Promise.resolve();
+      }
       return mutateMaintenance(options.canMaintain, (signal) =>
-        options.transport.scheduleMaintenance(input, expected, key(), signal)
+        options.transport.scheduleMaintenance(input, 0, key(), signal)
       );
     },
     closeMaintenance() {

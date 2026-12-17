@@ -6,7 +6,7 @@
         "owner": "Peanut Module Code maintainers",
         "source": "this versioned file",
         "credentials_policy": "references only; secrets are never stored in Git",
-        "allocation_status": "Local PHP development listener registered. Database and other services use the maintainer resource registry."
+        "allocation_status": "Existing local PHP, Platform, Web, PC and H5 development listeners registered. Database and other services use the maintainer resource registry."
     },
     "resources": {
         "tooling": [],
@@ -21,6 +21,42 @@
                 "working_directory": "server",
                 "source": "Peanut Service Manager",
                 "health_check": "GET /installapi/v1/installation/password-policy via registered platform HTTPS host"
+            },
+            {
+                "id": "peanut-module-code-dev-platform",
+                "role": "platform",
+                "environment": "local-development",
+                "service_type": "Vite frontend",
+                "port": 5177,
+                "working_directory": "platform",
+                "source": "Peanut Service Manager"
+            },
+            {
+                "id": "peanut-module-code-dev-web",
+                "role": "admin",
+                "environment": "local-development",
+                "service_type": "Vite frontend",
+                "port": 5173,
+                "working_directory": "web",
+                "source": "Peanut Service Manager"
+            },
+            {
+                "id": "peanut-module-code-development-pc",
+                "role": "pc",
+                "environment": "local-development",
+                "service_type": "Nuxt",
+                "port": 5025,
+                "working_directory": "pc",
+                "source": "Peanut Service Manager"
+            },
+            {
+                "id": "peanut-module-code-development-mobile",
+                "role": "h5",
+                "environment": "local-development",
+                "service_type": "Vite UniApp H5",
+                "port": 5024,
+                "working_directory": "uniapp",
+                "source": "Peanut Service Manager"
             }
         ],
         "containers": [],

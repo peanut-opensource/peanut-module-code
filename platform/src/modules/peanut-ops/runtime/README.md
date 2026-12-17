@@ -72,8 +72,9 @@ loading and the extra slot data.
   at submission. Do not format a local wall clock with a literal `Z`. End must
   follow start, with a maximum 24-hour duration; the server enforces the same
   rule. Existing window values are displayed as returned UTC strings.
-- Maintenance writes use the loaded revision (`If-Match`) and a per-operation
-  idempotency key. A revision conflict requires reloading current state before
+- A new maintenance window requires no open window and revision zero. Close the
+  current window before arranging another; close uses the loaded revision
+  (`If-Match`). Each write uses a per-operation idempotency key. A revision conflict requires reloading current state before
   retrying. Backup and restore submissions return accepted task state; refresh
   through `refreshTask(task)` to observe completion. Acceptance is not proof
   of a successful backup or recovery.

@@ -81,6 +81,8 @@ peanut module pack custom.example --prepare-candidate
 
 跨模板版本升级时，原生 `apply` 将旧应用清单声明的受管基线文件纳入同一份源码恢复备份。`verify` 验证目标受管文件及其当前基线后，仅退役已由该备份保全且内容、权限均未变化的旧基线文件，并返回 `baseline_cleanup`；若另一原生恢复记录仍依赖相同版本基线而未独立保全，也必须保留。缺少备份、内容不符或清理失败时保留文件与原恢复句柄，可用同一计划再次验证。原生 `recover` 恢复旧清单时也恢复这些基线字节。同版本采用不退役基线，不删除未知文件、历史记录或其他备份；原有未被这一机制保全的历史基线不得据此自动删除。
 
+研发源码升级批次：确定性的 `plan_sha256` 只标识变更内容，不是执行授权。支持批次合同的原生引擎可在独立、干净的 dev Git 工作区，基于已完成的 ready 预检及显式授权执行 `php scripts/scaffold-upgrade authorize --project-root=<APP> --plan=<ready-plan> --execution-id=exec_<32位小写hex> --confirm-plan-sha256=<sha256:...>`。原生入口在同一物理工作区锁内重新检查源内容、目标与冲突决议，固定 Git HEAD，并返回该批次不可覆盖的 `plan_path`；后续 apply、verify、recover 必须使用这一返回路径。批次号不进入 `plan_sha256`；原执行批次不得重放。仅上一相同计划已恢复、原备份内容和实际前镜像一致且重新取得授权时，才允许新批次执行。未知、失败未恢复或仍在执行的批次拒绝新授权。备份按 `backups/<candidate>/<execution_id>/` 独立保存，账本只追加；旧平铺备份仍可读取。源码恢复不等于运行实例或数据库恢复。只使用目标正式制品自带且支持本合同的原生引擎；旧制品不得手工覆盖脚本或通过清理账本实现重新执行。
+
 ### 模块 PHP 源码桥（本地开发）
 
 在已安装依赖的开发 APP 源码根，通过 `python3 scripts/project-env --tools php run -- php scripts/module-dev link <module-key> [.env.name]` 启用一个模块的源码桥；默认使用 `server/.env`，必须是 development/debug 环境。`status` 只读，`reset` 恢复原 Composer 镜像，使用相同模块 key。切换时停止使用该包的长驻 PHP Worker，不与 Composer、模块采用或宿主升级并行；切换后新 PHP 请求/进程使用实际作者 PHP 源码，长驻进程按需刷新。前端继续使用已有 Vite 开发入口。
@@ -345,6 +347,10 @@ protected const CRUD_WRITABLE_FIELDS = [
 平台 HTTP 卸载沿已有 Ops 队列交给 CLI，提交后按任务状态确认结果。正常退役先将目标后端和客户端源码移入现有 quarantine，再撤销目标自己引入的 Composer require/path repository、开发 metapackage 及精确 workspace 路径；宿主依赖、其他模块节点和共享 workspace glob 保留，目标源码已不再被 glob 匹配。原生 Composer、pnpm/npm 更新锁和安装结果，重建受影响客户端并刷新编译登记后才完成退役。失败保留原确认计划和 quarantine 声明，沿同一入口继续，不重建业务数据。锁外但已有安装记录的旧模块，可从原 canonical 插件与模块声明停用、退役；不为清理而加入当前运行锁或激活其旧依赖。
 
 模块在 module.json 的 `database.owned_tables` 声明自有表，以 `backend.migrations: "database/migrations"` 声明自己的 ThinkPHP 原生迁移。安装和升级按目标模块及其强依赖收集迁移，沿用原生数字顺序、执行器和单一账本；宿主尚未应用的迁移先由宿主原生入口处理。薄模板首次创建时不携带官方模块作者源码且 `modules.lock` 为空；应用按宿主版本化组合清单选择 mandatory/default/optional 根模块，由 CLI 与原生入口准备源码和依赖闭包后再安装迁移。已有表由其初始迁移核对并保留数据，不通过补写账本伪造执行。停用、卸载保留表、设置值、附件及迁移历史；清除业务数据需要单独明确授权。模块声明目录与必需静态默认由所属模块安装处理，租户级必需数据由真实租户初始化处理；应用组合初始化基础套餐与当前许可证，不以包安装成功代替租户权益或成员角色授权。
+
+### 已准备的开发模块采用（无新增迁移）
+
+在登记的 development/debug 本机维护入口，先按正式组合准备源码、Composer/workspace 依赖及生成 API 目录。显式选择现有资源登记的 `PEANUT_DEPLOYMENT_TARGET=local-development`、`PEANUT_DATABASE_CONSUMER=host`、`PEANUT_DATABASE_RESOURCE_ID`，运行 `peanut module reconcile --release-locked --prepared-release --development-prepared --plan-only`。只读计划的 `development_plan_sha256` 绑定登记数据库身份、源码依赖锁、API 目录与当前/目标模块身份。确有待采用组件时，先由维护者核对配对备份、恢复可行性和依赖，再以同一命令去掉 `--plan-only` 并传入 `--confirm-development-plan <digest>`。计划变化、非健康 active 状态、待执行宿主或模块迁移及缺表均拒绝该入口；不能替代完整升级、迁移或数据库恢复。无变更返回 unchanged，不写安装记录。写入异常应保留原回执并核对实际状态，不自动重试。
 
 ### 会员字段历史
 

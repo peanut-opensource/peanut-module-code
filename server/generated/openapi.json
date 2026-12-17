@@ -6,7 +6,7 @@
     },
     "info": {
         "title": "Peanut Module Code HTTP API",
-        "version": "5.1.43",
+        "version": "5.1.45",
         "description": "Application HTTP contract for the identity, Tenant, article, file and notification entry points. Runtime authorization and Tenant binding remain enforced by the server middleware.",
         "x-peanut-contract-generator": {
             "name": "scripts/generate-api-contracts.php",
@@ -22302,6 +22302,9 @@
                                 }
                             }
                         }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/ErrorResponse"
                     }
                 },
                 "security": [
@@ -22405,6 +22408,9 @@
                                 }
                             }
                         }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/ErrorResponse"
                     }
                 },
                 "security": [
@@ -22500,7 +22506,11 @@
                         }
                     },
                     "404": {
+                        "$ref": "#/components/responses/ErrorResponse",
                         "description": "当前成员没有匹配任务"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/ErrorResponse"
                     }
                 },
                 "security": [
@@ -22628,6 +22638,9 @@
                                 }
                             }
                         }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/ErrorResponse"
                     }
                 },
                 "security": [
@@ -22809,6 +22822,9 @@
                                 }
                             }
                         }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/ErrorResponse"
                     }
                 },
                 "security": [
@@ -22922,6 +22938,9 @@
                                 }
                             }
                         }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/ErrorResponse"
                     }
                 },
                 "security": [
@@ -23078,7 +23097,11 @@
                         }
                     },
                     "409": {
+                        "$ref": "#/components/responses/ErrorResponse",
                         "description": "请求标识已用于不同参数或当前没有可用接入项"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/ErrorResponse"
                     }
                 },
                 "security": [
@@ -23260,7 +23283,11 @@
                         }
                     },
                     "409": {
+                        "$ref": "#/components/responses/ErrorResponse",
                         "description": "请求标识冲突或已受理，接入仅支持后台任务，没有可用接入项，或未获得完整结果"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/ErrorResponse"
                     }
                 },
                 "security": [
@@ -23366,7 +23393,11 @@
                         }
                     },
                     "409": {
+                        "$ref": "#/components/responses/ErrorResponse",
                         "description": "请求标识冲突或已受理，接入仅支持后台任务，没有可用接入项，或未获得完整结果"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/ErrorResponse"
                     }
                 },
                 "security": [
@@ -23554,7 +23585,11 @@
                         }
                     },
                     "404": {
+                        "$ref": "#/components/responses/ErrorResponse",
                         "description": "当前成员没有匹配任务"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/ErrorResponse"
                     }
                 },
                 "security": [
@@ -41104,6 +41139,9 @@
                         }
                     },
                     "401": {
+                        "$ref": "#/components/responses/ErrorResponse"
+                    },
+                    "403": {
                         "$ref": "#/components/responses/ErrorResponse"
                     }
                 },
