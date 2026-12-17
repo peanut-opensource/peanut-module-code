@@ -348,6 +348,10 @@ protected const CRUD_WRITABLE_FIELDS = [
 
 模块在 module.json 的 `database.owned_tables` 声明自有表，以 `backend.migrations: "database/migrations"` 声明自己的 ThinkPHP 原生迁移。安装和升级按目标模块及其强依赖收集迁移，沿用原生数字顺序、执行器和单一账本；宿主尚未应用的迁移先由宿主原生入口处理。薄模板首次创建时不携带官方模块作者源码且 `modules.lock` 为空；应用按宿主版本化组合清单选择 mandatory/default/optional 根模块，由 CLI 与原生入口准备源码和依赖闭包后再安装迁移。已有表由其初始迁移核对并保留数据，不通过补写账本伪造执行。停用、卸载保留表、设置值、附件及迁移历史；清除业务数据需要单独明确授权。模块声明目录与必需静态默认由所属模块安装处理，租户级必需数据由真实租户初始化处理；应用组合初始化基础套餐与当前许可证，不以包安装成功代替租户权益或成员角色授权。
 
+### 已准备的开发模块采用（无新增迁移）
+
+在登记的 development/debug 本机维护入口，先按正式组合准备源码、Composer/workspace 依赖及生成 API 目录。显式选择现有资源登记的 `PEANUT_DEPLOYMENT_TARGET=local-development`、`PEANUT_DATABASE_CONSUMER=host`、`PEANUT_DATABASE_RESOURCE_ID`，运行 `peanut module reconcile --release-locked --prepared-release --development-prepared --plan-only`。只读计划的 `development_plan_sha256` 绑定登记数据库身份、源码依赖锁、API 目录与当前/目标模块身份。确有待采用组件时，先由维护者核对配对备份、恢复可行性和依赖，再以同一命令去掉 `--plan-only` 并传入 `--confirm-development-plan <digest>`。计划变化、非健康 active 状态、待执行宿主或模块迁移及缺表均拒绝该入口；不能替代完整升级、迁移或数据库恢复。无变更返回 unchanged，不写安装记录。写入异常应保留原回执并核对实际状态，不自动重试。
+
 ### 会员字段历史
 
 会员管理端的字段变更和详情读取统一复用宿主审计契约。管理端维护账号、昵称、姓名、性别、手机号、状态的变更记录，重复同值不新增历史；操作人名称为当前租户成员显示名，不是历史姓名快照。旧宿主仍可通过字段键映射读取历史；操作人、字段中文名称及浏览器本地时间展示需要配套 Scaffold 的 AuditContractHost 和 CrudDetailDrawer 更新。跨层开发使用宿主源头的改动联调，不在 Module 仓独立维护公共组件副本。
