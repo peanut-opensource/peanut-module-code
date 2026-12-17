@@ -7,7 +7,7 @@
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "b4edd56cd23bffce76a49cc21a156d6113bf4c854462b14bc3ba42813dfae06f"
+                "sha256": "c9deae29827b738170ebc0017fe0cc4d48ff661ed698830a874d8bac12d51474"
             },
             "trust": {
                 "channel": "bundled",
