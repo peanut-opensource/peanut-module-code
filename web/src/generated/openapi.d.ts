@@ -22757,6 +22757,7 @@ export interface operations {
                     };
                 };
             };
+            403: components["responses"]["ErrorResponse"];
         };
     };
     peanutAiTaskThumbnails: {
@@ -22789,6 +22790,7 @@ export interface operations {
                     };
                 };
             };
+            403: components["responses"]["ErrorResponse"];
         };
     };
     peanutAiRunTask: {
@@ -22821,13 +22823,9 @@ export interface operations {
                     };
                 };
             };
+            403: components["responses"]["ErrorResponse"];
             /** @description 当前成员没有匹配任务 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
+            404: components["responses"]["ErrorResponse"];
         };
     };
     peanutAiCatalog: {
@@ -22863,6 +22861,7 @@ export interface operations {
                     };
                 };
             };
+            403: components["responses"]["ErrorResponse"];
         };
     };
     peanutAiSave: {
@@ -22918,6 +22917,7 @@ export interface operations {
                     };
                 };
             };
+            403: components["responses"]["ErrorResponse"];
         };
     };
     peanutAiDiscover: {
@@ -22954,6 +22954,7 @@ export interface operations {
                     };
                 };
             };
+            403: components["responses"]["ErrorResponse"];
         };
     };
     peanutAiGenerate: {
@@ -23003,13 +23004,9 @@ export interface operations {
                     };
                 };
             };
+            403: components["responses"]["ErrorResponse"];
             /** @description 请求标识已用于不同参数或当前没有可用接入项 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
+            409: components["responses"]["ErrorResponse"];
         };
     };
     peanutAiGenerateText: {
@@ -23063,13 +23060,9 @@ export interface operations {
                     };
                 };
             };
+            403: components["responses"]["ErrorResponse"];
             /** @description 请求标识冲突或已受理，接入仅支持后台任务，没有可用接入项，或未获得完整结果 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
+            409: components["responses"]["ErrorResponse"];
         };
     };
     peanutAiStreamText: {
@@ -23105,13 +23098,9 @@ export interface operations {
                     "text/event-stream": string;
                 };
             };
+            403: components["responses"]["ErrorResponse"];
             /** @description 请求标识冲突或已受理，接入仅支持后台任务，没有可用接入项，或未获得完整结果 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
+            409: components["responses"]["ErrorResponse"];
         };
     };
     peanutAiRequestStatus: {
@@ -23168,13 +23157,9 @@ export interface operations {
                     };
                 };
             };
+            403: components["responses"]["ErrorResponse"];
             /** @description 当前成员没有匹配任务 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
+            404: components["responses"]["ErrorResponse"];
         };
     };
     aiAccessCatalog: {
@@ -28853,6 +28838,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
         };
     };
     getNotificationChannelConfiguration: {

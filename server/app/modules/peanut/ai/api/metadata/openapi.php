@@ -35,11 +35,12 @@ $textReceipt = $object([
     'status' => ['type' => 'string', 'enum' => ['succeeded']],
     'result' => $object(['text' => $string], ['text']), 'usage' => ['type' => 'object'],
 ], ['task_id', 'request_key', 'capability', 'provider_key', 'model_key', 'credential_key', 'status', 'result']);
-$textConflict = ['description' => '请求标识冲突或已受理，接入仅支持后台任务，没有可用接入项，或未获得完整结果'];
+$errorResponse = ['$ref' => '#/components/responses/ErrorResponse'];
+$textConflict = $errorResponse + ['description' => '请求标识冲突或已受理，接入仅支持后台任务，没有可用接入项，或未获得完整结果'];
 $aiStatus = ['type' => 'string', 'enum' => ['queued', 'running', 'succeeded', 'failed', 'unknown']];
 $jobKey = $string + ['pattern' => '^job_[0-9a-f]{32}$'];
 
-return ['paths' => [
+$paths = [
     '/adminapi/v1/ai/catalog/tasks' => ['get' => [
         'operationId' => 'peanutAiTasks',
         'tags' => ['PeanutAi'],
@@ -86,7 +87,7 @@ return ['paths' => [
         'requestBody' => $request($object(['task_id' => $taskId], ['task_id'])),
         'responses' => [
             '200' => $response('手动执行请求回执', $object(['accepted' => ['type' => 'boolean']], ['accepted'])),
-            '404' => ['description' => '当前成员没有匹配任务'],
+            '404' => $errorResponse + ['description' => '当前成员没有匹配任务'],
         ],
     ]],
     '/adminapi/v1/ai/catalog/catalog' => ['get' => [
@@ -152,7 +153,7 @@ return ['paths' => [
         ], ['capability', 'prompt', 'request_key'])),
         'responses' => [
             '200' => $response('异步任务句柄', $object(['task_id' => $taskId], ['task_id'])),
-            '409' => ['description' => '请求标识已用于不同参数或当前没有可用接入项'],
+            '409' => $errorResponse + ['description' => '请求标识已用于不同参数或当前没有可用接入项'],
         ],
     ]],
     '/adminapi/v1/ai/catalog/generate-text' => ['post' => [
@@ -204,7 +205,17 @@ return ['paths' => [
             'original_prompt' => $string + ['description' => '持久保留的原始提示词；未能恢复原文的历史任务省略此字段。'],
             'job_key' => $jobKey,
         ], ['task_id', 'request_key', 'capability', 'provider_key', 'model_key', 'credential_key', 'status'])),
-            '404' => ['description' => '当前成员没有匹配任务'],
+            '404' => $errorResponse + ['description' => '当前成员没有匹配任务'],
         ],
     ]],
-]];
+];
+
+foreach ($paths as &$methods) {
+    foreach ($methods as &$method) {
+        $method['responses']['403'] = $errorResponse;
+    }
+    unset($method);
+}
+unset($methods);
+
+return ['paths' => $paths];

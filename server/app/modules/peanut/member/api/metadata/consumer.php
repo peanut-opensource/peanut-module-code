@@ -70,7 +70,7 @@ return [
         '/api/v1/member/member-login/logout' => ['x-peanut-required-modules' => ['peanut.member'], 'post' => $operation(
             'logoutMemberSession',
             'Auth',
-            ['200' => $emptySuccess, '401' => $applicationError],
+            ['200' => $emptySuccess, '401' => $applicationError, '403' => $applicationError],
         )],
     ],
 ];
