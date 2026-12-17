@@ -124,6 +124,7 @@
   });
   const schedule = (): Promise<void> => {
     if (
+      activeMaintenance.value ||
       startsAt.value === null ||
       endsAt.value === null ||
       maintenanceTimeError.value
@@ -445,6 +446,7 @@
             <ElTag type="success" size="small">正常对外服务</ElTag>
             <span>当前无进行中或已安排的维护窗口。</span>
           </p>
+          <p v-if="activeMaintenance" class="ops-notice">已有维护窗口，请先关闭，再安排新的窗口。</p>
           <div class="ops-controls">
             <label
               >原因<ElSelect v-model="reasonKey" aria-label="原因" :disabled="state.mutating"
@@ -468,6 +470,7 @@
               :disabled="
                 !runtime.canMaintain() ||
                 state.mutating ||
+                activeMaintenance ||
                 reasonKey === '' ||
                 startsAt === null ||
                 endsAt === null ||
@@ -475,7 +478,7 @@
               "
               @click="schedule"
             >
-              {{ state.maintenance === null ? '安排维护' : '替换安排' }}
+              安排维护
             </ElButton>
             <ElButton
               :disabled="

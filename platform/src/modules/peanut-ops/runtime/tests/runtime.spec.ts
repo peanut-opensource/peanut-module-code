@@ -65,6 +65,19 @@ const logPage = (eventKey: string, nextCursor: string | null) =>
   });
 
 describe('ops-console runtime', () => {
+  it('does not replace an open window and creates with revision zero after closing', async () => {
+    const schedule = vi.fn().mockResolvedValue(result(200, envelope(maintenanceData)));
+    const instance = runtime(transport({ scheduleMaintenance: schedule }));
+    await instance.load('maintenance');
+    const input = { reasonKey: 'upgrade', startsAt: maintenanceData.starts_at, endsAt: maintenanceData.ends_at };
+    await instance.scheduleMaintenance(input);
+    expect(schedule).not.toHaveBeenCalled();
+    expect(instance.state.maintenanceError?.code).toBe('OPS_OPERATION_IN_PROGRESS');
+    await instance.closeMaintenance();
+    expect(instance.state.maintenance?.state).toBe('closed');
+    await instance.scheduleMaintenance(input);
+    expect(schedule).toHaveBeenCalledWith(input, 0, 'fixed-request-0001', expect.any(AbortSignal));
+  });
   it('fails closed before transport access when platform read permission is absent', async () => {
     const overview = vi.fn();
     const instance = runtime(transport({ overview }), false);
@@ -123,7 +136,7 @@ describe('ops-console runtime', () => {
       'verification'
     );
     expect(instance.state.error?.message).toBe(
-      'The operation provider is unavailable.'
+      '运维服务提供者不可用。'
     );
     expect(JSON.stringify(instance.state.error)).not.toContain('password=');
     expect(submitRestore).toHaveBeenCalledWith(
