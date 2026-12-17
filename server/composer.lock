@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "187a6c16e0f3e9acd67d15aaf3eb4628",
+    "content-hash": "79bed128f5836227580bc4e4a7d48acb",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
@@ -2307,11 +2307,11 @@
         },
         {
             "name": "peanut-business/peanut-ai",
-            "version": "1.0.2-rc.1",
+            "version": "1.0.2",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/ai",
-                "reference": "5e8413e23d13a01be0baecf7183b8ab949742f92"
+                "reference": "902c7393ed9a0ec4993e039852d5d1924ade7b93"
             },
             "require": {
                 "ext-curl": "*",
@@ -2778,11 +2778,11 @@
         },
         {
             "name": "peanut-business/peanut-member",
-            "version": "1.0.32-rc.1",
+            "version": "1.0.32",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/member",
-                "reference": "b45a1b69f0998adee08367fa08db7ccc45c1f6cc"
+                "reference": "55396c04c0f276b3364f43f4e32951fc6d73eb72"
             },
             "require": {
                 "firebase/php-jwt": "^7.1",
@@ -7100,10 +7100,7 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "peanut-business/peanut-ai": 5,
-        "peanut-business/peanut-member": 5
-    },
+    "stability-flags": {},
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {

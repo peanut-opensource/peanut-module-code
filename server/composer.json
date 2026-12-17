@@ -227,7 +227,7 @@
         "peanut-business/peanut-document": "1.0.29",
         "peanut-business/entitlement-quota": "4.0.1",
         "peanut-business/peanut-import-export": "1.0.39",
-        "peanut-business/peanut-member": "1.0.32-rc.1",
+        "peanut-business/peanut-member": "1.0.32",
         "peanut-business/peanut-notification": "1.0.34",
         "peanut-business/peanut-oauth": "1.0.14",
         "peanut-business/peanut-payment": "1.0.33",
@@ -236,7 +236,7 @@
         "peanut-business/peanut-chart-examples": "1.0.5",
         "peanut-business/peanut-ai-access": "1.0.1",
         "peanut-business/peanut-ai-assistant": "1.2.5",
-        "peanut-business/peanut-ai": "1.0.2-rc.1"
+        "peanut-business/peanut-ai": "1.0.2"
     },
     "require-dev": {
         "phpunit/phpunit": "12.5.31",
