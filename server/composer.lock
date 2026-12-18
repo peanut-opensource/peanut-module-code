@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "26a25850f779e2034a6f283f89aabf5c",
+    "content-hash": "e214205d2c4f10e9ed93df489f82c682",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
@@ -2174,16 +2174,16 @@
         },
         {
             "name": "peanut-admin/core",
-            "version": "v5.1.6",
+            "version": "v5.1.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/peanut-business/peanut-admin-core-php.git",
-                "reference": "dd7ea432385c8546526f2c49e1d44d2d36cf5ab5"
+                "reference": "59a909e822ac8aee39093659a66cb7b67c87184d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/peanut-business/peanut-admin-core-php/zipball/dd7ea432385c8546526f2c49e1d44d2d36cf5ab5",
-                "reference": "dd7ea432385c8546526f2c49e1d44d2d36cf5ab5",
+                "url": "https://api.github.com/repos/peanut-business/peanut-admin-core-php/zipball/59a909e822ac8aee39093659a66cb7b67c87184d",
+                "reference": "59a909e822ac8aee39093659a66cb7b67c87184d",
                 "shasum": ""
             },
             "require": {
@@ -2233,7 +2233,7 @@
                 "issues": "https://github.com/peanut-business/peanut-admin-core-php/issues",
                 "source": "https://github.com/peanut-business/peanut-admin-core-php"
             },
-            "time": "2026-12-15T14:14:23+00:00"
+            "time": "2026-12-18T05:38:42+00:00"
         },
         {
             "name": "peanut-business/artifact-revision",
