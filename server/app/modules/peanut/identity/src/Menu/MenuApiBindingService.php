@@ -203,7 +203,7 @@ final readonly class MenuApiBindingService
         return ['menu_key' => $menu['key'], 'api_ids' => $apiIds, 'revision' => $origin . ':' . $state['revision'], 'origin' => $origin];
     }
 
-    /** @param list<string> $apiIds */
+    /** @param array<array-key,mixed> $apiIds */
     private function replace(array $menu, string $expectedRevision, array $apiIds, bool|string $defaultLock = false): array
     {
         if (!array_is_list($apiIds) || count($apiIds) > 2000

@@ -38,7 +38,7 @@ final class Entitlements
 {
     public function moduleDeployed(string $moduleKey): bool
     {
-        return in_array($moduleKey, ['peanut.document','peanut.file','peanut.task','peanut.article','custom.ai-assistant'], true);
+        return in_array($moduleKey, ['peanut.document','peanut.file','peanut.task','peanut.article','peanut.ai-assistant'], true);
     }
 }
 final class Audit
@@ -111,7 +111,7 @@ final class Worker implements TaskSubmissionProvider, TaskWorkerDefinition, Task
     }
     public function ownerModuleKey(): string
     {
-        return 'custom.ai-assistant';
+        return 'peanut.ai-assistant';
     }
     public function resourceKey(): string
     {

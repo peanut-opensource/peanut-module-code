@@ -30,8 +30,9 @@ final readonly class TaskJobService
         [$method, $route, $legacy] = match ($action) {
             'read' => ['GET', 'index', 'peanut.task.jobs.read'],
             'cancel', 'retry' => ['POST', $action . '/{jobKey}', 'peanut.task.jobs.manage'],
+            default => [null, '', ''],
         };
-        return $authorization->allowsEndpoint($tenant, $authorization->principal($tenant), $method, '/adminapi/v1/task/task-job/' . $route, $legacy);
+        return $method !== null && $authorization->allowsEndpoint($tenant, $authorization->principal($tenant), $method, '/adminapi/v1/task/task-job/' . $route, $legacy);
     }
 
     /** @return array{items: list<JobRecord>, page: int, page_size: int, total: int} */

@@ -13,7 +13,7 @@ use PeanutAdmin\Modules\Ai\Persistence\AiTaskRecord;
 use PeanutAdmin\Settings\Secret\SecretProtectionException;
 use PeanutAdmin\Settings\Secret\SecretProtector;
 use PeanutAdmin\Settings\Secret\SecretStorageContext;
-use think\db\BaseQuery;
+use think\db\Query;
 use think\facade\Db;
 
 final readonly class Catalog
@@ -40,6 +40,7 @@ final readonly class Catalog
                 'author' => 'authors',
                 'definition' => 'definitions',
                 'default' => 'defaults',
+                default => throw new \UnexpectedValueException('AI_CATALOG_KIND_INVALID'),
             }][] = $this->present($row);
         }
         $origins = [];
@@ -223,7 +224,7 @@ final readonly class Catalog
         });
     }
 
-    public function query(TenantContext|TenantScope $tenant, ?string $kind = null): BaseQuery
+    public function query(TenantContext|TenantScope $tenant, ?string $kind = null): Query
     {
         $scope = $tenant instanceof TenantScope
             ? $tenant

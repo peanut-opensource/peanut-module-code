@@ -133,7 +133,7 @@ final class PlatformRoleDirectGrantStore
      * This also validates the exact per-role selection after source resolution.
      *
      * @param array<string,mixed> $resolved
-     * @param list<string> $selected
+     * @param array<array-key,mixed> $selected
      * @return array<string,list<string>>
      */
     public function selectedNodes(array $resolved, int $roleId, int $revision, array $selected): array
@@ -158,8 +158,11 @@ final class PlatformRoleDirectGrantStore
         }
         $result = [];
         foreach ($selected as $key) {
+            if (!is_string($key)) {
+                throw AdminAccessException::invalid('PLATFORM_ROLE_NODES_INVALID', 'The role node selection is invalid.');
+            }
             $node = $known[$key] ?? null;
-            if (!is_string($key) || $node === null ||
+            if ($node === null ||
                 ($node['type'] === 'group' && $node['api_ids'] === [])) {
                 throw AdminAccessException::invalid('PLATFORM_ROLE_NODE_NOT_REGISTERED', 'Selected node is not an assignable registered Platform node.');
             }

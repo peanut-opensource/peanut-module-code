@@ -140,10 +140,10 @@ final readonly class ProviderQualificationProjection
         $items = [];
         foreach ($tenantIds as $index => $tenantId) {
             $binding = $bindings[$index] ?? null;
-            if ($implemented && ($binding?->tenantId !== $tenantId || $binding->providerKey !== $provider)) {
+            if ($implemented && ($binding === null || $binding->tenantId !== $tenantId || $binding->providerKey !== $provider)) {
                 throw new \RuntimeException('PROVIDER_QUALIFICATION_SCOPE_MISMATCH');
             }
-            $items[] = $this->row($key, $provider, $category, $tenantId, $provider, $binding?->configured ?? false, null);
+            $items[] = $this->row($key, $provider, $category, $tenantId, $provider, $implemented && $binding->configured, null);
         }
         return $items;
     }

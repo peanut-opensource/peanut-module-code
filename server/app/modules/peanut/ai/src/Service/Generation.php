@@ -14,7 +14,7 @@ use PeanutAdmin\Modules\Task\Contract\JobRecord;
 use PeanutAdmin\Modules\Task\Contract\TaskJobRuntime;
 use PeanutAdmin\Modules\Task\Contract\TaskJobService;
 use PeanutAdmin\Modules\Task\Job\Application\TaskJobException;
-use think\db\BaseQuery;
+use think\db\Query;
 use think\db\exception\DuplicateException;
 use think\facade\Db;
 use Throwable;
@@ -396,7 +396,7 @@ final readonly class Generation
         return $error === null ? $result : $result + ['error' => $error];
     }
 
-    private function memberTask(TenantScope $scope, TenantContext $tenant): BaseQuery
+    private function memberTask(TenantScope $scope, TenantContext $tenant): Query
     {
         return $this->store->query($scope)->where('member_id', $tenant->memberId);
     }

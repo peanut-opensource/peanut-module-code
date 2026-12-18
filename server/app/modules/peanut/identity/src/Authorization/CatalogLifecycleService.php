@@ -98,9 +98,9 @@ final readonly class CatalogLifecycleService
         $id = (int) $permission['id'];
         $oldKey = (string) $permission['key'];
         $planGrants = Db::name('plan_permission')->where('permission_key', $oldKey)->field('plan_id')->lock(true)->select();
+        $pivot = 'key-transfer.' . $id;
         if (!$planGrants->isEmpty()) {
             // A transactional pivot satisfies the string FK without replacing the permission ID used by role and menu grants.
-            $pivot = 'key-transfer.' . $id;
             unset($permission['id']);
             $pivotId = Db::name('permission')->insertGetId(array_replace($permission, ['key' => $pivot]));
             Db::name('plan_permission')->where('permission_key', $oldKey)->update(['permission_key' => $pivot]);

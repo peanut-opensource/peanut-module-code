@@ -260,7 +260,7 @@ final readonly class RoleAdminService
         return $this->nodeView($tenantId, $role);
     }
 
-    /** @param list<string> $nodeKeys @param list<string>|null $apiIds */
+    /** @param array<array-key,mixed> $nodeKeys @param array<array-key,mixed>|null $apiIds */
     public function replaceNodes(
         TenantContext $actor,
         int $roleId,

@@ -65,7 +65,7 @@ final readonly class MenuCatalogSynchronizer
             $definitions[] = $entry['definition'];
             $directDefaults[$entry['definition']->key] = [
                 'definition' => $entry['definition'], 'apisByOwner' => ['peanut.admin' => $entry['endpoints']],
-                'capabilities' => $entry['capabilities'] ?? [],
+                'capabilities' => [],
             ];
         }
         if ($menuStep !== self::MENU_STEP_API_DEFAULTS) {

@@ -12,6 +12,7 @@ final readonly class ScenarioWorkflowAuthorizationResolver implements WorkflowAu
 {
     public function __construct(private WorkflowScenarioRegistry $scenarios) {}
 
+    /** @param list<string> $permissionKeys Reject an empty selection at the runtime boundary. */
     public function authorize(AuthorizedOperationContext $trustedBasis, string $resourceKey, string $operation, array $permissionKeys, string $subjectKey): AuthorizedOperationContext
     {
         if ($subjectKey === '' || $permissionKeys === []) {

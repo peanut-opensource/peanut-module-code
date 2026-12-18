@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "cc10334b413fcaad77798bfa7d39186a",
+    "content-hash": "26a25850f779e2034a6f283f89aabf5c",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
@@ -2384,11 +2384,11 @@
         },
         {
             "name": "peanut-business/peanut-ai-assistant",
-            "version": "1.2.5",
+            "version": "1.2.6",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/ai_assistant",
-                "reference": "ddfe15ed79311df4355e2b2261266fb391ef29e4"
+                "reference": "c7269b360192ae9d033e76df68706d9c6b05746d"
             },
             "require": {
                 "peanut-admin/module-composition-host": "^1.2.0",
@@ -2620,11 +2620,11 @@
         },
         {
             "name": "peanut-business/peanut-file",
-            "version": "1.0.53",
+            "version": "1.0.54",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/file",
-                "reference": "94d2e1aad7b0cf6c8135225a3751856a12506187"
+                "reference": "936fa3bd9dc346cd034cdea93843c5258a7ce011"
             },
             "require": {
                 "aliyuncs/oss-sdk-php": "^2.4",
@@ -2890,11 +2890,11 @@
         },
         {
             "name": "peanut-business/peanut-ops",
-            "version": "1.0.40",
+            "version": "1.0.41",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/ops",
-                "reference": "7e3deeef2178a87fa26e7c0e97d530fec9059fd2"
+                "reference": "9be092084206281d94d53181bcda588c5fb3c2ce"
             },
             "require": {
                 "peanut-admin/core": "^5.0.2",
@@ -3076,11 +3076,11 @@
         },
         {
             "name": "peanut-business/peanut-task",
-            "version": "1.0.39",
+            "version": "1.0.40",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/task",
-                "reference": "4ce21e24125e2c18229066ff0ab3ade60915d58c"
+                "reference": "3395a33ab33d401984b67892b05db0475a2530fe"
             },
             "require": {
                 "dragonmantank/cron-expression": "^3.3",
@@ -3113,11 +3113,11 @@
         },
         {
             "name": "peanut-business/workflow",
-            "version": "4.0.7",
+            "version": "4.0.8",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/workflow",
-                "reference": "e2d9ea906c1be57106abce8265dd7d684d1667c6"
+                "reference": "e0a9eb648c487ab816d602def07b0c1c7df6778d"
             },
             "require": {
                 "peanut-admin/core": "^5.1.4",
