@@ -109,11 +109,13 @@ try {
         $repairedMenu = $fixtureMenu();
         requireMigrationFact($repairedMenu === array_replace($beforeFailureMenu, ['type' => 'group']),
             'Recovery must change only the fixture incompatibility.');
-        $run();
+        $run(['--target=20261202010001']);
         requireMigrationFact($licenses() === $historical, 'The upgrade must preserve both historical license rows.');
         requireMigrationFact($fixtureMenu() === $repairedMenu && $readLedger() === $versions,
             'Retry must preserve the corrected row and record the failed migration exactly once.');
         echo "Identity native CHECK failure and forward recovery PASS on isolated MySQL 8.4\n";
+        // Continue all later migrations through their normal native ordering.
+        $run();
         $pdo->exec("INSERT INTO pa_tenant_license (tenant_id,plan_id,status,effective_at,created_at,updated_at)
             VALUES (11,22,'active','2026-01-01',NOW(3),NOW(3))");
         requireMigrationFact((int) $pdo->query('SELECT COUNT(*) FROM pa_tenant_license WHERE tenant_id=11')->fetchColumn() === 2,
