@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Identity\Platform\Authorization;
 
+use PeanutAdmin\Modules\Identity\Menu\MenuBindingRows;
 use PeanutAdmin\Kernel\Context\PlatformContext;
 use PeanutAdmin\Modules\Identity\Menu\MenuNavigation;
 use think\facade\Db;
@@ -103,7 +104,7 @@ final readonly class PlatformMenuNavigation
         }
 
         $links = array_fill_keys(array_values($menuKeys), []);
-        $bindings = Db::name('menu_api_binding')->where('tenant_id', 0)
+        $bindings = MenuBindingRows::edges(0)
             ->whereIn('menu_id', array_keys($menuKeys))->order('api_id')
             ->field('menu_id,api_id')->select()->toArray();
         foreach ($bindings as $binding) {

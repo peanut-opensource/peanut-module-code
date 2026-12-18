@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Identity\Authorization;
 
+use PeanutAdmin\Modules\Identity\Persistence\Model\RolePermission;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
 use PeanutAdmin\Kernel\Authorization\Application\PageRequest;
 use PeanutAdmin\Kernel\Auth\TenantContext;
@@ -198,7 +199,7 @@ final class ApiPermissionCatalog
         return Db::name('tenant')->where('role_authorization_source', '<>', 'direct')->lock(true)->value('id') !== null
             || Db::name('plan')->where('direct_entitlements_ready', '<>', 1)->lock(true)->value('id') !== null
             || Db::name('platform_role_permission')->lock(true)->value('id') !== null
-            || Db::name('role_permission')->lock(true)->value('id') !== null
+            || RolePermission::lock(true)->value('id') !== null
             || Db::name('plan_permission')->lock(true)->value('plan_id') !== null;
     }
 

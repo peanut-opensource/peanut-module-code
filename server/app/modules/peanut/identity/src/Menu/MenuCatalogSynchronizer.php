@@ -184,11 +184,11 @@ final readonly class MenuCatalogSynchronizer
         $rows = $query->order('id')->lock(true)->select()->toArray();
         $menus = array_column($rows, null, 'key');
         $menuIds = array_column($rows, 'id');
-        $state = Db::name('menu_api_binding_state')->where('tenant_id', 0)->whereIn('menu_id', $menuIds);
+        $state = MenuBindingRows::state(0)->whereIn('menu_id', $menuIds);
         // Use current reads after locking the menu. An earlier consistent read may predate a platform override.
         $states = array_column($state->order('menu_id')->lock(true)->select()->toArray(), null, 'menu_id');
         $existing = [];
-        $rows = Db::name('menu_api_binding')->where('tenant_id', 0)->whereIn('menu_id', $menuIds)
+        $rows = MenuBindingRows::edges(0)->whereIn('menu_id', $menuIds)
             ->field('menu_id,api_id')->order('menu_id,api_id')->lock(true)->select()->toArray();
         foreach ($rows as $row) {
             $existing[$row['menu_id']][] = $row['api_id'];
@@ -246,13 +246,13 @@ final readonly class MenuCatalogSynchronizer
             // Only the authored tenant baseline is written. A tenant override takes precedence, even when empty.
             $state = ['menu_id' => $menuId, 'tenant_id' => 0];
             if (isset($states[$menuId])) {
-                Db::name('menu_api_binding_state')->where($state)->update(['revision' => (int) $states[$menuId]['revision'] + 1]);
-                Db::name('menu_api_binding')->where($state)->delete();
+                MenuBindingRows::state(0)->where('menu_id', $state['menu_id'])->update(['revision' => (int) $states[$menuId]['revision'] + 1]);
+                MenuBindingRows::edges(0)->where('menu_id', $state['menu_id'])->delete();
             } else {
-                Db::name('menu_api_binding_state')->insert($state + ['revision' => 1]);
+                MenuBindingRows::state(0)->insert($state + ['revision' => 1]);
             }
             if ($ids !== []) {
-                Db::name('menu_api_binding')->insertAll(array_map(
+                MenuBindingRows::edges(0)->insertAll(array_map(
                     static fn(string $apiId): array => $state + ['api_id' => $apiId],
                     $ids,
                 ));

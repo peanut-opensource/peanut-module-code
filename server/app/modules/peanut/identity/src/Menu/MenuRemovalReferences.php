@@ -30,9 +30,14 @@ final class MenuRemovalReferences
         ] as $table => $fields) {
             $platform = $table === 'platform_role_node';
             $ids = $platform ? $platformKeys : $menuIds;
-            $query = Db::name($table);
-            if ($ids !== [] && isset($tables[$query->getTable()])) {
-                $references[$table] = $query->whereIn($fields[0], $ids)->field($fields)->lock($lock)->select()->toArray();
+            if ($ids === []) {
+                continue;
+            }
+            // Instance lifecycle dependency check, bounded to the exact catalog
+            // objects and fixed relation projection above, across all owners.
+            $query = Db::connect()->newQuery()->name($table)->whereIn($fields[0], $ids);
+            if (isset($tables[$query->getTable()])) {
+                $references[$table] = $query->field($fields)->lock($lock)->select()->toArray();
             }
         }
         return $references;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Identity\Authorization;
 
+use PeanutAdmin\Modules\Identity\Menu\MenuBindingRows;
+use PeanutAdmin\Modules\Identity\Authorization\Persistence\TenantAuthorizationRows;
 use app\common\execution\InstanceExecutionContext;
 use PeanutAdmin\Kernel\Module\CompiledModuleRegistry;
 use PeanutAdmin\Kernel\Module\ModuleAvailability;
@@ -148,7 +150,7 @@ final readonly class TenantDirectAccessMigration
 
     private function planForTenant(int $tenantId, bool $lock = false): ?int
     {
-        $ids = array_values(array_unique(Db::name('tenant_license')->where('tenant_id', $tenantId)
+        $ids = array_values(array_unique(TenantAuthorizationRows::licenses($tenantId)
             ->order('plan_id,id')->lock($lock)->column('plan_id')));
         if (count($ids) > 1) {
             throw new \DomainException('TENANT_DIRECT_MULTI_PLAN_MIGRATION_UNSUPPORTED');
@@ -223,15 +225,14 @@ final readonly class TenantDirectAccessMigration
         if ($menuIds === []) {
             return [];
         }
-        $scope = $tenantId === null ? [0] : [0, $tenantId];
         $map = [];
-        $state = Db::name('menu_api_binding_state')->whereIn('menu_id', $menuIds)->whereIn('tenant_id', $scope)
+        $state = MenuBindingRows::visibleStates($tenantId)->whereIn('menu_id', $menuIds)
             ->order('tenant_id,menu_id')->lock($lock)->select()->toArray();
         foreach ($state as $row) {
             $map[$row['menu_id']] = (int) $row['tenant_id'];
         }
         $result = [];
-        $edges = Db::name('menu_api_binding')->whereIn('menu_id', $menuIds)->whereIn('tenant_id', $scope)
+        $edges = MenuBindingRows::visibleEdges($tenantId)->whereIn('menu_id', $menuIds)
             ->order('menu_id,api_id')->lock($lock)->select()->toArray();
         foreach ($edges as $row) {
             if (($map[$row['menu_id']] ?? null) === (int) $row['tenant_id']) {
@@ -259,7 +260,7 @@ final readonly class TenantDirectAccessMigration
             'stored_unresolved_keys' => $this->strings(array_diff($saved, array_keys($facts['operations'])))];
         $result['differences'] = [];
         foreach ($this->planColumns() as $table => [$column, $key, $marker]) {
-            $actual = $this->strings(Db::name($table)->where('plan_id', $planId)->order($column)->lock($lock)->column($column));
+            $actual = $this->strings($this->catalogRows($table)->where('plan_id', $planId)->order($column)->lock($lock)->column($column));
             $result['selected_' . $key] = $result[$marker] ? $actual : $result[$key];
             if (!$result[$marker] && $actual === []) {
                 continue;
@@ -287,9 +288,9 @@ final readonly class TenantDirectAccessMigration
         array $tenant, array $facts, array $fixed, array $standalone, array $retired, ?array $plan, bool $lock,
     ): array {
         $tenantId = (int) $tenant['id'];
-        $roles = Db::name('role')->where('tenant_id', $tenantId)->order('id')->lock($lock)->select()->toArray();
+        $roles = TenantAuthorizationRows::roles($tenantId)->order('id')->lock($lock)->select()->toArray();
         $stored = [];
-        $grants = Db::name('role_permission')->where('tenant_id', $tenantId)
+        $grants = TenantAuthorizationRows::rolePermissions($tenantId)
             ->order('role_id,permission_id')->lock($lock)->select()->toArray();
         foreach ($grants as $grant) {
             $stored[$grant['role_id']][] = (int) $grant['permission_id'];
@@ -370,9 +371,9 @@ final readonly class TenantDirectAccessMigration
         $activeById = array_column($activeRoles, null, 'role_id');
         $memberRoles = [];
         if ($activeById !== []) {
-            $rows = Db::name('member_role')->alias('assignment')
+            $rows = TenantAuthorizationRows::memberRoles($tenantId)
                 ->join('tenant_member member', "member.tenant_id = assignment.tenant_id AND member.id = assignment.tenant_member_id AND member.status = 'active'")
-                ->where('assignment.tenant_id', $tenantId)->whereIn('assignment.role_id', array_keys($activeById))
+                ->whereIn('assignment.role_id', array_keys($activeById))
                 ->field('assignment.tenant_member_id,assignment.role_id')
                 ->order('assignment.tenant_member_id,assignment.role_id')->lock($lock)->select()->toArray();
             foreach ($rows as $row) {
@@ -574,7 +575,7 @@ final readonly class TenantDirectAccessMigration
     {
         $scope = ['plan_id' => $plan['plan_id']];
         foreach ($this->planColumns() as $table => [$column, $key, $marker]) {
-            $actual = Db::name($table)->where($scope)->order($column)->lock(true)->column($column);
+            $actual = $this->catalogRows($table)->where($scope)->order($column)->lock(true)->column($column);
             if (!$plan[$marker] || $this->strings($actual) !== $this->strings($plan[$key])) {
                 throw new \DomainException('TENANT_DIRECT_PLAN_CHANGED');
             }
@@ -593,7 +594,7 @@ final readonly class TenantDirectAccessMigration
     private function activate(InstanceExecutionContext $context, array $tenant, array $roles, string $reason): void
     {
         $tenantId = (int) $tenant['id'];
-        if (Db::name('tenant_role_node_state')->where('tenant_id', $tenantId)->lock(true)->find() !== null) {
+        if (TenantAuthorizationRows::nodeState($tenantId)->lock(true)->find() !== null) {
             throw new \DomainException('TENANT_DIRECT_ROLE_DATA_ALREADY_EXISTS');
         }
         foreach ($roles as $role) {
@@ -601,10 +602,12 @@ final readonly class TenantDirectAccessMigration
             $this->store->initialize($tenantId, $roleId);
             $this->store->replace($tenantId, $roleId, $role['node_ids']);
             $this->store->replaceApis($tenantId, $roleId, $role['api_ids']);
-            $this->insert('tenant_role_operation', array_map(
-                static fn(string $key): array => ['tenant_id' => $tenantId, 'role_id' => $roleId, 'capability_key' => $key],
-                $role['operation_keys'],
-            ));
+            foreach (array_chunk($role['operation_keys'], 200) as $keys) {
+                TenantAuthorizationRows::operations($tenantId)->insertAll(array_map(
+                    static fn(string $key): array => ['tenant_id' => $tenantId, 'role_id' => $roleId, 'capability_key' => $key],
+                    $keys,
+                ));
+            }
         }
         $this->switchSource($context, $tenantId, 'direct', $reason);
     }
@@ -620,7 +623,7 @@ final readonly class TenantDirectAccessMigration
         }
         foreach ($roles as $role) {
             $roleId = $role['role_id'];
-            $current = Db::name('tenant_role_operation')->where('tenant_id', $tenantId)->where('role_id', $roleId)
+            $current = TenantAuthorizationRows::operations($tenantId)->where('role_id', $roleId)
                 ->order('capability_key')->lock(true)->column('capability_key');
             if ($this->strings($this->store->nodeKeys($tenantId, $roleId)) !== $this->strings($role['node_keys'])
                 || $this->store->apiIds($tenantId, $roleId) !== $role['api_ids'] || $current !== $role['operation_keys']) {
@@ -630,7 +633,7 @@ final readonly class TenantDirectAccessMigration
         $this->switchSource($context, $tenantId, 'legacy', $reason);
         // This state is precisely the unchanged candidate just verified above.
         // Removing it allows a fresh import after legacy edits without touching the old authorization rows.
-        Db::name('tenant_role_node_state')->where('tenant_id', $tenantId)->delete();
+        TenantAuthorizationRows::nodeState($tenantId)->delete();
     }
 
     private function switchSource(InstanceExecutionContext $context, int $tenantId, string $source, string $reason): void
@@ -647,7 +650,7 @@ final readonly class TenantDirectAccessMigration
         if ($rows === []) {
             return;
         }
-        $existing = array_fill_keys(Db::name($table)->whereIn($key, array_column($rows, $key))
+        $existing = array_fill_keys($this->catalogRows($table)->whereIn($key, array_column($rows, $key))
             ->order($key)->lock(true)->column($key), true);
         $this->insert($table, array_values(array_filter($rows, static fn(array $row): bool => !isset($existing[$row[$key]]))));
     }
@@ -655,8 +658,21 @@ final readonly class TenantDirectAccessMigration
     private function insert(string $table, array $rows): void
     {
         foreach (array_chunk($rows, 200) as $chunk) {
-            Db::name($table)->insertAll($chunk);
+            $this->catalogRows($table)->insertAll($chunk);
         }
+    }
+
+    /** Fixed instance catalog relations; no tenant-owned table can be selected here. */
+    private function catalogRows(string $table): \think\db\Query
+    {
+        return match ($table) {
+            'plan_menu' => Db::name('plan_menu'),
+            'plan_api_entitlement' => Db::name('plan_api_entitlement'),
+            'plan_node_capability' => Db::name('plan_node_capability'),
+            'tenant_standalone_api' => Db::name('tenant_standalone_api'),
+            'tenant_direct_operation' => Db::name('tenant_direct_operation'),
+            default => throw new \LogicException('IDENTITY_DIRECT_CATALOG_TABLE_INVALID'),
+        };
     }
 
     private function ids(array $list): array

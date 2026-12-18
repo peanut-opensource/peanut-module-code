@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Identity\Authorization;
 
+use PeanutAdmin\Modules\Identity\Authorization\Persistence\TenantAuthorizationRows;
 use PeanutAdmin\Kernel\Module\ManifestDocument;
 use PeanutAdmin\Kernel\Module\ModuleException;
 use PeanutAdmin\Kernel\Module\ModuleKey;
@@ -65,7 +66,7 @@ final readonly class CatalogLifecycleService
                     Db::name('tenant_direct_operation')->insert([
                         'capability_key' => $newKey, 'module_key' => $targetKey, 'is_core' => $direct['is_core'],
                     ]);
-                    Db::name('tenant_role_operation')->where('capability_key', $oldKey)->update(['capability_key' => $newKey]);
+                    TenantAuthorizationRows::transferCapability($oldKey, $newKey);
                     Db::name('plan_node_capability')->where('capability_key', $oldKey)->update(['capability_key' => $newKey]);
                     Db::name('tenant_direct_operation')->where('module_key', $sourceKey)->where('capability_key', $oldKey)->delete();
                 }

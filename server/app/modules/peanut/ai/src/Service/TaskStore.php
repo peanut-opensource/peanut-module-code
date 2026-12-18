@@ -7,8 +7,8 @@ namespace PeanutAdmin\Modules\Ai\Service;
 use app\common\execution\CurrentExecutionContext;
 use app\common\infrastructure\runtime\OperationalLog;
 use PeanutAdmin\Kernel\Tenancy\TenantScope;
+use PeanutAdmin\Modules\Ai\Persistence\AiTaskRecord;
 use think\db\BaseQuery;
-use think\facade\Db;
 
 final class TaskStore
 {
@@ -18,7 +18,7 @@ final class TaskStore
 
     public function query(TenantScope $scope): BaseQuery
     {
-        return Db::name('ai_task')->where('tenant_id', $scope->tenantId());
+        return AiTaskRecord::rows($scope);
     }
 
     public function finish(TenantScope $scope, array $task, array $outcome, string $from): string

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Identity\Authorization;
 
+use PeanutAdmin\Modules\Identity\Menu\MenuBindingRows;
+use PeanutAdmin\Modules\Identity\Authorization\Persistence\TenantAuthorizationRows;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
 use PeanutAdmin\Kernel\Module\ModuleAvailability;
@@ -503,7 +505,7 @@ final readonly class TenantRoleNodeAuthorization
     public function lockTenantAuthorizationSources(int $tenantId): void
     {
         $plans = static fn(bool $lock): array => array_values(array_unique(array_map('intval',
-            Db::name('tenant_license')->where('tenant_id', $tenantId)->order('plan_id,id')->lock($lock)->column('plan_id'))));
+            TenantAuthorizationRows::licenses($tenantId)->order('plan_id,id')->lock($lock)->column('plan_id'))));
         $candidate = $plans(false);
         if ($candidate !== []) {
             $locked = Db::name('plan')->whereIn('id', $candidate)->order('id')->lock(true)->column('id');
@@ -645,9 +647,9 @@ final readonly class TenantRoleNodeAuthorization
 
     private function activeMembership(TenantContext|TenantMemberSummary $actor): bool
     {
-        return Db::name('tenant_member')->alias('member')
+        return TenantAuthorizationRows::members($actor->tenantId)
             ->join('tenant tenant', "tenant.id = member.tenant_id AND tenant.status = 'active'")
-            ->where('member.tenant_id', $actor->tenantId)->where('member.id', $actor->memberId)
+            ->where('member.id', $actor->memberId)
             ->where('member.account_id', $actor->accountId)->where('member.status', 'active')
             ->value('member.id') !== null;
     }
@@ -660,11 +662,11 @@ final readonly class TenantRoleNodeAuthorization
 
     private function roleMemberships(TenantContext|TenantMemberSummary $actor): Query
     {
-        return Db::name('tenant_member')->alias('member')
+        return TenantAuthorizationRows::members($actor->tenantId)
             ->join('tenant tenant', "tenant.id = member.tenant_id AND tenant.status = 'active'")
             ->join('member_role membership', 'membership.tenant_id = member.tenant_id AND membership.tenant_member_id = member.id')
             ->join('role role', "role.tenant_id = membership.tenant_id AND role.id = membership.role_id AND role.status = 'active'")
-            ->where('member.tenant_id', $actor->tenantId)->where('member.id', $actor->memberId)
+            ->where('member.id', $actor->memberId)
             ->where('member.account_id', $actor->accountId)->where('member.status', 'active');
     }
 
@@ -717,8 +719,7 @@ final readonly class TenantRoleNodeAuthorization
         if ($nodeIds === [] || $apiIds === []) {
             return [];
         }
-        $query = Db::name('menu_api_binding')->alias('binding')
-            ->whereIn('binding.tenant_id', [0, $tenantId])
+        $query = MenuBindingRows::visibleEdges($tenantId, true)
             ->where(static function ($query) use ($tenantId): void {
                 $query->where('binding.tenant_id', $tenantId)->whereOr(static function ($query) use ($tenantId): void {
                     $query->where('binding.tenant_id', 0)->whereNotExists(static function ($override) use ($tenantId): void {

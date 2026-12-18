@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "79bed128f5836227580bc4e4a7d48acb",
+    "content-hash": "cc10334b413fcaad77798bfa7d39186a",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
@@ -2307,11 +2307,11 @@
         },
         {
             "name": "peanut-business/peanut-ai",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/ai",
-                "reference": "902c7393ed9a0ec4993e039852d5d1924ade7b93"
+                "reference": "6b608cc12b084f9e56a87dafce4a9875e853b39f"
             },
             "require": {
                 "ext-curl": "*",
@@ -2584,11 +2584,11 @@
         },
         {
             "name": "peanut-business/peanut-document",
-            "version": "1.0.29",
+            "version": "1.0.30",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/document",
-                "reference": "1aff121fac2b08b9d05729716cd9b142f7aa09b7"
+                "reference": "ece11380e521a95d0a043ee62c943414e0ee64b7"
             },
             "require": {
                 "peanut-admin/module-composition-host": "^1.1",
@@ -2662,11 +2662,11 @@
         },
         {
             "name": "peanut-business/peanut-identity",
-            "version": "4.0.11",
+            "version": "4.0.12",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/identity",
-                "reference": "55779a1d98893ea6af4e19db7bd78149a29a8469"
+                "reference": "682d0f65460072728f3c200781e9aba7cb03f755"
             },
             "require": {
                 "ext-bcmath": "*",
