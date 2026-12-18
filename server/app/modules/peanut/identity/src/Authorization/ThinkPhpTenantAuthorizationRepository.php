@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Identity\Authorization;
 
+use PeanutAdmin\Modules\Identity\Menu\MenuBindingRows;
+use PeanutAdmin\Modules\Identity\Authorization\Persistence\TenantAuthorizationRows;
 use JsonException;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
@@ -143,22 +145,22 @@ final class ThinkPhpTenantAuthorizationRepository implements \PeanutAdmin\Kernel
     /** Match the document fence's keyed grant projection with direct role and node relationships. */
     private function directFenceFacts(int $tenantId, array $roleIds, array $keys, callable $read): array
     {
-        $nodes = $read(Db::name('tenant_role_node')->alias('selection')
+        $nodes = $read(TenantAuthorizationRows::nodes($tenantId, true)
             ->join('system_menu menu', "menu.id = selection.menu_id AND menu.scope = 'tenant'")
-            ->where('selection.tenant_id', $tenantId)->whereIn('selection.role_id', $roleIds)
+            ->whereIn('selection.role_id', $roleIds)
             ->field('selection.role_id,menu.id,menu.key,menu.type,menu.module_key,menu.status,menu.is_disable,menu.route_path')
             ->order('selection.role_id,menu.id'));
         $menuIds = array_values(array_unique(array_column($nodes, 'id')));
-        $bindingRows = $read(Db::name('menu_api_binding_state')->whereIn('menu_id', $menuIds)->whereIn('tenant_id', [0, $tenantId])
+        $bindingRows = $read(MenuBindingRows::visibleStates($tenantId)->whereIn('menu_id', $menuIds)
             ->field('menu_id,tenant_id,revision')->order('menu_id,tenant_id'));
         $bindings = [];
         foreach ($bindingRows as $row) {
             // Tenant overrides sort after corresponding defaults, even when explicitly empty.
             $bindings[$row['menu_id']] = $row;
         }
-        $direct = $read(Db::name('tenant_role_operation')->alias('selection')
+        $direct = $read(TenantAuthorizationRows::operations($tenantId, true)
             ->join('tenant_direct_operation operation', 'operation.capability_key = selection.capability_key')
-            ->where('selection.tenant_id', $tenantId)->whereIn('selection.role_id', $roleIds)
+            ->whereIn('selection.role_id', $roleIds)
             ->whereIn('operation.capability_key', $keys)
             ->field('selection.role_id,operation.capability_key,operation.module_key,operation.is_core')
             ->order('selection.role_id,operation.capability_key'));

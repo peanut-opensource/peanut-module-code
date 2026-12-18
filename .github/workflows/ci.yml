@@ -100,6 +100,11 @@ jobs:
           scripts/project-composer --working-dir=server install --no-interaction --no-progress --prefer-dist --no-scripts
       - name: Verify native precise data-policy authorization
         run: php scripts/run-php-test --fail-on-skipped server/tests/Modules/Official/Identity/Auth/PreciseDataPolicySaveTest.php
+      - name: Verify tenant query and menu ownership boundaries
+        run: |
+          php scripts/run-php-test --fail-on-skipped server/tests/Modules/Peanut/TenantQueryBoundaryTest.php
+          php scripts/run-php-test --fail-on-skipped server/tests/Unit/MenuApiBindingServiceTest.php
+          php scripts/run-php-test --fail-on-skipped server/tests/Unit/TenantDirectAccessMigrationTest.php
       - name: Verify File evidence authorization and storage behavior
         run: php scripts/run-php-test --fail-on-skipped server/tests/Modules/PeanutFile/BusinessEvidenceTest.php
       - name: Configure two empty job-local schemas

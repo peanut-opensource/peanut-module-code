@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Identity\Authorization;
 
+use PeanutAdmin\Modules\Identity\Authorization\Persistence\TenantAuthorizationRows;
 use PeanutAdmin\Kernel\Module\ManifestDocument;
 use PeanutAdmin\Kernel\Module\ModuleException;
 use PeanutAdmin\Kernel\Module\ModuleKey;
@@ -65,7 +66,7 @@ final readonly class CatalogLifecycleService
                     Db::name('tenant_direct_operation')->insert([
                         'capability_key' => $newKey, 'module_key' => $targetKey, 'is_core' => $direct['is_core'],
                     ]);
-                    Db::name('tenant_role_operation')->where('capability_key', $oldKey)->update(['capability_key' => $newKey]);
+                    TenantAuthorizationRows::transferCapability($oldKey, $newKey);
                     Db::name('plan_node_capability')->where('capability_key', $oldKey)->update(['capability_key' => $newKey]);
                     Db::name('tenant_direct_operation')->where('module_key', $sourceKey)->where('capability_key', $oldKey)->delete();
                 }
@@ -97,9 +98,9 @@ final readonly class CatalogLifecycleService
         $id = (int) $permission['id'];
         $oldKey = (string) $permission['key'];
         $planGrants = Db::name('plan_permission')->where('permission_key', $oldKey)->field('plan_id')->lock(true)->select();
+        $pivot = 'key-transfer.' . $id;
         if (!$planGrants->isEmpty()) {
             // A transactional pivot satisfies the string FK without replacing the permission ID used by role and menu grants.
-            $pivot = 'key-transfer.' . $id;
             unset($permission['id']);
             $pivotId = Db::name('permission')->insertGetId(array_replace($permission, ['key' => $pivot]));
             Db::name('plan_permission')->where('permission_key', $oldKey)->update(['permission_key' => $pivot]);

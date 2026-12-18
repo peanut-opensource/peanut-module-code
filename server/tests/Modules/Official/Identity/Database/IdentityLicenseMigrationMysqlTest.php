@@ -76,8 +76,46 @@ try {
             VALUES (31,11,21,'active','2025-01-01',3,NOW(3),NOW(3)),(32,12,21,'suspended','2025-01-01',7,NOW(3),NOW(3))");
         $licenses = static fn(): array => $pdo->query('SELECT * FROM pa_tenant_license ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
         $historical = $licenses();
-        $run();
+        $run(['--target=20261201010001']);
+        $beforeFailureLedger = $readLedger();
+        requireMigrationFact($beforeFailureLedger === array_slice($versions, 0, 2, true),
+            'The earlier forward migration must be committed before the recovery test.');
+
+        // Only the already admitted, empty-at-entry loopback CI fixture is mutated.
+        // Reproduce an inconsistent legacy menu that cannot satisfy the next CHECK.
+        $pdo->exec('ALTER TABLE pa_system_menu DROP CHECK chk_menu_page');
+        $pdo->exec("INSERT INTO pa_system_menu (`key`,module_key,source,scope,type,name,client_keys_json,manifest_digest,created_at,updated_at)
+            VALUES ('ci.recovery.invalid-menu','peanut.identity','module','platform','page','Synthetic recovery fixture','[]',REPEAT('0',64),NOW(3),NOW(3))");
+        $fixtureMenu = static fn(): array => $pdo->query("SELECT * FROM pa_system_menu WHERE `key`='ci.recovery.invalid-menu'")->fetch(PDO::FETCH_ASSOC);
+        $beforeFailureMenu = $fixtureMenu();
+        $expectedFailure = false;
+        try {
+            $run();
+        } catch (Throwable $failure) {
+            do {
+                if ($failure instanceof PDOException && (int) ($failure->errorInfo[1] ?? 0) === 3819
+                    && str_contains($failure->getMessage(), 'chk_menu_page_node_access')) {
+                    $expectedFailure = true;
+                }
+                $failure = $failure->getPrevious();
+            } while ($failure !== null);
+        }
+        requireMigrationFact($expectedFailure, 'The real MySQL CHECK must reject the synthetic incompatible legacy row.');
+        requireMigrationFact($readLedger() === $beforeFailureLedger && $licenses() === $historical
+            && $fixtureMenu() === $beforeFailureMenu,
+            'The failed migration must not be recorded or discard historical or incompatible rows.');
+        // Correct the sole synthetic data incompatibility, preserving the original row identity.
+        $pdo->exec("UPDATE pa_system_menu SET type='group' WHERE `key`='ci.recovery.invalid-menu' AND type='page'");
+        $repairedMenu = $fixtureMenu();
+        requireMigrationFact($repairedMenu === array_replace($beforeFailureMenu, ['type' => 'group']),
+            'Recovery must change only the fixture incompatibility.');
+        $run(['--target=20261202010001']);
         requireMigrationFact($licenses() === $historical, 'The upgrade must preserve both historical license rows.');
+        requireMigrationFact($fixtureMenu() === $repairedMenu && $readLedger() === $versions,
+            'Retry must preserve the corrected row and record the failed migration exactly once.');
+        echo "Identity native CHECK failure and forward recovery PASS on isolated MySQL 8.4\n";
+        // Continue all later migrations through their normal native ordering.
+        $run();
         $pdo->exec("INSERT INTO pa_tenant_license (tenant_id,plan_id,status,effective_at,created_at,updated_at)
             VALUES (11,22,'active','2026-01-01',NOW(3),NOW(3))");
         requireMigrationFact((int) $pdo->query('SELECT COUNT(*) FROM pa_tenant_license WHERE tenant_id=11')->fetchColumn() === 2,

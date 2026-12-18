@@ -72,6 +72,7 @@ final class GenerationParameters
                     ? ['resolution' => '480P', 'ratio' => '16:9', 'duration' => 5, 'audio' => false]
                     : $parameters + ['size' => '1280*720', 'duration' => 5],
             ]],
+            default => self::invalid(),
         };
     }
 

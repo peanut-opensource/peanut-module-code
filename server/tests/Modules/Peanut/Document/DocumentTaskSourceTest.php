@@ -68,7 +68,7 @@ final class DocumentTaskSourceTest extends TestCase
         spl_autoload_register(static function (string $class) use ($server): void {
             foreach (['PeanutAdmin\\Modules\\Document\\' => 'peanut/document', 'PeanutAdmin\\Modules\\Task\\' => 'peanut/task',
                 'PeanutAdmin\\Modules\\File\\' => 'peanut/file', 'PeanutAdmin\\Modules\\Article\\' => 'peanut/article',
-                'Custom\\Modules\\AiAssistant\\' => 'custom/ai_assistant'] as $prefix => $module) {
+                'PeanutAdmin\\Modules\\AiAssistant\\' => 'peanut/ai_assistant'] as $prefix => $module) {
                 if (str_starts_with($class, $prefix)) {
                     $file = $server . '/app/modules/' . $module . '/src/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
                     if (is_file($file)) {
@@ -271,7 +271,7 @@ final class DocumentTaskSourceTest extends TestCase
 
     private static function binding(string $key): SourceTaskBinding
     {
-        return new SourceTaskBinding($key, 'custom.ai-assistant', 'custom.ai-assistant.task', 'use', 'custom.ai-assistant.generate');
+        return new SourceTaskBinding($key, 'peanut.ai-assistant', 'custom.ai-assistant.task', 'use', 'custom.ai-assistant.generate');
     }
 
     private function issue(int $tenant = 1, ?int $document = null, ?string $request = null): array
@@ -357,11 +357,11 @@ final class DocumentTaskSourceTest extends TestCase
             $forged = new JobExecution($execution->jobKey, $execution->tenantId, $execution->attemptNumber, $execution->payload, static fn() => null, static fn() => null);
             $this->denied(fn() => $this->runtime->sourceActor($forged, self::binding($execution->jobKey)), 'TASK_SOURCE_EXECUTION_DENIED');
             foreach ([
-                new SourceTaskBinding('job_' . str_repeat('a', 32), 'custom.ai-assistant', 'custom.ai-assistant.task', 'use', 'custom.ai-assistant.generate'),
+                new SourceTaskBinding('job_' . str_repeat('a', 32), 'peanut.ai-assistant', 'custom.ai-assistant.task', 'use', 'custom.ai-assistant.generate'),
                 new SourceTaskBinding($execution->jobKey, 'custom.other', 'custom.ai-assistant.task', 'use', 'custom.ai-assistant.generate'),
-                new SourceTaskBinding($execution->jobKey, 'custom.ai-assistant', 'custom.ai-assistant.task', 'manage', 'custom.ai-assistant.generate'),
-                new SourceTaskBinding($execution->jobKey, 'custom.ai-assistant', 'custom.other.task', 'use', 'custom.ai-assistant.generate'),
-                new SourceTaskBinding($execution->jobKey, 'custom.ai-assistant', 'custom.ai-assistant.task', 'use', 'custom.ai-assistant.verify-manual'),
+                new SourceTaskBinding($execution->jobKey, 'peanut.ai-assistant', 'custom.ai-assistant.task', 'manage', 'custom.ai-assistant.generate'),
+                new SourceTaskBinding($execution->jobKey, 'peanut.ai-assistant', 'custom.other.task', 'use', 'custom.ai-assistant.generate'),
+                new SourceTaskBinding($execution->jobKey, 'peanut.ai-assistant', 'custom.ai-assistant.task', 'use', 'custom.ai-assistant.verify-manual'),
             ] as $binding) {
                 try {
                     $this->documents->redeemTaskSource($execution, $bundle['receipt']['grant_key'], $binding);
@@ -648,7 +648,7 @@ final class DocumentTaskSourceTest extends TestCase
     private function bootstrapAi(): void
     {
         $server = dirname(__DIR__, 4);
-        SourceGrantFixture\aiSchema($server . '/app/modules/custom/ai_assistant/database/migrations/20261101150001_create_ai_assistant_business.php');
+        SourceGrantFixture\aiSchema($server . '/app/modules/peanut/ai_assistant/database/migrations/20261101150001_create_ai_assistant_business.php');
         $this->aiEngine = new SourceGrantFixture\DataEngine();
         $constraints = new PeanutAdmin\DataPermission\Constraint\ThinkPhpQueryConstraintApplier();
         $access = new PeanutAdmin\Modules\AiAssistant\Service\AiAccess($this->permissionQuery, $this->aiEngine, $constraints, $this->current, new SourceGrantFixture\Audit());
@@ -721,7 +721,7 @@ final class DocumentTaskSourceTest extends TestCase
         $this->aiTasks = new PeanutAdmin\Modules\AiAssistant\Service\AiTasks($access, $configuration, $this->sources, $quota, $private, $this->runtime, $authorization);
         $this->aiRequestStatus = new PeanutAdmin\Modules\AiAssistant\Service\AiRequestStatus($access, $this->sources);
         foreach ([$this->aiTasks::class => 'AiTasks.php', $execution::class => 'AiExecution.php', $authorization::class => 'AiTaskAuthorization.php'] as $class => $file) {
-            self::assertSame(realpath($server . '/app/modules/custom/ai_assistant/src/Service/' . $file), (new ReflectionClass($class))->getFileName());
+            self::assertSame(realpath($server . '/app/modules/peanut/ai_assistant/src/Service/' . $file), (new ReflectionClass($class))->getFileName());
         }
         $configs = [
             1 => ['connection', ['protocol' => 'openai_text','origin' => 'https://source007.invalid','api_prefix' => '/v1','responsibility' => 'self_deployed','daily_request_limit' => 10,'credential_configured' => true]],

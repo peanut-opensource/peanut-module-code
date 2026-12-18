@@ -599,7 +599,7 @@ final readonly class PlatformAccessAdminService
      * A complete role catalog and effective API capability equivalence are
      * required. Existing legacy grants remain immutable until explicit rollback.
      *
-     * @param callable(array<string,mixed>):array<string,mixed> $trustedSource
+     * @param callable(array<string,mixed>):mixed $trustedSource
      */
     public function activateDirectRoleSource(
         PlatformContext $actor,

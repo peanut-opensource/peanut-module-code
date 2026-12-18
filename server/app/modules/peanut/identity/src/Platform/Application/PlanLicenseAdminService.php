@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Identity\Platform\Application;
 
+use PeanutAdmin\Modules\Identity\Authorization\Persistence\TenantAuthorizationRows;
 use DateTimeImmutable;
 use DateTimeZone;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
@@ -131,7 +132,7 @@ final readonly class PlanLicenseAdminService
             throw new AdminAccessException('DEV_GRANT_TARGET_DENIED', 403, 'A configured active test plan is required.');
         }
         $tenants = array_values(array_unique(array_map('intval',
-            Db::name('tenant_license')->where('plan_id', $planId)->lock($lock)->column('tenant_id'))));
+            TenantAuthorizationRows::tenantIdsForPlan($planId, $lock))));
         if ($tenants !== [$tenantId]) {
             throw new AdminAccessException('DEV_GRANT_TARGET_DENIED', 403, 'The plan must belong exclusively to the test tenant.');
         }
@@ -231,8 +232,8 @@ final readonly class PlanLicenseAdminService
         }
         $tenants = Db::name('tenant')->field('id,display_name,code')
             ->order('id')->limit(($page - 1) * $pageSize, $pageSize)->select()->toArray();
-        $rows = $tenants === [] ? [] : Db::name('tenant_license')->alias('license')
-            ->join('plan plan', 'plan.id = license.plan_id')->whereIn('license.tenant_id', array_column($tenants, 'id'))
+        $rows = $tenants === [] ? [] : TenantAuthorizationRows::licensesForPage(array_column($tenants, 'id'))
+            ->join('plan plan', 'plan.id = license.plan_id')
             ->field('license.*,plan.code AS plan_code,plan.name AS plan_name')->order('license.id', 'desc')->select()->toArray();
         $licenses = [];
         $openedAt = [];
@@ -344,7 +345,7 @@ final readonly class PlanLicenseAdminService
             if ($plan === null) { throw AdminAccessException::notFound(); }
             $tenant = Db::name('tenant')->where('id', $tenantId)->lock(true)->find();
             if ($tenant === null) { throw AdminAccessException::notFound(); }
-            $records = Db::name('tenant_license')->where('tenant_id', $tenantId);
+            $records = TenantAuthorizationRows::licenses($tenantId);
             if ($licenseId !== null) {
                 $current = $records->where('id', $licenseId)->lock(true)->find() ?? throw AdminAccessException::notFound();
             } elseif ($expected === 0) {
@@ -380,10 +381,10 @@ final readonly class PlanLicenseAdminService
             $now = $this->now();
             $values = ['plan_id' => $planId,'status' => $status,'effective_at' => $effective,'expires_at' => $expires,'revision' => $expected + 1,'updated_at' => $now];
             if ($current === null) {
-                $id = (int) Db::name('tenant_license')->insertGetId($values + ['tenant_id' => $tenantId, 'created_at' => $now]);
+                $id = (int) TenantAuthorizationRows::licenses($tenantId)->insertGetId($values + ['tenant_id' => $tenantId, 'created_at' => $now]);
             } else {
                 $id = (int) $current['id'];
-                Db::name('tenant_license')->where('tenant_id', $tenantId)->where('id', $id)->update($values);
+                TenantAuthorizationRows::licenses($tenantId)->where('id', $id)->update($values);
             }
             Db::name('tenant')->where('id', $tenantId)->update(['authorization_revision' => new Raw('authorization_revision + 1'),'updated_at' => $now]);
             $after = $this->licenseProjection($tenantId, $id);
@@ -395,8 +396,8 @@ final readonly class PlanLicenseAdminService
 
     private function licenseProjection(int $tenantId, int $id): array
     {
-        $row = Db::name('tenant_license')->alias('license')->join('plan plan', 'plan.id=license.plan_id')
-            ->where('license.tenant_id', $tenantId)->where('license.id', $id)
+        $row = TenantAuthorizationRows::licenses($tenantId, true)->join('plan plan', 'plan.id=license.plan_id')
+            ->where('license.id', $id)
             ->field('license.*,plan.code AS plan_code,plan.name AS plan_name')->find() ?? throw AdminAccessException::notFound();
         return TenantEntitlementService::projectLicense($row);
     }

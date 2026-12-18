@@ -12,6 +12,7 @@ use app\platform\infrastructure\module\ThinkPhpModuleGovernanceProvider;
 use PeanutAdmin\Kernel\Auth\ValidatedPlatformSession;
 use PeanutAdmin\Kernel\Context\PlatformContext;
 use PeanutAdmin\Kernel\Module\CompiledModuleRegistry;
+use PeanutAdmin\Kernel\Module\ModuleAvailability;
 use PeanutAdmin\Modules\Ops\Domain\Application\PlatformPermissionChecker;
 use PeanutAdmin\Modules\Ops\Domain\Maintenance\MaintenanceService;
 use PeanutAdmin\Modules\Ops\Domain\Status\RuntimeStatusProvider;
@@ -74,6 +75,12 @@ final class OpsRuntimeIdentityTest extends TestCase
         );
         $service = new \app\AppService($this->app);
         (new ReflectionMethod($service, 'registerPlatform'))->invoke($service);
+        (new ReflectionMethod($service, 'registerPlatformOps'))->invoke($service, false);
+        $availability = $this->createStub(ModuleAvailability::class);
+        $availability->method('assertDeployment')->willReturnCallback(static function (string $key): void {
+            self::assertSame('peanut.ops', $key);
+        });
+        $this->app->instance(ModuleAvailability::class, $availability);
         $this->app->instance(ThinkPhpModuleGovernanceProvider::class, $governance);
         $this->app->instance(PlatformPermissionChecker::class, new class implements PlatformPermissionChecker {
             public function allows(PlatformContext $context, string $permissionKey): bool

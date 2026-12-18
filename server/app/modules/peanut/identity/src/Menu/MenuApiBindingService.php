@@ -54,7 +54,7 @@ final readonly class MenuApiBindingService
 
     public function tenantDefaultsWritable(): bool
     {
-        return in_array('platform_override', Db::name('menu_api_binding_state')->getTableFields(), true);
+        return in_array('platform_override', MenuBindingRows::state(0)->getTableFields(), true);
     }
 
     public function tenantDefaultsCatalog(string $menuKey, string $search, PageRequest $page): array
@@ -185,9 +185,9 @@ final readonly class MenuApiBindingService
      */
     private function snapshot(array $menu, bool|string $lock = false): array
     {
-        $rows = Db::name('menu_api_binding_state')->alias('state')
+        $rows = MenuBindingRows::state(0, true)
             ->leftJoin('menu_api_binding binding', 'binding.menu_id = state.menu_id AND binding.tenant_id = state.tenant_id')
-            ->where('state.menu_id', $menu['id'])->where('state.tenant_id', 0)
+            ->where('state.menu_id', $menu['id'])
             ->field('state.revision,binding.api_id')->order('binding.api_id')->lock($lock)->select()->toArray();
         $state = $rows[0] ?? null;
         if ($state === null) {
@@ -203,7 +203,7 @@ final readonly class MenuApiBindingService
         return ['menu_key' => $menu['key'], 'api_ids' => $apiIds, 'revision' => $origin . ':' . $state['revision'], 'origin' => $origin];
     }
 
-    /** @param list<string> $apiIds */
+    /** @param array<array-key,mixed> $apiIds */
     private function replace(array $menu, string $expectedRevision, array $apiIds, bool|string $defaultLock = false): array
     {
         if (!array_is_list($apiIds) || count($apiIds) > 2000
@@ -230,17 +230,17 @@ final readonly class MenuApiBindingService
         $revision = 1;
         if ($before['origin'] === $origin) {
             $previous = (int) substr($before['revision'], strlen($origin) + 1);
-            if (Db::name('menu_api_binding_state')->where($state)->where('revision', $previous)
+            if (MenuBindingRows::state(0)->where('menu_id', $state['menu_id'])->where('revision', $previous)
                 ->update(['revision' => $previous + 1] + $override) !== 1) {
                 throw AdminAccessException::revisionMismatch();
             }
             $revision = $previous + 1;
-            Db::name('menu_api_binding')->where($state)->delete();
+            MenuBindingRows::edges(0)->where('menu_id', $state['menu_id'])->delete();
         } else {
-            Db::name('menu_api_binding_state')->insert($state + ['revision' => $revision] + $override);
+            MenuBindingRows::state(0)->insert($state + ['revision' => $revision] + $override);
         }
         foreach (array_chunk($apiIds, 200) as $chunk) {
-            Db::name('menu_api_binding')->insertAll(array_map(
+            MenuBindingRows::edges(0)->insertAll(array_map(
                 static fn(string $id): array => $state + ['api_id' => $id],
                 $chunk,
             ));

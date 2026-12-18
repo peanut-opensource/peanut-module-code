@@ -4,11 +4,11 @@
     "inputs": [
         {
             "path": "modules.lock",
-            "sha256": "ccb9163ecb2d061266d586de52cfbcf08744147358c153f9609f67c9b9079a35"
+            "sha256": "a7911f5273f1b78410235e392bed26aada7d8e46e12ef550e788bb9381c8c4f6"
         },
         {
             "path": "release-versions.json",
-            "sha256": "ac6f946c315333911dec6bc6929f46203e235b9a7bfd70bdab36a877170e2196"
+            "sha256": "3fa3f454475096d248fb577d8936811aa71987095542365e54b86085d4c61a71"
         },
         {
             "path": "server/app/api/metadata/application/adminapi.php",
@@ -44,7 +44,7 @@
         },
         {
             "path": "server/app/modules/peanut/ai/api/metadata/openapi.php",
-            "sha256": "85437274c92e8785bbd256de8363aeb46d52524a5870c2ebd28473d5dcfa99a3"
+            "sha256": "616bf2f3c01e9d31b171308971a28bfdc02ab33e393139fa27da892456aab428"
         },
         {
             "path": "server/app/modules/peanut/ai/route/app.php",

@@ -8,10 +8,12 @@ use app\common\contract\authorization\AdminAuthorizationQuery;
 use app\common\exception\BusinessException;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Kernel\Tenancy\TenantScope;
+use PeanutAdmin\Modules\Ai\Persistence\AiCatalogRecord;
+use PeanutAdmin\Modules\Ai\Persistence\AiTaskRecord;
 use PeanutAdmin\Settings\Secret\SecretProtectionException;
 use PeanutAdmin\Settings\Secret\SecretProtector;
 use PeanutAdmin\Settings\Secret\SecretStorageContext;
-use think\db\BaseQuery;
+use think\db\Query;
 use think\facade\Db;
 
 final readonly class Catalog
@@ -38,6 +40,7 @@ final readonly class Catalog
                 'author' => 'authors',
                 'definition' => 'definitions',
                 'default' => 'defaults',
+                default => throw new \UnexpectedValueException('AI_CATALOG_KIND_INVALID'),
             }][] = $this->present($row);
         }
         $origins = [];
@@ -130,7 +133,7 @@ final readonly class Catalog
             if ($kind === 'provider' && $record !== null && $details != $this->details($record)) {
                 $oldAddress = $this->details($record);
                 // Current work must continue to use the URL from its original submission.
-                $pending = Db::name('ai_task')->where('tenant_id', $tenant->tenantId)
+                $pending = AiTaskRecord::rows(TenantScope::fromTrustedContext($tenant->tenantId, $tenant->requestId))
                     ->where('provider_key', $provider)->whereNotNull('next_check_at')
                     ->whereIn('status', ['queued', 'sending', 'running', 'unknown'])->find();
                 if ($pending !== null) {
@@ -221,9 +224,12 @@ final readonly class Catalog
         });
     }
 
-    public function query(TenantContext|TenantScope $tenant, ?string $kind = null): BaseQuery
+    public function query(TenantContext|TenantScope $tenant, ?string $kind = null): Query
     {
-        $query = Db::name('ai_catalog')->where('tenant_id', $tenant instanceof TenantScope ? $tenant->tenantId() : $tenant->tenantId);
+        $scope = $tenant instanceof TenantScope
+            ? $tenant
+            : TenantScope::fromTrustedContext($tenant->tenantId, $tenant->requestId);
+        $query = AiCatalogRecord::rows($scope);
         return $kind === null ? $query : $query->where('kind', $kind);
     }
 

@@ -118,9 +118,6 @@ $paths = [
                 'secret' => $string + ['writeOnly' => true],
                 'subscription_account' => $string,
             ]) + ['writeOnly' => true, 'description' => '创建服务商时一并登记首个凭据'],
-            'first_credential' => $object([
-                'secret' => $string + ['writeOnly' => true], 'subscription_account' => $string,
-            ]),
             'protocols' => ['type' => 'object', 'additionalProperties' => $string],
             'input_limit_chars' => ['type' => 'integer'], 'max_output_tokens' => ['type' => 'integer'],
         ], ['kind', 'key', 'name', 'enabled'])),

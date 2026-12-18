@@ -292,7 +292,7 @@ final class FileAdministrationService implements FileAdministration
                 $this->storage->delete($tenantId, $fileKey);
                 $storageDeleted++;
             } catch (\Throwable $e) {
-                $restored = File::withTrashed()
+                $restored = File::where([])->withTrashed()
                     ->where('id', $fileId)
                     ->where('delete_time', $now)
                     ->update(['delete_time' => null]);

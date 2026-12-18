@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Identity\Menu;
 
+use PeanutAdmin\Modules\Identity\Authorization\Persistence\TenantAuthorizationRows;
 use DateTimeImmutable;
 use DateTimeZone;
 use PeanutAdmin\Kernel\Auth\TenantContext;
@@ -24,10 +25,10 @@ final class MenuAdministrationService
     public function tenantPresentation(int $tenantId): array
     {
         try {
-            return array_column(Db::name('tenant_menu_presentation')->where('tenant_id', $tenantId)
+            return array_column(TenantAuthorizationRows::menuPresentation($tenantId)
                 ->field('menu_id,name,icon,sort_order,is_show')->select()->toArray(), null, 'menu_id');
         } catch (PDOException $exception) {
-            if (!$this->presentationTableMissing($exception)) {
+            if (!$this->presentationTableMissing($exception, $tenantId)) {
                 throw $exception;
             }
             return [];
@@ -77,31 +78,31 @@ final class MenuAdministrationService
                     $default = $menu->getAttr($field);
                     $changes[$field] = $value === ($input === 'icon' ? (string) $default : (int) $default) ? null : $value;
                 }
-                $query = Db::name('tenant_menu_presentation')->where($key);
+                $query = TenantAuthorizationRows::menuPresentation($actor->tenantId)->where('menu_id', $id);
                 $existing = $query->lock(true)->find();
                 $effective = $changes + ($existing === null ? [] : array_diff_key($existing, $key));
                 if (array_filter($effective, static fn(mixed $value): bool => $value !== null) === []) {
                     if ($existing !== null) {
-                        Db::name('tenant_menu_presentation')->where($key)->delete();
+                        TenantAuthorizationRows::menuPresentation($actor->tenantId)->where('menu_id', $id)->delete();
                     }
                 } elseif ($existing === null) {
-                    Db::name('tenant_menu_presentation')->insert($key + $changes);
+                    TenantAuthorizationRows::menuPresentation($actor->tenantId)->insert($key + $changes);
                 } else {
-                    Db::name('tenant_menu_presentation')->where($key)->update($changes);
+                    TenantAuthorizationRows::menuPresentation($actor->tenantId)->where('menu_id', $id)->update($changes);
                 }
             });
         } catch (PDOException $exception) {
-            if (!$this->presentationTableMissing($exception)) {
+            if (!$this->presentationTableMissing($exception, $actor->tenantId)) {
                 throw $exception;
             }
             throw AdminAccessException::conflict('TENANT_MENU_PRESENTATION_NOT_READY', '菜单展示配置尚未完成迁移。');
         }
     }
 
-    private function presentationTableMissing(PDOException $exception): bool
+    private function presentationTableMissing(PDOException $exception, int $tenantId): bool
     {
         $error = $exception->getData()['PDO Error Info'] ?? [];
-        $table = Db::name('tenant_menu_presentation')->getTable();
+        $table = TenantAuthorizationRows::menuPresentation($tenantId)->getTable();
         return str_contains((string) ($error['Driver Error Message'] ?? ''), $table)
             && (($error['SQLSTATE'] ?? null) === '42S02'
                 || str_contains((string) ($error['Driver Error Message'] ?? ''), 'no such table: ' . $table));
@@ -463,7 +464,7 @@ final class MenuAdministrationService
             );
         }
         if ($canClear) {
-            Db::name('menu_api_binding_state')->where('menu_id', $menuId)->where('tenant_id', $tenantId)->delete();
+            MenuBindingRows::state($tenantId)->where('menu_id', $menuId)->delete();
         }
     }
 

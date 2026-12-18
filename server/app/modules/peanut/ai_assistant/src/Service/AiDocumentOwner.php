@@ -60,9 +60,9 @@ final readonly class AiDocumentOwner implements DocumentOwnerPolicy
     public function assertKeyReplacementReady(): void
     {
         $jobs = app()->make(TaskJobRuntime::class)->jobs();
-        if (!method_exists($jobs, 'hasUnfinishedAiAssistantJobs')
-            || !method_exists(DocumentOwnerLifecycle::class, 'transferAiTaskOwnerIdentity')
-            || !method_exists(AdminDirectoryQuery::class, 'tenantIdsForModuleKeyReplacement')) {
+        if (!self::ownerMethodAvailable($jobs, 'hasUnfinishedAiAssistantJobs')
+            || !self::ownerMethodAvailable(DocumentOwnerLifecycle::class, 'transferAiTaskOwnerIdentity')
+            || !self::ownerMethodAvailable(AdminDirectoryQuery::class, 'tenantIdsForModuleKeyReplacement')) {
             throw new ModuleException('MODULE_KEY_REPLACEMENT_OWNER_REQUIRED', 'Adopt the Task and Document owner versions for this transition.');
         }
         foreach (app()->make(AdminDirectoryQuery::class)->tenantIdsForModuleKeyReplacement() as $tenantId) {
@@ -71,6 +71,12 @@ final readonly class AiDocumentOwner implements DocumentOwnerPolicy
                     'Stop accepting new AI Assistant tasks and drain the current jobs before replacing its key.');
             }
         }
+    }
+
+    /** Keep the runtime compatibility gate for independently adopted owner packages. */
+    private static function ownerMethodAvailable(object|string $owner, string $method): bool
+    {
+        return method_exists($owner, $method);
     }
 
     /** Uses Document's owned storage within the host lifecycle transaction. */

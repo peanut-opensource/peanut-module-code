@@ -41,7 +41,7 @@ final readonly class FileUploadImageInspector
 
         $raw = @getimagesize($uploaded->path);
         $detected = (new \finfo(FILEINFO_MIME_TYPE))->file($uploaded->path);
-        if ($raw === false || !is_string($raw['mime'] ?? null) || !is_string($detected)
+        if ($raw === false || !is_string($detected)
             || !in_array($raw['mime'], $allowed, true) || !in_array($detected, $allowed, true)
             || $raw[0] < 1 || $raw[1] < 1 || $raw[0] > 50000 || $raw[1] > 50000
             || $raw[0] * $raw[1] > 100_000_000

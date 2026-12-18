@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Identity\Authorization;
 
+use PeanutAdmin\Modules\Identity\Authorization\Persistence\TenantAuthorizationRows;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
 use think\facade\Db;
 
@@ -24,7 +25,7 @@ final class TenantRoleNodeGrantStore
     /** @return list<string> */
     public function nodeKeys(int $tenantId, int $roleId): array
     {
-        if (!Db::name('tenant_role_node_state')->where('tenant_id', $tenantId)->where('role_id', $roleId)->find()) {
+        if (!TenantAuthorizationRows::nodeState($tenantId)->where('role_id', $roleId)->find()) {
             throw AdminAccessException::conflict('TENANT_ROLE_NODES_NOT_MIGRATED', 'This role has no direct node assignment.');
         }
 
@@ -40,18 +41,18 @@ final class TenantRoleNodeGrantStore
 
     private function selectedNodes(int $tenantId, int $roleId): \think\db\Query
     {
-        return Db::name('tenant_role_node')->alias('selection')
+        return TenantAuthorizationRows::nodes($tenantId, true)
             ->join('system_menu menu', "menu.id = selection.menu_id AND menu.scope = 'tenant'")
-            ->where('selection.tenant_id', $tenantId)->where('selection.role_id', $roleId);
+            ->where('selection.role_id', $roleId);
     }
 
     /** @param list<int> $nodeIds */
     public function replace(int $tenantId, int $roleId, array $nodeIds): void
     {
         $scope = ['tenant_id' => $tenantId, 'role_id' => $roleId];
-        Db::name('tenant_role_node')->where($scope)->delete();
+        TenantAuthorizationRows::nodes($tenantId)->where('role_id', $roleId)->delete();
         foreach (array_chunk($nodeIds, 200) as $chunk) {
-            Db::name('tenant_role_node')->insertAll(array_map(
+            TenantAuthorizationRows::nodes($tenantId)->insertAll(array_map(
                 static fn(int $id): array => $scope + ['menu_id' => $id],
                 $chunk,
             ));
@@ -60,13 +61,13 @@ final class TenantRoleNodeGrantStore
 
     public function initialize(int $tenantId, int $roleId): void
     {
-        Db::name('tenant_role_node_state')->insert(['tenant_id' => $tenantId, 'role_id' => $roleId]);
+        TenantAuthorizationRows::nodeState($tenantId)->insert(['tenant_id' => $tenantId, 'role_id' => $roleId]);
     }
 
     /** @return list<string> */
     public function apiIds(int $tenantId, int $roleId): array
     {
-        return Db::name('tenant_role_api')->where('tenant_id', $tenantId)->where('role_id', $roleId)
+        return TenantAuthorizationRows::apis($tenantId)->where('role_id', $roleId)
             ->order('api_id')->column('api_id');
     }
 
@@ -74,9 +75,9 @@ final class TenantRoleNodeGrantStore
     public function replaceApis(int $tenantId, int $roleId, array $apiIds): void
     {
         $scope = ['tenant_id' => $tenantId, 'role_id' => $roleId];
-        Db::name('tenant_role_api')->where($scope)->delete();
+        TenantAuthorizationRows::apis($tenantId)->where('role_id', $roleId)->delete();
         foreach (array_chunk($apiIds, 200) as $chunk) {
-            Db::name('tenant_role_api')->insertAll(array_map(
+            TenantAuthorizationRows::apis($tenantId)->insertAll(array_map(
                 static fn(string $id): array => $scope + ['api_id' => $id],
                 $chunk,
             ));

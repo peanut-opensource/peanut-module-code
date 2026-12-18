@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Identity\Authorization;
 
+use PeanutAdmin\Modules\Identity\Authorization\Persistence\TenantAuthorizationRows;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
 use PeanutAdmin\Modules\Identity\Persistence\Model\MemberRole;
 use PeanutAdmin\Modules\Identity\Persistence\Model\Role;
@@ -36,7 +37,7 @@ final class TenantSystemRoles
             } else {
                 $roleId = self::id($tenantId, $key);
             }
-            if (Db::name('tenant_role_node_state')->where('tenant_id', $tenantId)->where('role_id', $roleId)->value('role_id') === null) {
+            if (TenantAuthorizationRows::nodeState($tenantId)->where('role_id', $roleId)->value('role_id') === null) {
                 $store->initialize($tenantId, $roleId);
             }
             $roles[$key] = $roleId;

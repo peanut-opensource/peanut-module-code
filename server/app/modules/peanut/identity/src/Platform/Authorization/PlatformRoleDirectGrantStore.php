@@ -74,21 +74,22 @@ final class PlatformRoleDirectGrantStore
     /** @return array<string,true> */
     private function sourceTables(): array
     {
-        $driver = Db::connect()->getConfig('type');
+        $connection = Db::connect();
+        $driver = $connection->getConfig('type');
         if ($driver === 'mysql') {
-            $rows = Db::query("SHOW TABLES LIKE 'pa_platform_role_%'");
+            $tables = $connection->getTables();
         } elseif ($driver === 'sqlite') {
-            $rows = Db::query("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'pa_platform_role_%'");
+            // The isolated test driver must ignore temporary shadow tables.
+            $tables = $connection->newQuery()->table('sqlite_master')->where('type', 'table')->column('name');
         } else {
             throw AdminAccessException::conflict('PLATFORM_AUTHORIZATION_SOURCE_INVALID', 'Unsupported authorization database.');
         }
-        $found = [];
-        foreach ($rows as $row) {
-            if (is_array($row) && $row !== []) {
-                $found[(string) reset($row)] = true;
-            }
-        }
-        return $found;
+        return array_fill_keys(array_values(array_intersect($tables, [
+            'pa_platform_role_authorization_source',
+            'pa_platform_role_direct_state',
+            'pa_platform_role_node',
+            'pa_platform_role_node_api',
+        ])), true);
     }
 
     /**
@@ -132,7 +133,7 @@ final class PlatformRoleDirectGrantStore
      * This also validates the exact per-role selection after source resolution.
      *
      * @param array<string,mixed> $resolved
-     * @param list<string> $selected
+     * @param array<array-key,mixed> $selected
      * @return array<string,list<string>>
      */
     public function selectedNodes(array $resolved, int $roleId, int $revision, array $selected): array
@@ -157,8 +158,11 @@ final class PlatformRoleDirectGrantStore
         }
         $result = [];
         foreach ($selected as $key) {
+            if (!is_string($key)) {
+                throw AdminAccessException::invalid('PLATFORM_ROLE_NODES_INVALID', 'The role node selection is invalid.');
+            }
             $node = $known[$key] ?? null;
-            if (!is_string($key) || $node === null ||
+            if ($node === null ||
                 ($node['type'] === 'group' && $node['api_ids'] === [])) {
                 throw AdminAccessException::invalid('PLATFORM_ROLE_NODE_NOT_REGISTERED', 'Selected node is not an assignable registered Platform node.');
             }
