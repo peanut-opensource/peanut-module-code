@@ -79,7 +79,7 @@ final class CoreMenuCatalog
         return new MenuDefinition($key, 'platform', 'platform', $parent, 'operation', $name, null, null, null, null, []);
     }
 
-    /** @return list<array{definition:MenuDefinition,endpoints:list<array{string,string}>}> */
+    /** @return list<array{definition:MenuDefinition,endpoints:list<array{string,string}>,capabilities?:list<string>}> */
     public static function tenantOperationDefaults(): array
     {
         return [

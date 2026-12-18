@@ -159,7 +159,7 @@
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "ec325de82299a76cc5309ec86d31571311297781855c6ec98f52909c37e5ce41"
+                "sha256": "227de62a2ffd7b3e11ed09e12bb382b4784d1c47d1be89eb523386108bf3be40"
             },
             "trust": {
                 "channel": "bundled",
@@ -679,7 +679,7 @@
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "9f9e9b56c774e5e4607507bbc493ceb2cd682cb3c04a241d679fa532c6243091"
+                "sha256": "b40567b0c76bdf43be1ca1101464f342ba6a52a62f5a440891d615e7d4c9a17f"
             },
             "trust": {
                 "channel": "bundled",
@@ -891,7 +891,7 @@
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "aa05ae86ad24e3a878d2c6f19f8b6719627a960ae8e52fb60fc395c4717fd238"
+                "sha256": "999564103d1819feea01a651336316135b752fb750282f92c2cd95db0bb37950"
             },
             "trust": {
                 "channel": "bundled",
