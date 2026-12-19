@@ -497,6 +497,95 @@ final class ScaffoldUpgradeRunner
         });
     }
 
+    /** Use the same ledger decision before stopping services and again under the write lock. */
+    public function inspectAdmission(string $projectRoot, string $planPath): array
+    {
+        return $this->locked($projectRoot, function (string $root) use ($planPath): array {
+            $plan = $this->loadPlan($root, $planPath);
+            if (isset($plan['execution_id']) || $plan['status'] !== 'ready') {
+                throw new RuntimeException('SCAFFOLD_EXECUTION_PLAN_MISMATCH');
+            }
+            try {
+                $this->admissionHistory($this->ledger($root), $plan, null);
+            } catch (RuntimeException $error) {
+                if ($error->getMessage() !== 'SCAFFOLD_EXECUTION_UNSETTLED') {
+                    throw $error;
+                }
+                return ['status' => 'unsettled', 'candidate' => $plan['candidate']];
+            }
+            return ['status' => 'settled', 'candidate' => $plan['candidate']];
+        });
+    }
+
+    private function admissionHistory(ScaffoldUpgradeLedger $ledger, array $plan, ?string $executionId): array
+    {
+        $latest = [];
+        $events = [];
+        foreach ($ledger->all() as $row) {
+            if ($executionId !== null && ($row['execution_id'] ?? null) === $executionId) {
+                throw new RuntimeException('SCAFFOLD_EXECUTION_REPLAY');
+            }
+            if (in_array($row['operation'] ?? null, ['authorize', 'apply', 'verify', 'recover', 'cancel'], true)) {
+                $events[] = $row;
+                $latest[$row['candidate'] . ':' . ($row['execution_id'] ?? 'legacy')] = $row;
+            }
+        }
+        foreach ($latest as $row) {
+            if (!in_array($row['status'] ?? null, ['verified', 'recovered', 'cancelled'], true)
+                && !$this->supersededLegacyApply($row, $events, $plan)) {
+                throw new RuntimeException('SCAFFOLD_EXECUTION_UNSETTLED');
+            }
+        }
+        return $latest;
+    }
+
+    // Old clients could move on after apply without recording verify. Only a
+    // subsequently verified installation matching the live plan can supersede it.
+    // Never give the old operation a verified receipt or permit its replay.
+    private function supersededLegacyApply(array $row, array $events, array $plan): bool
+    {
+        if (array_key_exists('execution_id', $row) || $row['operation'] !== 'apply'
+            || ($row['status'] ?? null) !== 'applied' || $row['candidate'] === $plan['candidate']
+            || !preg_match('/^sha256:[a-f0-9]{64}$/D', $row['post_sha256'] ?? '')) {
+            return false;
+        }
+        $last = end($events);
+        while (in_array($last['status'] ?? null, ['recovered', 'cancelled'], true)) {
+            $id = $last['execution_id'] ?? null;
+            if (!$id || ($last['post_sha256'] ?? null) !== $plan['identity']['managed_pre_sha256']) {
+                return false;
+            }
+            do {
+                $last = prev($events);
+            } while (($last['execution_id'] ?? null) === $id);
+        }
+        $from = $plan['identity']['from'];
+        if (($last['operation'] ?? null) !== 'verify' || $last['status'] !== 'verified'
+            || ($last['post_sha256'] ?? null) !== $plan['identity']['managed_pre_sha256']
+            || ($last['to']['version'] ?? null) === ($row['to']['version'] ?? null)) {
+            return false;
+        }
+        foreach (['version', 'inventory_sha256', 'source_identity'] as $key) {
+            if (!isset($from[$key]) || ($last['to'][$key] ?? null) !== $from[$key]) {
+                return false;
+            }
+        }
+        $index = array_search($row, $events, true);
+        if ($index === false) { return false; }
+        $started = $events[$index + 1] ?? [];
+        $applied = $events[$index + 2] ?? [];
+        $verified = $events[$index + 3] ?? [];
+        return ($started['operation'] ?? null) === 'apply' && $started['status'] === 'started'
+            && isset($row['to']['version']) && ($started['from']['version'] ?? null) === $row['to']['version']
+            && $started['candidate'] !== $row['candidate']
+            && ($applied['operation'] ?? null) === 'apply' && $applied['status'] === 'applied'
+            && ($verified['operation'] ?? null) === 'verify' && $verified['status'] === 'verified'
+            && $started['candidate'] === $applied['candidate'] && $applied['candidate'] === $verified['candidate']
+            && isset($started['plan_sha256'], $applied['post_sha256'])
+            && $started['plan_sha256'] === $applied['plan_sha256'] && $applied['plan_sha256'] === $verified['plan_sha256']
+            && $applied['post_sha256'] === $verified['post_sha256'];
+    }
+
     /** Explicit new authorization, separate from the deterministic content plan.
      * Rebuild the native preview under the same physical source lock before admission. */
     public function authorizeExecution(string $projectRoot, string $planPath, string $executionId, string $confirmedPlanSha256): array
@@ -507,20 +596,7 @@ final class ScaffoldUpgradeRunner
                 throw new RuntimeException('SCAFFOLD_EXECUTION_PLAN_MISMATCH');
             }
             $ledger = $this->ledger($root);
-            $latest = [];
-            foreach ($ledger->all() as $row) {
-                if (($row['execution_id'] ?? null) === $executionId) {
-                    throw new RuntimeException('SCAFFOLD_EXECUTION_REPLAY');
-                }
-                if (in_array($row['operation'] ?? null, ['authorize', 'apply', 'verify', 'recover', 'cancel'], true)) {
-                    $latest[$row['candidate'] . ':' . ($row['execution_id'] ?? 'legacy')] = $row;
-                }
-            }
-            foreach ($latest as $row) {
-                if (!in_array($row['status'] ?? null, ['verified', 'recovered', 'cancelled'], true)) {
-                    throw new RuntimeException('SCAFFOLD_EXECUTION_UNSETTLED');
-                }
-            }
+            $latest = $this->admissionHistory($ledger, $plan, $executionId);
             $history = array_values(array_filter($latest, static fn(array $row): bool => $row['candidate'] === $plan['candidate']));
             $prior = $history === [] ? null : $history[array_key_last($history)];
             if (!$this->hasEvent($ledger, $plan['candidate'], 'preflight', 'ready')
@@ -684,6 +760,18 @@ final class ScaffoldUpgradeRunner
             $artifact = $this->targetContent($to, $action, $plan);
             $destination = ScaffoldPathGuard::projectPath($root, $action['path']);
             $live = $artifact;
+            if (isset($action['composer_updates'])) {
+                $live = $this->projectComposerPackages((string) file_get_contents($destination), $artifact, $action['composer_updates']);
+                if ($live === null || !hash_equals($action['application_sha256'], hash('sha256', $live))) {
+                    throw new RuntimeException('SCAFFOLD_COMPOSER_PROJECTION_CHANGED');
+                }
+            }
+            if (isset($action['workspace_importers'])) {
+                $live = $this->projectWorkspaceImporters($artifact, $action['workspace_importers']);
+                if (!hash_equals($action['application_sha256'], hash('sha256', $live))) {
+                    throw new RuntimeException('SCAFFOLD_LOCK_PROJECTION_CHANGED: ' . $action['path']);
+                }
+            }
             if (isset($action['api_version'])) {
                 $live = $this->apiVersionBytes((string) file_get_contents($destination), $action['path'], $action['api_version']);
                 if (!hash_equals($action['application_sha256'], hash('sha256', $live))) {
@@ -740,9 +828,9 @@ final class ScaffoldUpgradeRunner
         });
     }
 
-    public function recover(string $projectRoot, string $planPath): array
+    public function recover(string $projectRoot, string $planPath, bool $checkOnly = false): array
     {
-        return $this->withInstallationPlan($projectRoot, $planPath, true, function (string $root, array $plan): array {
+        return $this->withInstallationPlan($projectRoot, $planPath, true, function (string $root, array $plan) use ($checkOnly): array {
             $this->retainedUpstreamDeletions($root, $plan);
             $ledger = $this->ledger($root);
             $state = $this->executionState($ledger, $plan);
@@ -785,6 +873,12 @@ final class ScaffoldUpgradeRunner
                         ScaffoldUpgradeFileStore::baselineRecoveryBytes(dirname($manifestPath), $relative, $before);
                     }
                 }
+            }
+            if ($checkOnly) {
+                if (!isset($plan['execution_id']) || $state !== 'failed') {
+                    throw new RuntimeException('SCAFFOLD_EXECUTION_RECOVERY_DENIED');
+                }
+                return ['status' => 'recoverable', 'candidate' => $plan['candidate'], 'execution_id' => $plan['execution_id']];
             }
             $already = ScaffoldUpgradeFileStore::restore($root, $manifestPath, $recovery);
             $this->assertModuleProjection($root, $plan);
@@ -1545,7 +1639,32 @@ final class ScaffoldUpgradeRunner
                 && $this->compositionInputsUnchanged($path, $currentVersionContent, $targetContent, $from, $to, $targetParameters, $versionContract)) {
                 $upstreamChanged = false;
             }
+            if ($projectChanged && $upstreamChanged && $current['mode'] === $before['mode']) {
+                $importers = $this->lockWriterDelta($root, $path, $currentVersionContent, $targetContent);
+                if ($importers !== null) {
+                    $action = $this->action($path, $after, 'regenerate', 'lock_writer_projection', false, $current, $targetDigest);
+                    if ($importers !== '') {
+                        $action['workspace_importers'] = $importers;
+                        $live = $this->projectWorkspaceImporters($targetContent, $importers);
+                        $action['application_sha256'] = hash('sha256', $live);
+                    }
+                    $actions[] = $action;
+                    continue;
+                }
+            }
             if ($projectChanged && $upstreamChanged) {
+                if ($path === 'server/composer.lock' && $current['mode'] === $before['mode']
+                    && $before['mode'] === $after['mode']
+                    && isset($from->files()['server/composer.json'], $to->files()['server/composer.json'], $to->files()['scripts/project-composer'])
+                    && $this->renderCurrentVersionArtifact($from, $from->files()['server/composer.json'], $targetParameters, $versionContract)
+                        === $this->renderCurrentVersionArtifact($to, $to->files()['server/composer.json'], $targetParameters, $versionContract)) {
+                    $wrapper = $this->renderArtifact($to, $to->files()['scripts/project-composer'], $targetParameters);
+                    $projection = $this->composerProjection($root, $currentVersionContent, $targetContent, $wrapper);
+                    if ($projection !== null) {
+                        $actions[] = $this->action($path, $after, 'regenerate', 'composer_package_projection', false, $current, $targetDigest) + $projection;
+                        continue;
+                    }
+                }
                 $actions[] = $this->action($path, $after, 'conflict', 'both_project_and_upstream_modified', true, $current, $targetDigest);
             } elseif ($projectChanged) {
                 $actions[] = $this->action($path, $after, 'preserve', 'project_modified_only', false, $current, $targetDigest);
@@ -1607,6 +1726,156 @@ final class ScaffoldUpgradeRunner
         return $encode($doc);
     }
 
+    /** Only replace complete upstream records still identical to the installed baseline.
+     * Composer must accept the resulting graph with the application's own requirements. */
+    private function composerProjection(string $root, string $baseline, string $target, string $wrapper): ?array
+    {
+        $local = (string) file_get_contents(ScaffoldPathGuard::projectPath($root, 'server/composer.lock'));
+        $manifest = (string) file_get_contents(ScaffoldPathGuard::projectPath($root, 'server/composer.json'));
+        $old = json_decode($baseline);
+        $new = json_decode($target);
+        $app = json_decode($local);
+        foreach ([$old, $new, $app] as $lock) {
+            if (!is_array($lock->packages ?? null) || !array_is_list($lock->packages)
+                || !preg_match('/^2\.\d+\.\d+$/D', (string) ($lock->{'plugin-api-version'} ?? ''))) {
+                return null;
+            }
+            foreach ($lock->packages as $package) {
+                if (!is_string($package->name ?? null) || !is_string($package->version ?? null)) {
+                    return null;
+                }
+            }
+            $packages = array_column($lock->packages, null, 'name');
+            if (count($packages) !== count($lock->packages)) {
+                return null;
+            }
+            $lock->packages = $packages;
+        }
+        $before = $old->packages;
+        $after = $new->packages;
+        unset($old->packages, $new->packages, $old->{'plugin-api-version'}, $new->{'plugin-api-version'});
+        if (json_encode($old) !== json_encode($new) || array_keys($before) !== array_keys($after)) {
+            return null;
+        }
+        $updates = [];
+        foreach ($before as $name => $record) {
+            if (json_encode($record) === json_encode($after[$name])) {
+                continue;
+            }
+            if (json_encode($app->packages[$name] ?? null) !== json_encode($record)) {
+                return null;
+            }
+            $updates[] = $name;
+        }
+        if (!$updates || ScaffoldManifest::renderComposerLock($local, $manifest) !== $local) {
+            return null;
+        }
+        $live = $this->projectComposerPackages($local, $target, $updates);
+        if ($live === null || !$this->composerAcceptsLock($root, $manifest, $live, $wrapper)) {
+            return null;
+        }
+        return ['composer_updates' => $updates, 'application_sha256' => hash('sha256', $live)];
+    }
+
+    private function projectComposerPackages(string $local, string $target, array $updates): ?string
+    {
+        $app = json_decode($local, false, 512, JSON_THROW_ON_ERROR);
+        $packages = array_column(json_decode($target, false, 512, JSON_THROW_ON_ERROR)->packages, null, 'name');
+        $encode = static fn(object $value): string => json_encode($value,
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
+        // A noncanonical file could contain duplicate keys or custom encoding.
+        if ($encode($app) !== $local) {
+            return null;
+        }
+        foreach ($app->packages as $index => $record) {
+            if (in_array($record->name, $updates, true)) {
+                $app->packages[$index] = $packages[$record->name];
+            }
+        }
+        return $encode($app);
+    }
+
+    private function composerAcceptsLock(string $root, string $manifest, string $lock, string $wrapper): bool
+    {
+        // Use the tool pin shipped with this engine. Never run an application wrapper.
+        if (!preg_match("/^VERSION='([0-9]+\.[0-9]+\.[0-9]+)'\nSHA256='([a-f0-9]{64})'$/m", $wrapper, $pin)) {
+            return false;
+        }
+        $phar = ScaffoldPathGuard::projectPath($root, ".local/toolchain/composer-{$pin[1]}.phar");
+        if (!is_file($phar) || !hash_equals($pin[2], hash_file('sha256', $phar))) {
+            return false;
+        }
+        $stage = ScaffoldPathGuard::projectPath($root, '.peanut/upgrades/composer-projection-' . bin2hex(random_bytes(16)));
+        if (!mkdir($stage, 0700, true)) {
+            return false;
+        }
+        try {
+            ScaffoldUpgradeFileStore::writeAtomic($stage . '/composer.json', $manifest, 0600);
+            ScaffoldUpgradeFileStore::writeAtomic($stage . '/composer.lock', $lock, 0600);
+            $process = proc_open([PHP_BINARY, $phar, 'install', '--dry-run', '--no-interaction',
+                '--no-scripts', '--no-plugins', '--no-autoloader', '--quiet'],
+                [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
+                $pipes, $stage, ['COMPOSER_HOME' => $stage . '/home', 'COMPOSER_DISABLE_NETWORK' => '1',
+                    'HOME' => $stage, 'PATH' => '/usr/bin:/bin']);
+            return is_resource($process) && proc_close($process) === 0;
+        } finally {
+            $this->removeModuleProjectionStage($stage);
+        }
+    }
+
+    /** Permit a signed upstream replacement only for known package-manager metadata. */
+    private function lockWriterDelta(string $root, string $path, string $baseline, string $target): ?string
+    {
+        $composer = $path === 'server/composer.lock';
+        if (!$composer && !in_array($path, ['web/pnpm-lock.yaml', 'platform/pnpm-lock.yaml',
+            'pc/pnpm-lock.yaml', 'uniapp/pnpm-lock.yaml'], true)) {
+            return null;
+        }
+        $local = file_get_contents(ScaffoldPathGuard::projectPath($root, $path));
+        if (!is_string($local)) {
+            return null;
+        }
+        if ($composer) {
+            // Keep content-hash, package records and platform constraints byte-exact.
+            $writer = '/^    "plugin-api-version": "2\.\d+\.\d+"$/m';
+            $left = preg_replace($writer, '', $local, -1, $localCount);
+            $right = preg_replace($writer, '', $baseline, -1, $baselineCount);
+            return $localCount === 1 && $baselineCount === 1 && $left === $right ? '' : null;
+        }
+        // pnpm 9 may insert an empty workspace importer even during frozen installs.
+        // Match only additional empty entries at the end of importers, never package data.
+        $boundary = "\npackages:\n";
+        $offset = strpos($baseline, $boundary);
+        if ($offset === false || !str_starts_with($baseline, "lockfileVersion: '9.0'\n")
+            || !str_contains(substr($baseline, 0, $offset), "\nimporters:\n")
+            || !str_starts_with($local, substr($baseline, 0, $offset))
+            || !str_ends_with($local, substr($baseline, $offset))) {
+            return null;
+        }
+        $extra = substr($local, $offset, strlen($local) - strlen($baseline));
+        if (!preg_match('~\A(?:\n  src/modules/[a-z0-9][a-z0-9-]*: \{\}\n)+\z~D', $extra)
+            || !str_starts_with($target, "lockfileVersion: '9.0'\n")
+            || !str_contains($target, "\nimporters:\n") || substr_count($target, $boundary) !== 1) {
+            return null;
+        }
+        $lines = explode("\n\n", trim($extra));
+        if (count($lines) !== count(array_unique($lines))) {
+            return null;
+        }
+        foreach ($lines as $line) {
+            $key = explode(':', trim($line), 2)[0];
+            if (str_contains($target, $key . ':') || str_contains($baseline, $key . ':')) {
+                return null;
+            }
+        }
+        return $extra;
+    }
+
+    private function projectWorkspaceImporters(string $target, string $extra): string
+    {
+        return str_replace("\npackages:\n", $extra . "\npackages:\n", $target);
+    }
+
     /** Ignore only non-functional upstream differences; keep the application's composed bytes. */
     private function compositionInputsUnchanged(
         string $path, string $before, string $after, ScaffoldManifest $from, ScaffoldManifest $to,
@@ -1632,7 +1901,16 @@ final class ScaffoldUpgradeRunner
                     $from, $to, $parameters, $versionContract)) {
                 return false;
             }
-            unset($old['content-hash'], $new['content-hash']);
+            // Composer records the writer's plugin API here. Actual plugin requirements
+            // remain in package records and platform constraints and must compare equal.
+            foreach ([$old, $new] as $lock) {
+                if (!is_string($lock['plugin-api-version'] ?? null)
+                    || !preg_match('/^2\.\d+\.\d+$/D', $lock['plugin-api-version'])
+                    || !is_array($lock['packages'] ?? null) || !array_is_list($lock['packages'])) {
+                    return false;
+                }
+            }
+            unset($old['content-hash'], $new['content-hash'], $old['plugin-api-version'], $new['plugin-api-version']);
         } else {
             // API examples distinguish JSON objects from arrays, including empty values.
             $old = json_decode($before, false, 512, JSON_THROW_ON_ERROR);
@@ -2980,6 +3258,9 @@ final class ScaffoldUpgradeRunner
                 continue;
             }
             $path = (string) $action['path'];
+            if (in_array(basename($path), ['composer.lock', 'pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'modules.lock'], true)) {
+                throw new RuntimeException('SCAFFOLD_DEPENDENCY_RECONCILIATION_REQUIRED: ' . $path);
+            }
             $selectedResolution = isset($preserve[$path]) ? 'preserve' : 'replace';
             if (!empty($action['installation_source_adoption']) && $selectedResolution === 'preserve') {
                 if ($action['target_sha256'] !== null && $action['current']['present']) {

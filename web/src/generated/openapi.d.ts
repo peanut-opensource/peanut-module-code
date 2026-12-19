@@ -22891,6 +22891,7 @@ export interface operations {
                     secret?: string;
                     subscription_account?: string;
                     remote_model?: string;
+                    /** @description 创建服务商时一并登记首个凭据 */
                     first_credential?: {
                         secret?: string;
                         subscription_account?: string;
