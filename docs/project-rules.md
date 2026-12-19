@@ -1,5 +1,9 @@
 # Peanut Module Code 应用自有开发规则
 
+## 开发网站登录
+
+按全局 Chrome 登录规则使用 CaddyUI 登记的 HTTPS 入口。平台 `platform.mt.module.peanut.test` 用 `platform`，租户 A `tenant-a.mt.module.peanut.test` 用 `admin`。凭据见应用根目录下的 `server/private/credentials/initial-administrators.json`，读取对应角色的 `email` 和 `password`。租户 B `tenant-b.mt.module.peanut.test` 按独立登记读取 `server/private/credentials/module-standard-tenant-b-owner.json`（`owner.email / owner.password`）。
+
 **最高研发基准条款：Core 提供底层依赖、Scaffold 提供通用底座、Module 应用开发并发行共用能力、业务应用基于脚手架安装模块后实现业务。**
 
 本仓是共用/官方 Module 的**唯一正式作者应用**，负责对应模块源码、数据/权限/接口/前端组件与独立版本发行；仅在底座机制确有变化时采用新的 Scaffold，不能因为业务场景或单模块修复重复改 Code/Core。业务应用由 Scaffold 创建，按需安装 Module 并以其自有业务模块实现行业逻辑；本文后续规则与本条抵触时以本条为准。安全、实例授权及发行审批独立保持。
