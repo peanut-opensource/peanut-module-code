@@ -546,7 +546,7 @@
             "source": {
                 "type": "canonical-contents",
                 "reference": "canonical-plugin-contents-v1",
-                "sha256": "a558893b6bb36a154aaf5b95aa28a663eb7828e7a4a063148431a0b25ada246b"
+                "sha256": "ac2b2d49b3415140595fe26d9c92c47120df4727d1ea1627689acb4b53b61348"
             },
             "trust": {
                 "channel": "bundled",
