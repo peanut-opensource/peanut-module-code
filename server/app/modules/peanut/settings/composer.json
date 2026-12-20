@@ -2,7 +2,7 @@
   "name": "peanut-business/peanut-settings",
   "description": "Official settings module",
   "type": "peanut-admin-module",
-  "version": "1.0.31",
+  "version": "1.0.32",
   "license": "Apache-2.0",
   "require": {
     "php": "^8.3",
