@@ -36,6 +36,8 @@ final class ModuleReconcile extends ModuleContextualCommand
             ->addOption('selected-installed', null, Option::VALUE_REQUIRED | Option::VALUE_IS_ARRAY, 'Prepare and reconcile only these already installed locked package keys')
             ->addOption('replace-ai-key', null, Option::VALUE_REQUIRED, 'Reconcile the supported old AI installation into this already prepared target key')
             ->addOption('plan-only', null, Option::VALUE_NONE, 'Read the locked Plugin plans without lifecycle changes')
+            ->addOption('maintenance-backup', null, Option::VALUE_REQUIRED, 'SQL backup file for pending local migrations')
+            ->addOption('release-maintenance', null, Option::VALUE_NONE, 'Review or apply prepared release module migrations on a registered local development database')
             ->addOption('development-prepared', null, Option::VALUE_NONE, 'Adopt prepared active development Modules without pending migrations')
             ->addOption('confirm-development-plan', null, Option::VALUE_REQUIRED, 'Exact digest of the reviewed development adoption plan');
     }
@@ -50,40 +52,63 @@ final class ModuleReconcile extends ModuleContextualCommand
         $preparedRelease = (bool) $input->getOption('prepared-release');
         $replaceAiKey = $input->getOption('replace-ai-key');
         $developmentPrepared = (bool) $input->getOption('development-prepared');
+        $maintenance = (bool) $input->getOption('release-maintenance');
         $confirmation = $input->getOption('confirm-development-plan');
-        if (is_string($confirmation) && (!$developmentPrepared || (bool) $input->getOption('plan-only'))) {
+        $backup = $input->getOption('maintenance-backup');
+        if (($maintenance && $developmentPrepared)
+            || ($backup !== null && (!$maintenance || (bool) $input->getOption('plan-only')))) {
             $output->writeln('{"error":"PLUGIN_RECONCILE_SCOPE_CONFLICT"}');
             return 1;
         }
-        if ($developmentPrepared) {
+        if (is_string($confirmation) && ((!$developmentPrepared && !$maintenance) || (bool) $input->getOption('plan-only'))) {
+            $output->writeln('{"error":"PLUGIN_RECONCILE_SCOPE_CONFLICT"}');
+            return 1;
+        }
+        if ($developmentPrepared || $maintenance) {
             if (!$releaseLocked || !$preparedRelease || $officialLocked || $selected !== [] || is_string($replaceAiKey)) {
                 $output->writeln('{"error":"PLUGIN_RECONCILE_SCOPE_CONFLICT"}');
                 return 1;
             }
-            return $this->runModuleOperation($output, function ($service) use ($input, $confirmation): array {
+            return $this->runModuleOperation($output, function ($service) use ($input, $confirmation, $maintenance, $backup): array {
+                $this->assertDevelopmentInstanceMaintenanceAccess();
                 $database = $this->assertDevelopmentDatabase();
                 $plan = $this->lockedPlan($service, true);
-                $changes = self::preparedDevelopmentChanges($plan);
+                $changes = self::preparedDevelopmentChanges($plan, $maintenance, $pendingMigrations);
+                if ($maintenance) {
+                    $plan['release_maintenance'] = true;
+                }
                 $activeKeys = array_column(array_filter($plan['packages'], static fn(array $p): bool => $p['action'] !== 'preserve_disabled'), 'key');
                 $service->verifyPreparedDevelopment($activeKeys);
                 self::assertSourceApiCatalogReady(dirname(__DIR__, 2));
                 $inputs = $this->developmentInputs();
                 $digest = self::developmentPlanDigest($plan, $database, $inputs);
                 if ((bool) $input->getOption('plan-only')) {
-                    return $plan + ['development_prepared' => true, 'change_count' => count($changes), 'development_plan_sha256' => $digest];
+                    return $plan + [
+                        'development_prepared' => true,
+                        'change_count' => count($changes),
+                        'development_plan_sha256' => $digest,
+                        'pending_migrations' => $pendingMigrations,
+                    ];
                 }
                 // The existing lifecycle verifies installed dependencies, locks
                 // each package and revalidates its native migration plan.
                 self::assertDevelopmentConfirmation($digest, $confirmation, $changes !== []);
+                if ($maintenance) {
+                    self::assertMaintenanceBackup($backup, $pendingMigrations);
+                }
                 $assertInputs = function () use ($database, $inputs): void {
                     if ($this->assertDevelopmentDatabase() !== $database || $this->developmentInputs() !== $inputs) {
                         throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Development source or database identity changed.');
                     }
                 };
+                $verifiedDigest = null;
                 $results = $service->reconcilePreparedDevelopment($plan['packages'],
-                    function () use ($service, $database, $inputs, $digest, $assertInputs, $changes): void {
+                    function () use ($service, $database, $inputs, $digest, $assertInputs, $changes, $maintenance): void {
                         $assertInputs();
                         $current = $this->lockedPlan($service, true);
+                        if ($maintenance) {
+                            $current['release_maintenance'] = true;
+                        }
                         if (!hash_equals($digest, self::developmentPlanDigest($current, $database, $inputs))) {
                             throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Reviewed development adoption plan changed.');
                         }
@@ -93,16 +118,20 @@ final class ModuleReconcile extends ModuleContextualCommand
                             throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Nontransactional tables require native local maintenance.');
                         }
                     },
-                    function () use ($service, $assertInputs): void {
+                    function () use ($service, $assertInputs, $plan, $maintenance, $database, $inputs, &$verifiedDigest): void {
                         $assertInputs();
                         $after = $this->lockedPlan($service, true);
-                        if (self::preparedDevelopmentChanges($after) !== []) {
-                            throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Locked development installation has not converged.');
+                        self::assertPreparedResult($plan, $after);
+                        if ($maintenance) {
+                            $after['release_maintenance'] = true;
                         }
+                        $verifiedDigest = self::developmentPlanDigest($after, $database, $inputs);
                     },
+                    $maintenance,
                 );
                 return ['development_prepared' => true, 'status' => $changes === [] ? 'unchanged' : 'adopted',
-                    'change_count' => count($changes), 'development_plan_sha256' => $digest, 'packages' => $results];
+                    'change_count' => count($changes), 'development_plan_sha256' => $digest,
+                    'verified_plan_sha256' => $verifiedDigest, 'packages' => $results];
             });
         }
         if (is_string($replaceAiKey)) {
@@ -288,8 +317,8 @@ final class ModuleReconcile extends ModuleContextualCommand
             'may_apply' => !in_array(false, array_column($packages, 'may_apply'), true)];
     }
 
-    /** Never turn an absent, disabled, failed or migration-bearing package into an automatic adoption. */
-    public static function preparedDevelopmentChanges(array $plan): array
+    /** Release maintenance may migrate only the reviewed active package. Host migrations keep their own entry. */
+    public static function preparedDevelopmentChanges(array $plan, bool $maintenance = false, ?array &$pendingMigrations = null): array
     {
         $deny = static function (): never {
             throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Use native local maintenance for pending migrations, missing schema or incomplete module plans.');
@@ -298,25 +327,93 @@ final class ModuleReconcile extends ModuleContextualCommand
             $deny();
         }
         $changes = [];
+        $pendingMigrations = [];
         foreach ($plan['packages'] as $package) {
             $scope = $package['migration_scope'] ?? [];
             if (($package['may_apply'] ?? false) !== true || ($package['planning_complete'] ?? false) !== true
                 || !in_array($package['action'] ?? null, ['planned_unchanged', 'planned_upgrade', 'preserve_disabled'], true)
-                || !is_string($package['key'] ?? null) || ($package['missing_schema_tables'] ?? null) !== []
+                || !is_string($package['key'] ?? null) || !is_array($package['missing_schema_tables'] ?? null)
                 || ($scope['blockers'] ?? null) !== [] || !is_array($package['application_migrations'] ?? null)
                 || !is_array($scope['host_migrations'] ?? null) || !is_array($scope['migrations'] ?? null)) {
                 $deny();
             }
-            foreach ([...$package['application_migrations'], ...$scope['host_migrations'], ...$scope['migrations']] as $migration) {
+            if ($package['application_migrations'] !== $scope['migrations']) {
+                $deny();
+            }
+            foreach ($scope['host_migrations'] as $migration) {
                 if (($migration['disposition'] ?? null) !== 'already_applied') {
                     $deny();
                 }
+            }
+            $pendingTables = [];
+            foreach ($scope['migrations'] as $migration) {
+                if (($migration['disposition'] ?? null) === 'already_applied') {
+                    continue;
+                }
+                if (!$maintenance || $package['action'] !== 'planned_upgrade'
+                    || ($migration['disposition'] ?? null) !== 'pending'
+                    || !is_string($migration['module_key'] ?? null)
+                    || !in_array($migration['module_key'], array_column($package['modules'] ?? [], 'module_key'), true)
+                    || !preg_match('/^[0-9]{14}$/D', (string) ($migration['migration_key'] ?? ''))
+                    || !preg_match('/^[a-f0-9]{64}$/D', (string) ($migration['sha256'] ?? ''))) {
+                    $deny();
+                }
+                $pendingMigrations[] = $migration['module_key'] . '@' . $migration['migration_key'];
+                foreach ($migration['declared_tables'] ?? [] as $table) {
+                    if (!is_string($table) || $table === '') $deny();
+                    $pendingTables[$table] = true;
+                }
+            }
+            // Only the pending migration's own registered module may supply a missing table.
+            // Activation rechecks the actual schema before marking that module active.
+            foreach ($package['missing_schema_tables'] as $table) {
+                if (!is_string($table) || !isset($pendingTables[$table])) $deny();
             }
             if ($package['action'] === 'planned_upgrade') {
                 $changes[] = $package['key'];
             }
         }
         return $changes;
+    }
+
+    public static function assertPreparedResult(array $reviewed, array $after): void
+    {
+        if (self::preparedDevelopmentChanges($after) !== []) {
+            throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Locked development installation has not converged.');
+        }
+        // A missing package or migration can also produce an empty change list.
+        if (($reviewed['preserved_uninstalled'] ?? []) !== ($after['preserved_uninstalled'] ?? [])) {
+            throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Retired module selection changed during adoption.');
+        }
+        $expected = [];
+        foreach ($reviewed['packages'] as $package) {
+            $rows = $package['application_migrations'];
+            foreach ($rows as $index => $row) {
+                $rows[$index]['disposition'] = 'already_applied';
+            }
+            $action = $package['action'] === 'planned_upgrade' ? 'planned_unchanged' : $package['action'];
+            $package['action'] = $action;
+            $package['application_migrations'] = $rows;
+            $expected[$package['key']] = $package;
+        }
+        foreach ($after['packages'] as $package) {
+            $key = $package['key'];
+            $original = $expected[$key] ?? null;
+            if ($original === null || $original['action'] !== $package['action']
+                || $original['application_migrations'] !== $package['application_migrations']
+                || $original['migration_scope']['host_migrations'] !== $package['migration_scope']['host_migrations']) {
+                throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Migration evidence differs from the reviewed plan.');
+            }
+            foreach (['version', 'lock_digest', 'artifact_sha256', 'manifest_sha256', 'modules'] as $field) {
+                if (($original[$field] ?? null) !== ($package[$field] ?? null)) {
+                    throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Module identity differs from the reviewed plan.');
+                }
+            }
+            unset($expected[$key]);
+        }
+        if ($expected !== []) {
+            throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Reviewed package missing after adoption.');
+        }
     }
 
     /** Local digest binds the native plan to the exact source inputs and registered database.
@@ -361,10 +458,15 @@ final class ModuleReconcile extends ModuleContextualCommand
         return $inputs;
     }
 
-    /** Reuse the application's existing native resource/connection admission. */
+    private static function assertMaintenanceBackup(mixed $path, array $pendingMigrations): void
+    {
+        if ($pendingMigrations && (!is_string($path) || !is_file($path) || filesize($path) < 1)) {
+            throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Nonempty SQL backup required for pending migrations.');
+        }
+    }
+
     private function assertDevelopmentDatabase(): array
     {
-        $this->assertDevelopmentInstanceMaintenanceAccess();
         require_once dirname(__DIR__, 2) . '/database/environment-guard.php';
         $registered = \guardedDatabaseConfig();
         $registry = \projectResourceRegistry($registrySha256);

@@ -606,159 +606,17 @@ export interface DeveloperCenterCatalogSnapshot {
   modules: DeveloperModuleCatalog[];
 }
 
-export type OpsUpgradeReadinessState =
-  | 'configuration_required'
-  | 'blocked'
-  | 'ready';
-
-export interface OpsUpgradeReadinessCheck {
-  key: string;
-  status: OpsUpgradeReadinessState;
-  code: string;
-}
-
 export interface OpsUpgradeReadinessSnapshot {
-  schema_version: 1;
-  state: OpsUpgradeReadinessState;
   code: string;
-  preflight: { state: OpsUpgradeReadinessState; code: string };
-  checks: OpsUpgradeReadinessCheck[];
-  source: {
-    runtime: {
-      commit: string | null;
-      tree: string | null;
-      release_key: string | null;
-      repository_clean: boolean | null;
-    };
-    application: null | {
-      application_version: string;
-      template_version: string;
-      template_source_commit: string;
-      template_source_tree: string;
-      template_inventory_sha256: string;
-      application_manifest_sha256: string;
-    };
-  };
-  target: null | {
-    release_key: string;
-    commit: string;
-    tree: string;
-    descriptor_sha256: string;
-    scaffold: {
-      from_version: string;
-      to_version: string;
-      source_commit: string;
-      source_tree: string;
-      inventory_sha256: string;
-      manifest_sha256: string;
-    };
-  };
-  migrations: {
-    current: {
-      applied: number;
-      target: number;
-      pending: number;
-      inventory_sha256: string;
-      drift: boolean;
-    };
-    release: null | {
-      from_count: number;
-      to_count: number;
-      pending_count: number | null;
-    };
-    blockers: string[];
-  };
-  modules: {
-    status: OpsUpgradeReadinessState;
-    installed_count: number;
-    compatible_count: number;
-    target_count: number;
-    lock_sha256: string | null;
-    target_kernel_version: string | null;
-    blockers: string[];
-  };
-  scaffold: {
-    status: OpsUpgradeReadinessState;
-    code: string;
-    candidate: string | null;
-    automatic: number;
-    preserved: number;
-    conflicts: number;
-    app_owned_count: number;
-    conflict_reasons: Record<string, number>;
-  };
-  backup: {
-    latest_verified: OpsLatestVerifiedBackup | null;
-    latest_restore_verified: OpsLatestRestoreVerified | null;
-  };
-  maintenance: null | {
-    maintenance_key: string;
-    state: string;
-    reason_key: string;
-    starts_at: string;
-    ends_at: string;
-    revision: number;
-  };
-  recovery_pointer: null | {
-    provider_key: string;
-    backup_reference_key: string;
-    manifest_sha256: string;
-    restore_target_key: string;
-    restore_verification_sha256: string;
-    restore_verified_at: string;
-  };
+  preflight: { state: string };
+  source: {runtime:{release_key:string|null}};
+  target: null | {release_key:string; notes:string; migrations:number; sha256:string};
 }
-
-export type OpsUpgradeStepKey =
-  | 'preflight'
-  | 'backup'
-  | 'restore_verification'
-  | 'maintenance'
-  | 'deployment'
-  | 'smoke'
-  | 'recovery_pointer';
-
-export interface OpsUpgradeStep {
-  step_key: OpsUpgradeStepKey;
-  step_order: number;
-  status: 'pending' | 'running' | 'succeeded' | 'failed';
-  input_sha256: string;
-  output_sha256: string | null;
-  last_error_code: string | null;
-  started_at: string | null;
-  completed_at: string | null;
-}
-
 export interface OpsUpgradeTask {
   task_key: string;
-  task_type: 'ops.upgrade.execute';
-  status: 'queued' | 'running' | 'succeeded' | 'dead' | 'cancelled';
-  attempt_count: number;
-  max_attempts: number;
-  revision: number;
-  last_error_code: string | null;
-  current_step: OpsUpgradeStepKey | 'completed';
-  source: {
-    commit: string;
-    tree: string;
-    release_key: string | null;
-    application_manifest_sha256: string;
-  };
-  target: {
-    release_key: string;
-    commit: string;
-    tree: string;
-    descriptor_sha256: string;
-  };
-  backup_reference_key: string | null;
-  restore_evidence_sha256: string | null;
-  maintenance_key: string | null;
-  recovery_pointer: Record<string, string> | null;
-  recovery_pointer_sha256: string | null;
-  steps: OpsUpgradeStep[];
-  created_at: string;
-  updated_at: string;
-  completed_at: string | null;
+  status: string;
+  current_step: string;
+  target: {release_key:string};
 }
 
 export interface OpsUpgradeCenterSnapshot {
@@ -1567,15 +1425,12 @@ export const api = {
     unwrap<OpsUpgradeCenterSnapshot>(
       requestEndpoint(platformOpsUpgradeHistory.endpoints[0])
     ),
-  submitUpgrade: () =>
+  submitUpgrade: (digest: string) =>
     unwrap<OpsUpgradeTask>(
       requestEndpoint(platformOpsUpgradeExecute.endpoints[0], {
           data: {},
           headers: {
-            'Idempotency-Key': `platform-upgrade-${Array.from(
-              crypto.getRandomValues(new Uint32Array(4)),
-              (value) => value.toString(16)
-            ).join('-')}`,
+            'Idempotency-Key': 'platform-upgrade-' + digest + '-' + Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
           },
       })
     ),

@@ -1,0 +1,3 @@
+[
+  {"key":"peanut.ops.upgrade","parent_key":"core.operations","scope":"tenant","type":"page","name":"应用升级","route_name":"ProductionUpgrade","route_path":"/system/upgrade","component_key":"peanut.ops.upgrade","required_permission":"peanut.ops.upgrade","icon":"icon-cloud-upload","sort_order":55,"client_keys":["admin-web"],"api_bindings":[["GET","/adminapi/v1/ops/upgrade"],["POST","/adminapi/v1/ops/upgrade"]]}
+]

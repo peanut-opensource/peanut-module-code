@@ -5,7 +5,7 @@
     "name": "Peanut Module Code 1.0.0 generated dependency SBOM",
     "documentNamespace": "https://example.invalid/peanut-module-code/sbom/1.0.0",
     "creationInfo": {
-        "created": "2026-12-18T00:00:00Z",
+        "created": "2026-12-19T00:00:00Z",
         "creators": [
             "Organization: application owner",
             "Tool: scripts/generate-release-legal.mjs"
@@ -46,7 +46,7 @@
                 {
                     "referenceCategory": "PACKAGE-MANAGER",
                     "referenceType": "purl",
-                    "referenceLocator": "pkg:github/peanut-business/peanut-admin-code@5.1.47"
+                    "referenceLocator": "pkg:github/peanut-business/peanut-admin-code@5.1.55"
                 }
             ]
         },
@@ -356,8 +356,8 @@
         },
         {
             "name": "peanut-admin/core",
-            "SPDXID": "SPDXRef-Package-composer-af39cc154af5f71dee1d",
-            "versionInfo": "v5.1.6",
+            "SPDXID": "SPDXRef-Package-composer-b340fa3b0480515a0aa1",
+            "versionInfo": "v5.1.7",
             "downloadLocation": "https://github.com/peanut-business/peanut-admin-core-php.git",
             "filesAnalyzed": false,
             "licenseConcluded": "NOASSERTION",
@@ -369,7 +369,7 @@
                 {
                     "referenceCategory": "PACKAGE-MANAGER",
                     "referenceType": "purl",
-                    "referenceLocator": "pkg:composer/peanut-admin/core@v5.1.6"
+                    "referenceLocator": "pkg:composer/peanut-admin/core@v5.1.7"
                 }
             ]
         },
@@ -48620,7 +48620,7 @@
         {
             "spdxElementId": "SPDXRef-Package-Peanut-Admin",
             "relationshipType": "DEPENDS_ON",
-            "relatedSpdxElement": "SPDXRef-Package-composer-af39cc154af5f71dee1d",
+            "relatedSpdxElement": "SPDXRef-Package-composer-b340fa3b0480515a0aa1",
             "comment": "composer; runtime"
         },
         {

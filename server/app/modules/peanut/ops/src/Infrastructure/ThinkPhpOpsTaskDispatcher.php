@@ -15,6 +15,7 @@ use PeanutAdmin\Modules\Ops\Domain\Task\OpsTask;
 use PeanutAdmin\Modules\Ops\Domain\Task\OpsTaskDispatcher;
 use PeanutAdmin\Modules\Ops\Domain\Task\OpsTaskSubmission;
 use think\facade\Db;
+use PeanutAdmin\Kernel\Auth\TenantContext;
 
 /** Application persistence adapter for Core operations tasks. */
 final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
@@ -47,10 +48,13 @@ final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
      * @return array<string,mixed>
      */
     public function dispatchUpgrade(
-        PlatformContext $context,
+        PlatformContext|TenantContext|null $context,
         array $payload,
         string $idempotencyKey,
     ): array {
+        if ($context === null && (PHP_SAPI !== 'cli' || !isset($payload['center_command_id']))) {
+            throw OpsConsoleException::invalid();
+        }
         if (strlen($idempotencyKey) < 8 || strlen($idempotencyKey) > 200
             || preg_match('/^[\x21-\x7e]+$/D', $idempotencyKey) !== 1
         ) {
@@ -75,8 +79,7 @@ final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
             'upgrade.submit',
             [
                 'target_release_key' => $payload['target_release_key'],
-                'target_commit' => $payload['target_commit'],
-                'target_descriptor_sha256' => $payload['target_descriptor_sha256'],
+                'sha256' => $payload['sha256'],
                 'idempotency_digest' => $idempotencyDigest,
                 'request_digest' => $requestDigest,
             ],
@@ -133,7 +136,7 @@ final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
      * @return array<string,mixed>
      */
     private function dispatchRow(
-        PlatformContext $context,
+        PlatformContext|TenantContext|null $context,
         string $taskType,
         string $handlerKey,
         array $payload,
@@ -158,7 +161,12 @@ final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
             $action,
             $auditMetadata
         ): array {
-            $existing = Db::name('ops_task')->where('submitted_by_operator_id', $context->operatorId)
+            $actor = match (true) {
+                $context instanceof TenantContext => ['submitted_by_member_id' => $context->memberId],
+                $context instanceof PlatformContext => ['submitted_by_operator_id' => $context->operatorId],
+                default => ['center_command_id' => $payload['center_command_id']],
+            };
+            $existing = Db::name('ops_task')->where($actor)
                 ->where('idempotency_digest', $idempotencyDigest)->lock(true)->find();
             if ($existing !== null) {
                 if (!hash_equals((string) $existing['request_digest'], $requestDigest)) {
@@ -173,7 +181,8 @@ final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
                 throw OpsConsoleException::operationInProgress();
             }
 
-            $taskKey = 'job_' . bin2hex(random_bytes(16));
+            $taskKey = 'job_' . ($context === null
+                ? str_replace('-', '', $payload['center_command_id']) : bin2hex(random_bytes(16)));
             if ($taskType === \PeanutAdmin\Modules\Ops\Domain\Package::RESTORE_TASK_TYPE) {
                 $backup = Db::name('ops_backup_evidence')
                     ->where('backup_reference_key', $payload['backup_reference_key'])
@@ -201,23 +210,28 @@ final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
                 'idempotency_digest' => $idempotencyDigest,
                 'request_digest' => $requestDigest,
                 'concurrency_key' => $concurrencyKey,
-                'submitted_by_operator_id' => $context->operatorId,
+                ...$actor,
                 'available_at' => Db::raw('UTC_TIMESTAMP(3)'),
                 'created_at' => Db::raw('UTC_TIMESTAMP(3)'),
                 'updated_at' => Db::raw('UTC_TIMESTAMP(3)'),
                 'completed_at' => null,
             ]);
 
-            $this->audit->recordPlatform(
-                $eventType,
-                $action,
-                $context->requestId,
-                $context->operatorId,
-                $context->accountId,
-                [...$auditMetadata, 'task_key' => $taskKey],
-                AuditOutcome::Success,
-                null,
-            );
+            if ($context instanceof TenantContext) {
+                $this->audit->recordTenantSystem($context->tenantId, 'ops.upgrade.submitted', $action,
+                    $context->requestId, [...$auditMetadata, ...$actor, 'task_key'=>$taskKey]);
+            } else {
+                $this->audit->recordPlatform(
+                    $eventType,
+                    $action,
+                    $context?->requestId ?? $payload['center_command_id'],
+                    $context?->operatorId,
+                    $context?->accountId,
+                    [...$auditMetadata, ...($context === null ? $actor : []), 'task_key' => $taskKey],
+                    AuditOutcome::Success,
+                    null,
+                );
+            }
 
             $row = Db::name('ops_task')->where('task_key', $taskKey)->find();
             if ($row === null) {

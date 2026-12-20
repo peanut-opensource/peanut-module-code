@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "26a25850f779e2034a6f283f89aabf5c",
+    "content-hash": "d7ef000c0ead2cdf41cf08fa3957a1ea",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
@@ -2174,16 +2174,16 @@
         },
         {
             "name": "peanut-admin/core",
-            "version": "v5.1.6",
+            "version": "v5.1.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/peanut-business/peanut-admin-core-php.git",
-                "reference": "dd7ea432385c8546526f2c49e1d44d2d36cf5ab5"
+                "reference": "59a909e822ac8aee39093659a66cb7b67c87184d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/peanut-business/peanut-admin-core-php/zipball/dd7ea432385c8546526f2c49e1d44d2d36cf5ab5",
-                "reference": "dd7ea432385c8546526f2c49e1d44d2d36cf5ab5",
+                "url": "https://api.github.com/repos/peanut-business/peanut-admin-core-php/zipball/59a909e822ac8aee39093659a66cb7b67c87184d",
+                "reference": "59a909e822ac8aee39093659a66cb7b67c87184d",
                 "shasum": ""
             },
             "require": {
@@ -2233,7 +2233,7 @@
                 "issues": "https://github.com/peanut-business/peanut-admin-core-php/issues",
                 "source": "https://github.com/peanut-business/peanut-admin-core-php"
             },
-            "time": "2026-12-15T14:14:23+00:00"
+            "time": "2026-12-18T05:38:42+00:00"
         },
         {
             "name": "peanut-business/artifact-revision",
@@ -2890,11 +2890,11 @@
         },
         {
             "name": "peanut-business/peanut-ops",
-            "version": "1.0.41",
+            "version": "1.0.42",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/ops",
-                "reference": "9be092084206281d94d53181bcda588c5fb3c2ce"
+                "reference": "d8f40adf03e99be0d6de75fcfb09e74c773e5654"
             },
             "require": {
                 "peanut-admin/core": "^5.0.2",
@@ -7107,5 +7107,5 @@
         "php": "^8.3"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.6.0"
 }

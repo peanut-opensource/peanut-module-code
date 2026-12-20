@@ -6,7 +6,7 @@
     },
     "info": {
         "title": "Peanut Module Code HTTP API",
-        "version": "5.1.45",
+        "version": "5.1.56",
         "description": "Application HTTP contract for the identity, Tenant, article, file and notification entry points. Runtime authorization and Tenant binding remain enforced by the server middleware.",
         "x-peanut-contract-generator": {
             "name": "scripts/generate-api-contracts.php",
@@ -160,6 +160,9 @@
         },
         {
             "name": "OAuth"
+        },
+        {
+            "name": "Ops"
         },
         {
             "name": "Payment"
@@ -22771,7 +22774,9 @@
                                             "subscription_account": {
                                                 "type": "string"
                                             }
-                                        }
+                                        },
+                                        "writeOnly": true,
+                                        "description": "创建服务商时一并登记首个凭据"
                                     },
                                     "protocols": {
                                         "type": "object",
@@ -44065,6 +44070,277 @@
                     }
                 },
                 "x-peanut-permissions": []
+            }
+        },
+        "/adminapi/v1/ops/upgrade": {
+            "get": {
+                "tags": [
+                    "Ops"
+                ],
+                "operationId": "getStandaloneUpgrade",
+                "responses": {
+                    "200": {
+                        "description": "应用升级",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "integer"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "required": [
+                                                "readiness",
+                                                "tasks"
+                                            ],
+                                            "properties": {
+                                                "readiness": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "target",
+                                                        "source"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "string"
+                                                        },
+                                                        "target": {
+                                                            "type": "object",
+                                                            "nullable": true,
+                                                            "required": [
+                                                                "release_key",
+                                                                "migrations",
+                                                                "notes",
+                                                                "sha256"
+                                                            ],
+                                                            "properties": {
+                                                                "release_key": {
+                                                                    "type": "string"
+                                                                },
+                                                                "migrations": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "notes": {
+                                                                    "type": "string"
+                                                                },
+                                                                "sha256": {
+                                                                    "type": "string"
+                                                                }
+                                                            }
+                                                        },
+                                                        "source": {
+                                                            "type": "object",
+                                                            "required": [
+                                                                "runtime"
+                                                            ],
+                                                            "properties": {
+                                                                "runtime": {
+                                                                    "type": "object",
+                                                                    "required": [
+                                                                        "release_key"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "release_key": {
+                                                                            "type": "string",
+                                                                            "nullable": true
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                "tasks": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "required": [
+                                                            "task_key",
+                                                            "status",
+                                                            "current_step"
+                                                        ],
+                                                        "properties": {
+                                                            "task_key": {
+                                                                "type": "string"
+                                                            },
+                                                            "status": {
+                                                                "type": "string"
+                                                            },
+                                                            "current_step": {
+                                                                "type": "string"
+                                                            },
+                                                            "created_at": {
+                                                                "type": "string"
+                                                            },
+                                                            "target": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "release_key": {
+                                                                        "type": "string"
+                                                                    }
+                                                                }
+                                                            },
+                                                            "last_error_code": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/ErrorResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": {}
+                    }
+                ],
+                "x-peanut-route": {
+                    "application": "adminapi",
+                    "owner": {
+                        "type": "module",
+                        "key": "peanut.ops"
+                    },
+                    "controller": "PeanutAdmin\\Modules\\Ops\\Controller\\UpgradeController",
+                    "action": "index",
+                    "permission": "peanut.ops.upgrade",
+                    "source": {
+                        "file": "server/app/modules/peanut/ops/route/app.php",
+                        "line": 17
+                    }
+                },
+                "x-peanut-permissions": [
+                    {
+                        "kind": "module_capability",
+                        "key": "peanut.ops"
+                    },
+                    {
+                        "kind": "tenant_action",
+                        "key": "peanut.ops.upgrade"
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Ops"
+                ],
+                "operationId": "submitStandaloneUpgrade",
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "应用升级",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "integer"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "required": [
+                                                "task_key",
+                                                "status",
+                                                "current_step"
+                                            ],
+                                            "properties": {
+                                                "task_key": {
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "current_step": {
+                                                    "type": "string"
+                                                },
+                                                "created_at": {
+                                                    "type": "string"
+                                                },
+                                                "target": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "release_key": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "last_error_code": {
+                                                    "type": "string",
+                                                    "nullable": true
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/ErrorResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": {}
+                    }
+                ],
+                "x-peanut-route": {
+                    "application": "adminapi",
+                    "owner": {
+                        "type": "module",
+                        "key": "peanut.ops"
+                    },
+                    "controller": "PeanutAdmin\\Modules\\Ops\\Controller\\UpgradeController",
+                    "action": "index",
+                    "permission": "peanut.ops.upgrade",
+                    "source": {
+                        "file": "server/app/modules/peanut/ops/route/app.php",
+                        "line": 18
+                    }
+                },
+                "x-peanut-permissions": [
+                    {
+                        "kind": "module_capability",
+                        "key": "peanut.ops"
+                    },
+                    {
+                        "kind": "tenant_action",
+                        "key": "peanut.ops.upgrade"
+                    }
+                ]
             }
         },
         "/adminapi/v1/payment/pay-config/get-config": {

@@ -4,11 +4,11 @@
     "inputs": [
         {
             "path": "modules.lock",
-            "sha256": "a7911f5273f1b78410235e392bed26aada7d8e46e12ef550e788bb9381c8c4f6"
+            "sha256": "9a05af271b1b648e2cfa6dd07f39d1c74b07f02b946cf0f4d8dadf23f431f330"
         },
         {
             "path": "release-versions.json",
-            "sha256": "3fa3f454475096d248fb577d8936811aa71987095542365e54b86085d4c61a71"
+            "sha256": "9cb3e6c67d43e112b2125bc5ae49574439fb476f00a86fecdea39994e96a265b"
         },
         {
             "path": "server/app/api/metadata/application/adminapi.php",
@@ -147,6 +147,14 @@
             "sha256": "a981fb5d305d9031d17667219db46e4cf63c64aecf46647cfa83cc79daf40e30"
         },
         {
+            "path": "server/app/modules/peanut/ops/api/metadata/openapi.php",
+            "sha256": "6360b9d96e3544a8b862aa0c632104fe342e157c2b69a872d0d41f5a3a2cf353"
+        },
+        {
+            "path": "server/app/modules/peanut/ops/route/app.php",
+            "sha256": "3a469c72b8872d64febe17f6321c05f416371122968901f89d24d8ded9cebdc3"
+        },
+        {
             "path": "server/app/modules/peanut/payment/api/metadata/openapi.php",
             "sha256": "9b117534d4ef64d74823bf2848a66dc9136670f8a241f0119b52a1c3fc3baa78"
         },
@@ -232,27 +240,27 @@
         ]
     },
     "summary": {
-        "route_count": 517,
-        "generated_api_operations": 517,
+        "route_count": 519,
+        "generated_api_operations": 519,
         "route_only_operations": 0,
-        "complete_operations": 517,
+        "complete_operations": 519,
         "partial_operations": 0,
-        "runtime_routes": 517,
-        "documented_operations": 517,
+        "runtime_routes": 519,
+        "documented_operations": 519,
         "undocumented_routes": 0,
-        "automatic_route_metadata": 517,
+        "automatic_route_metadata": 519,
         "requires_owner_contract": 0,
-        "owners": 22,
+        "owners": 23,
         "runtime_inventory": {
-            "total": 517,
+            "total": 519,
             "methods": {
                 "DELETE": 3,
-                "GET": 228,
-                "POST": 270,
+                "GET": 229,
+                "POST": 271,
                 "PUT": 16
             },
             "applications": {
-                "adminapi": 354,
+                "adminapi": 356,
                 "api": 47,
                 "installation": 9,
                 "platform": 107
@@ -275,6 +283,7 @@
                 "module:peanut.member": 24,
                 "module:peanut.notification": 10,
                 "module:peanut.oauth": 26,
+                "module:peanut.ops": 2,
                 "module:peanut.payment": 17,
                 "module:peanut.reference-codes": 21,
                 "module:peanut.settings": 3,
@@ -302,6 +311,7 @@
         "module:peanut.member": 24,
         "module:peanut.notification": 10,
         "module:peanut.oauth": 26,
+        "module:peanut.ops": 2,
         "module:peanut.payment": 17,
         "module:peanut.reference-codes": 21,
         "module:peanut.settings": 3,
@@ -9616,6 +9626,89 @@
             "sdk_consumers": [
                 "web/src/generated/openapi.d.ts",
                 "web/src/modules/peanut-oauth/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "efaaaf88f7442ae3608aa812c93b3884a9d15b00ff4a7e9c36a61e8da5bf5704",
+            "method": "GET",
+            "path": "/adminapi/v1/ops/upgrade",
+            "runtime_path": "/adminapi/v1/ops/upgrade",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ops"
+            },
+            "controller": "PeanutAdmin\\Modules\\Ops\\Controller\\UpgradeController",
+            "action": "index",
+            "summary": null,
+            "description": null,
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "peanut.ops.upgrade"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ops"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "peanut.ops.upgrade"
+                }
+            ],
+            "errors": [
+                401,
+                403
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ops",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\OperationLogMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ops/route/app.php",
+                "line": 17
+            },
+            "documented": true,
+            "openapi_operation_id": "getStandaloneUpgrade",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ops/generated/openapi.ts"
             ],
             "documentation": {
                 "status": "documented",
@@ -29816,6 +29909,89 @@
             "sdk_consumers": [
                 "web/src/generated/openapi.d.ts",
                 "web/src/modules/peanut-oauth/generated/openapi.ts"
+            ],
+            "documentation": {
+                "status": "documented",
+                "automatic_metadata": [
+                    "route",
+                    "owner",
+                    "controller",
+                    "middleware",
+                    "auth",
+                    "permissions",
+                    "source"
+                ],
+                "requires_owner_contract": []
+            }
+        },
+        {
+            "api_id": "889b841ebdb654aee668fecfb5c7cd49feead114e7f83d7364db3068c20bdeaa",
+            "method": "POST",
+            "path": "/adminapi/v1/ops/upgrade",
+            "runtime_path": "/adminapi/v1/ops/upgrade",
+            "application": "adminapi",
+            "audience": "tenant",
+            "owner": {
+                "type": "module",
+                "key": "peanut.ops"
+            },
+            "controller": "PeanutAdmin\\Modules\\Ops\\Controller\\UpgradeController",
+            "action": "index",
+            "summary": null,
+            "description": null,
+            "auth": {
+                "mode": "tenant_permission",
+                "exception_registration": null
+            },
+            "default_permission_keys": [
+                "peanut.ops.upgrade"
+            ],
+            "prerequisite_permission_keys": [],
+            "permissions": [
+                {
+                    "kind": "module_capability",
+                    "key": "peanut.ops"
+                },
+                {
+                    "kind": "tenant_action",
+                    "key": "peanut.ops.upgrade"
+                }
+            ],
+            "errors": [
+                401,
+                403
+            ],
+            "middleware": [
+                {
+                    "class": "app\\adminapi\\http\\middleware\\LoginMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\common\\infrastructure\\module\\OfficialModuleMiddleware",
+                    "arguments": [
+                        "peanut.ops",
+                        "http.admin"
+                    ]
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\AuthMiddleware",
+                    "arguments": []
+                },
+                {
+                    "class": "app\\adminapi\\http\\middleware\\OperationLogMiddleware",
+                    "arguments": []
+                }
+            ],
+            "source": {
+                "file": "server/app/modules/peanut/ops/route/app.php",
+                "line": 18
+            },
+            "documented": true,
+            "openapi_operation_id": "submitStandaloneUpgrade",
+            "contract_quality": "complete",
+            "sdk_consumers": [
+                "web/src/generated/openapi.d.ts",
+                "web/src/modules/peanut-ops/generated/openapi.ts"
             ],
             "documentation": {
                 "status": "documented",

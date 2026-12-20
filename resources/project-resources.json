@@ -15,6 +15,7 @@
             {
                 "id": "peanut-module-code-dev-api",
                 "role": "backend",
+                "database": "peanut-module-code-development-mysql84",
                 "environment": "local-development",
                 "service_type": "ThinkPHP HTTP",
                 "port": 5020,
