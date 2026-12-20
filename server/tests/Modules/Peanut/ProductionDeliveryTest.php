@@ -60,8 +60,7 @@ final class ProductionDeliveryTest extends TestCase
             CREATE TABLE pa_platform_audit_event (id INTEGER PRIMARY KEY, event_type TEXT, action TEXT,
             outcome TEXT, reason_code TEXT, operator_id INTEGER, account_id INTEGER, target_type TEXT,
             target_id TEXT, request_id TEXT, operation_id TEXT, ip_address TEXT, user_agent_hash TEXT,
-            before_json TEXT, after_json TEXT, metadata_json TEXT, created_at TEXT);
-            CREATE TABLE pa_module_installation (status TEXT, installed_version TEXT, module_key TEXT)");
+            before_json TEXT, after_json TEXT, metadata_json TEXT, created_at TEXT)");
         $site = sys_get_temp_dir().'/ops-'.bin2hex(random_bytes(8));
         $root = $site.'/releases/v2';
         mkdir($root.'/server/private',0700,true);
@@ -77,7 +76,7 @@ final class ProductionDeliveryTest extends TestCase
             $command = ['id'=>'12345678-1234-4123-8123-123456789abc','version'=>'3.0.0'];
             foreach ([[],['allow_center_upgrade_command'=>false],['allow_center_upgrade_command'=>'true']] as $flag) {
                 file_put_contents($config,json_encode($base+$flag));
-                $delivery->report();
+                $delivery->report([new \app\common\contract\module\ModuleQualification('peanut.ops', '1.0.42', 1, 'fixture', [])]);
                 self::assertFalse(DeliveryTransport::$receipt['accepts_center_commands']);
                 $delivery->receive($command,$tasks);
                 self::assertSame('OPS_CENTER_DISABLED',DeliveryTransport::$receipt['error_code']);
@@ -87,7 +86,8 @@ final class ProductionDeliveryTest extends TestCase
             DeliveryTransport::$digest = hash('sha256','');
             $enabled = json_encode($base+['allow_center_upgrade_command'=>true]);
             file_put_contents($config,$enabled);
-            $delivery->report();
+            $delivery->report([new \app\common\contract\module\ModuleQualification('peanut.ops', '1.0.42', 1, 'fixture', [])]);
+            self::assertSame(['peanut.ops'=>'1.0.42'], DeliveryTransport::$receipt['modules']);
             self::assertTrue(DeliveryTransport::$receipt['accepts_center_commands']);
             $stub = new stdClass();
             $worker = new ThinkPhpUpgradeTaskExecutionService($stub,$stub,$stub,$root,$stub,$stub,$stub);

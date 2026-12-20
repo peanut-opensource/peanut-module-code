@@ -19,11 +19,11 @@ final readonly class ProductionDelivery
         return json_decode(file_get_contents($file), true, 16, JSON_THROW_ON_ERROR);
     }
 
-    public function report(): array
+    /** @param list<\app\common\contract\module\ModuleQualification> $installed */
+    public function report(array $installed): array
     {
         $identity = $this->identity();
-        $identity['modules'] = Db::name('module_installation')->where('status','active')
-            ->column('installed_version', 'module_key');
+        $identity['modules'] = array_column($installed, 'version', 'moduleKey');
         $identity['status'] = 'online';
         $identity['accepts_center_commands'] = $this->acceptsCommands();
         return $this->request('report', $identity);

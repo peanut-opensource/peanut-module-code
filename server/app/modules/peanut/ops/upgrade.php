@@ -13,7 +13,7 @@ try {
     $app = new think\App();
     $app->initialize();
     $delivery = new ProductionDelivery(dirname($server));
-    $report = $delivery->report();
+    $report = $delivery->report($app->make(\app\common\contract\module\ModuleQualificationQuery::class)->installedModules());
     if (isset($report['command'])) {
         $delivery->receive($report['command'], $app->make(ThinkPhpOpsTaskDispatcher::class));
     }
