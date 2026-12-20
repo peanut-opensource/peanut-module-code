@@ -50,7 +50,7 @@ final readonly class ApplicationRuntimeStatusProvider implements RuntimeStatusPr
             $readiness['state'],
             $readiness['code'],
             $runtime['identity']['commit'],
-            is_array($readiness['target'] ?? null) ? (string) $readiness['target']['commit'] : null,
+            null,
             $runtime['identity']['repository_clean'],
             $backup !== null,
             ($backup['source_matches_runtime'] ?? false) === true,
@@ -60,7 +60,7 @@ final readonly class ApplicationRuntimeStatusProvider implements RuntimeStatusPr
     /** @return array<string,mixed> */
     public function upgradeReadiness(PlatformContext $context): array
     {
-        return $this->readiness->snapshot($context, $this->runtimeEvidence());
+        return $this->readiness->snapshot($context, is_file($this->projectRoot . '/production.json') ? [] : $this->runtimeEvidence());
     }
 
     public function runtimeCommit(): string
@@ -159,6 +159,12 @@ final readonly class ApplicationRuntimeStatusProvider implements RuntimeStatusPr
     /** @return array{commit:?string,tree:?string,release_key:?string,built_at:string,repository_clean:?bool} */
     private function runtimeIdentity(): array
     {
+        $manifest = $this->projectRoot . '/production.json';
+        if (is_file($manifest)) {
+            $release = json_decode(file_get_contents($manifest), true, 16, JSON_THROW_ON_ERROR);
+            return ['commit'=>null, 'tree'=>null, 'release_key'=>$release['version'],
+                'built_at'=>$this->builtAt($manifest), 'repository_clean'=>null];
+        }
         if ($this->serverReleaseAvailable()) {
             $identity = ServerReleaseIdentity::resolve($this->projectRoot . '/server');
             $source = $identity->runtimeSourceIdentity();

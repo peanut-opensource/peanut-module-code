@@ -7147,6 +7147,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/adminapi/v1/ops/upgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getStandaloneUpgrade"];
+        put?: never;
+        post: operations["submitStandaloneUpgrade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/adminapi/v1/payment/pay-config/get-config": {
         parameters: {
             query?: never;
@@ -29869,6 +29885,92 @@ export interface operations {
                     "text/plain": "callback rejected";
                 };
             };
+        };
+    };
+    getStandaloneUpgrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 应用升级 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: number;
+                        msg?: string;
+                        data: {
+                            readiness: {
+                                code: string;
+                                target: {
+                                    release_key: string;
+                                    migrations: number;
+                                    notes: string;
+                                    sha256: string;
+                                } | null;
+                                source: {
+                                    runtime: {
+                                        release_key: string | null;
+                                    };
+                                };
+                            };
+                            tasks: {
+                                task_key: string;
+                                status: string;
+                                current_step: string;
+                                created_at?: string;
+                                target?: {
+                                    release_key?: string;
+                                };
+                                last_error_code?: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            403: components["responses"]["ErrorResponse"];
+        };
+    };
+    submitStandaloneUpgrade: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 应用升级 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: number;
+                        msg?: string;
+                        data: {
+                            task_key: string;
+                            status: string;
+                            current_step: string;
+                            created_at?: string;
+                            target?: {
+                                release_key?: string;
+                            };
+                            last_error_code?: string | null;
+                        };
+                    };
+                };
+            };
+            403: components["responses"]["ErrorResponse"];
         };
     };
     getPaymentSettings: {

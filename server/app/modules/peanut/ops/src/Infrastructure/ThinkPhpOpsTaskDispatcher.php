@@ -15,6 +15,7 @@ use PeanutAdmin\Modules\Ops\Domain\Task\OpsTask;
 use PeanutAdmin\Modules\Ops\Domain\Task\OpsTaskDispatcher;
 use PeanutAdmin\Modules\Ops\Domain\Task\OpsTaskSubmission;
 use think\facade\Db;
+use PeanutAdmin\Kernel\Auth\TenantContext;
 
 /** Application persistence adapter for Core operations tasks. */
 final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
@@ -47,7 +48,7 @@ final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
      * @return array<string,mixed>
      */
     public function dispatchUpgrade(
-        PlatformContext $context,
+        PlatformContext|TenantContext $context,
         array $payload,
         string $idempotencyKey,
     ): array {
@@ -75,8 +76,7 @@ final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
             'upgrade.submit',
             [
                 'target_release_key' => $payload['target_release_key'],
-                'target_commit' => $payload['target_commit'],
-                'target_descriptor_sha256' => $payload['target_descriptor_sha256'],
+                'sha256' => $payload['sha256'],
                 'idempotency_digest' => $idempotencyDigest,
                 'request_digest' => $requestDigest,
             ],
@@ -133,7 +133,7 @@ final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
      * @return array<string,mixed>
      */
     private function dispatchRow(
-        PlatformContext $context,
+        PlatformContext|TenantContext $context,
         string $taskType,
         string $handlerKey,
         array $payload,
@@ -158,7 +158,10 @@ final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
             $action,
             $auditMetadata
         ): array {
-            $existing = Db::name('ops_task')->where('submitted_by_operator_id', $context->operatorId)
+            $actor = $context instanceof TenantContext
+                ? ['submitted_by_member_id' => $context->memberId]
+                : ['submitted_by_operator_id' => $context->operatorId];
+            $existing = Db::name('ops_task')->where($actor)
                 ->where('idempotency_digest', $idempotencyDigest)->lock(true)->find();
             if ($existing !== null) {
                 if (!hash_equals((string) $existing['request_digest'], $requestDigest)) {
@@ -201,23 +204,28 @@ final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
                 'idempotency_digest' => $idempotencyDigest,
                 'request_digest' => $requestDigest,
                 'concurrency_key' => $concurrencyKey,
-                'submitted_by_operator_id' => $context->operatorId,
+                ...$actor,
                 'available_at' => Db::raw('UTC_TIMESTAMP(3)'),
                 'created_at' => Db::raw('UTC_TIMESTAMP(3)'),
                 'updated_at' => Db::raw('UTC_TIMESTAMP(3)'),
                 'completed_at' => null,
             ]);
 
-            $this->audit->recordPlatform(
-                $eventType,
-                $action,
-                $context->requestId,
-                $context->operatorId,
-                $context->accountId,
-                [...$auditMetadata, 'task_key' => $taskKey],
-                AuditOutcome::Success,
-                null,
-            );
+            if ($context instanceof TenantContext) {
+                $this->audit->recordTenantSystem($context->tenantId, 'ops.upgrade.submitted', $action,
+                    $context->requestId, [...$auditMetadata, ...$actor, 'task_key'=>$taskKey]);
+            } else {
+                $this->audit->recordPlatform(
+                    $eventType,
+                    $action,
+                    $context->requestId,
+                    $context->operatorId,
+                    $context->accountId,
+                    [...$auditMetadata, 'task_key' => $taskKey],
+                    AuditOutcome::Success,
+                    null,
+                );
+            }
 
             $row = Db::name('ops_task')->where('task_key', $taskKey)->find();
             if ($row === null) {

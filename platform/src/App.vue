@@ -383,191 +383,13 @@
                 >刷新当前页面</el-button
               ></template
             >
-            <template #upgrade
-              ><el-alert
-                v-if="opsRuntime.canReadMaintenance()"
-                :title="maintenanceNotice"
-                :type="opsRuntime.state.maintenanceLoaded && opsRuntime.state.maintenance?.state === 'active' ? 'warning' : 'info'"
-                :closable="false"
-                show-icon
-                ><el-button
-                  link
-                  type="primary"
-                  @click="selectView(canView(platformOpsOverviewPage.view) ? platformOpsOverviewPage.view : platformOpsMaintenancePage.view)"
-                  >前往运行状态与维护</el-button
-                ></el-alert
-              ><el-alert
-                v-if="opsErrors.readiness"
-                :title="opsErrors.readiness"
-                type="warning"
-                :closable="false" /><el-alert
-                v-if="opsErrors.upgrades"
-                :title="opsErrors.upgrades"
-                type="warning"
-                :closable="false" /><el-card
-                v-if="canApi(...platformOpsUpgradeReadiness.endpoints[0])"
-                v-loading="upgradeReadinessLoading"
-                class="backup-center-card"
-                ><template #header>升级就绪</template
-                ><div v-if="upgradeReadiness" class="pa-page-stack"
-                  ><el-alert
-                    :title="`${readinessLabel(
-                      upgradeReadiness.state
-                    )} · ${opsReason(upgradeReadiness.code)}`"
-                    :type="
-                      upgradeReadiness.code === 'SOURCE_IDENTITY_UNKNOWN'
-                        ? 'info'
-                        : readinessType(upgradeReadiness.state)
-                    "
-                    :closable="false"
-                  /><el-descriptions :column="2" border
-                    ><el-descriptions-item label="静态预检"
-                      >{{ readinessLabel(upgradeReadiness.preflight.state) }}
-                      ·
-                      {{
-                        opsReason(upgradeReadiness.preflight.code)
-                      }}</el-descriptions-item
-                    ><el-descriptions-item label="当前 Runtime">{{
-                      upgradeReadiness.source.runtime.release_key ||
-                      upgradeReadiness.source.runtime.commit?.slice(0, 12) ||
-                      '未知（源码运行）'
-                    }}</el-descriptions-item
-                    ><el-descriptions-item label="目标 Release">{{
-                      upgradeReadiness.target?.release_key ||
-                      '尚未由 Deployment 固定'
-                    }}</el-descriptions-item
-                    ><el-descriptions-item label="目标迁移">{{
-                      upgradeReadiness.migrations.release
-                        ? `${
-                            upgradeReadiness.migrations.release.pending_count ??
-                            '待分析'
-                          } 项待应用`
-                        : '待分析'
-                    }}</el-descriptions-item
-                    ><el-descriptions-item label="Module 兼容"
-                      >{{ upgradeReadiness.modules.compatible_count }} /
-                      {{
-                        upgradeReadiness.modules.installed_count
-                      }}</el-descriptions-item
-                    >
-                    <el-descriptions-item label="Scaffold 来源">{{
-                      upgradeReadiness.source.application &&
-                      upgradeReadiness.target
-                        ? `${upgradeReadiness.source.application.template_version} → ${upgradeReadiness.target.scaffold.to_version} · ${upgradeReadiness.scaffold.code}`
-                        : '待核验'
-                    }}</el-descriptions-item>
-                    <el-descriptions-item label="部署语义"
-                      >完整应用发布，业务代码随本应用发布包部署；不在运行环境合并脚手架文件</el-descriptions-item
-                    >
-                    <el-descriptions-item label="恢复指针">{{
-                      upgradeReadiness.recovery_pointer
-                        ? `${
-                            upgradeReadiness.recovery_pointer
-                              .backup_reference_key
-                          } / ${upgradeReadiness.recovery_pointer.restore_verification_sha256.slice(
-                            0,
-                            12
-                          )}…`
-                        : '尚未形成'
-                    }}</el-descriptions-item></el-descriptions
-                  ><section>
-            <div class="pa-page-results-toolbar">升级预检明细</div>
-            <el-table class="pa-page-table"
-                    :data="upgradeReadiness.checks"
-                    empty-text="暂无升级检查"
-                    ><el-table-column prop="key" label="检查" /><el-table-column
-                      label="状态"
-                      ><template #default="{ row }"
-                        ><el-tag :type="readinessType(row.status)">{{
-                          readinessLabel(row.status)
-                        }}</el-tag></template
-                      ></el-table-column
-                    ><el-table-column prop="code" label="原因"
-                      ><template #default="{ row }">{{
-                        opsReason(row.code)
-                      }}</template></el-table-column
-                    >
-              <template #empty><el-empty :image-size="64" description="暂无升级检查" /></template>
-            </el-table
-                  >
-          </section></div
-                ><el-empty v-else description="升级就绪投影尚未加载" /></el-card
-              ><el-card
-                v-if="canApi(...platformOpsUpgradeHistory.endpoints[0])"
-                v-loading="upgradeCenterLoading"
-                class="backup-center-card"
-                ><template #header
-                  ><div class="card-header"
-                    ><span>应用升级执行</span
-                    ><el-button
-                      v-if="canUseEndpoints(platformOpsUpgradeExecute.endpoints)"
-                      type="primary"
-                      :loading="upgradeSubmitting"
-                      :disabled="
-                        !upgradeReadiness ||
-                        upgradeReadiness.preflight.state !== 'ready' ||
-                        !!activeUpgrade
-                      "
-                      @click="executeUpgrade"
-                      >{{ platformOpsUpgradeExecute.label }}</el-button
-                    ></div
-                  ></template
-                ><el-alert
-                  title="执行目标只来自 Deployment 已固定的 descriptor。页面不能提交路径、URL、命令、Release、镜像、凭据或部署目标。"
-                  type="info"
-                  :closable="false" /><template v-if="latestUpgrade"
-                  ><el-descriptions :column="2" border
-                    ><el-descriptions-item label="任务">{{
-                      latestUpgrade.task_key
-                    }}</el-descriptions-item
-                    ><el-descriptions-item label="状态">{{
-                      statusLabel(latestUpgrade.status)
-                    }}</el-descriptions-item
-                    ><el-descriptions-item label="当前步骤">{{
-                      upgradeStepLabel(latestUpgrade.current_step)
-                    }}</el-descriptions-item
-                    ><el-descriptions-item label="目标 Release">{{
-                      latestUpgrade.target.release_key
-                    }}</el-descriptions-item
-                    ><el-descriptions-item label="新备份">{{
-                      latestUpgrade.backup_reference_key || '待执行'
-                    }}</el-descriptions-item
-                    ><el-descriptions-item label="恢复指针">{{
-                      latestUpgrade.recovery_pointer_sha256
-                        ? `${latestUpgrade.recovery_pointer_sha256.slice(
-                            0,
-                            12
-                          )}…`
-                        : '待形成'
-                    }}</el-descriptions-item></el-descriptions
-                  ><section class="platform-list-panel">
-            <div class="pa-page-results-toolbar">最新升级任务的步骤记录</div>
-            <el-table class="pa-page-table"
-                    :data="latestUpgrade.steps"
-                    empty-text="任务尚未被控制 worker 领取"
-                    ><el-table-column label="步骤"
-                      ><template #default="{ row }">{{
-                        upgradeStepLabel(row.step_key)
-                      }}</template></el-table-column
-                    ><el-table-column label="状态"
-                      ><template #default="{ row }">{{
-                        statusLabel(row.status)
-                      }}</template></el-table-column
-                    ><el-table-column prop="last_error_code" label="停止原因"
-                      ><template #default="{ row }">{{
-                        row.last_error_code || '—'
-                      }}</template></el-table-column
-                    ><el-table-column prop="completed_at" label="完成时间"
-                      ><template #default="{ row }">{{
-                        row.completed_at || '—'
-                      }}</template></el-table-column
-                    >
-              <template #empty><el-empty :image-size="64" description="任务尚未被控制 worker 领取" /></template>
-            </el-table
-                  >
-          </section></template
-                ><el-empty v-else description="暂无应用升级任务" /></el-card
-            ></template>
+            <template #upgrade>
+              <UpgradePanel :readiness="upgradeReadiness" :tasks="upgradeCenter?.tasks || []"
+                :busy="upgradeSubmitting || upgradeReadinessLoading" :active="activeUpgrade"
+                :allowed="canUseEndpoints(platformOpsUpgradeExecute.endpoints)"
+                :error="opsErrors.readiness || opsErrors.upgrades"
+                @refresh="loadOpsView(platformOpsUpgradesPage.view)" @submit="executeUpgrade" />
+            </template>
             <template #backup
               ><el-alert
                 v-if="opsRuntime.canReadMaintenance()"
@@ -1616,6 +1438,7 @@
 </template>
 
 <script setup lang="ts">
+  import UpgradePanel from '../../web/src/modules/peanut-ops/UpgradePanel.vue';
   import {
     computed,
     h,
@@ -1664,7 +1487,7 @@
     type OpsBackupCenterSnapshot,
     type OpsUpgradeCenterSnapshot,
     type OpsUpgradeReadinessSnapshot,
-    type OpsUpgradeReadinessState,
+
     type PlatformNavigationLink,
     type PlatformMenuPresentation,
     type PlatformRole,
@@ -2544,52 +2367,6 @@
     const days = Math.floor(hours / 24);
     return days < 1 ? `${hours} 小时` : `${days} 天`;
   }
-  function opsReason(code: string) {
-    return (
-      (
-        {
-          SOURCE_IDENTITY_UNKNOWN:
-            '当前为源码运行，未提供可验证发行身份。健康、维护与日志可独立使用；升级需先固定来源与目标。',
-          UPGRADE_TARGET_NOT_STAGED: '尚未配置固定升级目标。',
-          UPGRADE_SOURCE_APPLICATION_MANIFEST_REQUIRED:
-            '当前应用尚未提供升级来源清单。',
-          UPGRADE_REPOSITORY_DIRTY: '源码存在未提交变更，暂不具备升级条件。',
-        } as Record<string, string>
-      )[code] || code
-    );
-  }
-  function readinessLabel(state: OpsUpgradeReadinessState) {
-    return (
-      {
-        ready: '已就绪',
-        blocked: '已阻塞',
-        configuration_required: '待配置',
-      } as Record<OpsUpgradeReadinessState, string>
-    )[state];
-  }
-  function readinessType(state: OpsUpgradeReadinessState) {
-    return state === 'ready'
-      ? 'success'
-      : state === 'blocked'
-      ? 'danger'
-      : 'warning';
-  }
-  function upgradeStepLabel(step: string) {
-    return (
-      (
-        {
-          preflight: '静态预检',
-          backup: '新鲜配对备份',
-          restore_verification: '隔离恢复验证',
-          maintenance: '维护门禁',
-          deployment: '部署与迁移',
-          smoke: 'Runtime smoke',
-          recovery_pointer: '恢复指针',
-          completed: '已完成',
-        } as Record<string, string>
-      )[step] || step
-    );
-  }
   function message(cause: unknown) {
     return cause instanceof Error ? cause.message : '请求失败，请稍后重试';
   }
@@ -2978,7 +2755,7 @@
       return;
     try {
       await ElMessageBox.confirm(
-        `将提交升级到 ${upgradeReadiness.value.target.release_key}。控制 worker 会先创建新备份并完成隔离恢复验证，再进入维护和部署。`,
+        `将提交升级到 ${upgradeReadiness.value.target.release_key}。共 ${upgradeReadiness.value.target.migrations} 条数据库迁移，有迁移时会短暂维护并备份数据库。`,
         '确认执行固定升级',
         { type: 'warning' }
       );
@@ -2989,8 +2766,8 @@
         return;
       upgradeSubmitting.value = true;
       error.value = '';
-      await api.submitUpgrade();
-      ElMessage.success('升级任务已提交，等待登记的 deployment-control worker');
+      await api.submitUpgrade(upgradeReadiness.value.target.sha256);
+      ElMessage.success('升级任务已提交，等待应用领取');
       await loadOpsView(platformOpsUpgradesPage.view);
     } catch (cause) {
       if (cause !== 'cancel' && cause !== 'close') error.value = message(cause);
