@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e214205d2c4f10e9ed93df489f82c682",
+    "content-hash": "d7ef000c0ead2cdf41cf08fa3957a1ea",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
@@ -2890,11 +2890,11 @@
         },
         {
             "name": "peanut-business/peanut-ops",
-            "version": "1.0.41",
+            "version": "1.0.42",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/ops",
-                "reference": "9be092084206281d94d53181bcda588c5fb3c2ce"
+                "reference": "d8f40adf03e99be0d6de75fcfb09e74c773e5654"
             },
             "require": {
                 "peanut-admin/core": "^5.0.2",
@@ -7107,5 +7107,5 @@
         "php": "^8.3"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.6.0"
 }

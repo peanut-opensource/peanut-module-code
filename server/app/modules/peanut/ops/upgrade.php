@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use PeanutAdmin\Modules\Ops\Infrastructure\ThinkPhpOpsTaskDispatcher;
 use PeanutAdmin\Modules\Ops\Contract\UpgradeTaskExecution;
 use PeanutAdmin\Modules\Ops\Service\ProductionDelivery;
 
@@ -12,7 +13,10 @@ try {
     $app = new think\App();
     $app->initialize();
     $delivery = new ProductionDelivery(dirname($server));
-    $delivery->report();
+    $report = $delivery->report();
+    if (isset($report['command'])) {
+        $delivery->receive($report['command'], $app->make(ThinkPhpOpsTaskDispatcher::class));
+    }
     $worker = $app->make(UpgradeTaskExecution::class);
     $task = $worker->claim();
     if ($task) {

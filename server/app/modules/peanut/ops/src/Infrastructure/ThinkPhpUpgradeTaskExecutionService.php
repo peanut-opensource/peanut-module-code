@@ -56,6 +56,9 @@ final readonly class ThinkPhpUpgradeTaskExecutionService implements UpgradeTaskE
         $archive = null;
         $ok = false;
         try {
+            if (isset($task['center_command_id']) && !$delivery->acceptsCommands()) {
+                throw new RuntimeException('OPS_CENTER_DISABLED');
+            }
             $step('preflight');
             $advice = $delivery->advice();
             if (!$advice || $delivery->identity()['version'] !== $task['source_release_key']
@@ -81,17 +84,22 @@ final readonly class ThinkPhpUpgradeTaskExecutionService implements UpgradeTaskE
             if (!is_resource($process) || proc_close($process)!==0) throw new RuntimeException('OPS_DEPLOY_FAILED');
             $ok = true;
         } catch (\Throwable $e) {
-            $failure = in_array($e->getMessage(),['OPS_UPGRADE_CHANGED','OPS_DOWNLOAD_FAILED','OPS_CHECKSUM_FAILED','OPS_DEPLOY_FAILED'],true)
+            $failure = in_array($e->getMessage(),['OPS_CENTER_DISABLED','OPS_UPGRADE_CHANGED','OPS_DOWNLOAD_FAILED','OPS_CHECKSUM_FAILED','OPS_DEPLOY_FAILED'],true)
                 ? $e->getMessage() : 'OPS_UPGRADE_FAILED';
         } finally {
             if ($archive && is_file($archive)) unlink($archive);
         }
-        $step('receipt');
         clearstatcache(true);
         $version = (new ProductionDelivery($site.'/current'))->identity()['version'];
+        if ($ok && $version !== $task['target_release_key']) {
+            $ok = false;
+            $failure = 'OPS_UPGRADE_VERSION_MISMATCH';
+        }
         $receipt = ['task_key'=>$taskKey,'version'=>$version,'result'=>$ok?'succeeded':'failed',
             'duration_ms'=>(int)((hrtime(true)-$start)/1000000),'error_code'=>$failure ?? null,
             'backup_hint'=>$task['migrations'] > 0 && $ok ? 'single_database_sql' : null];
+        if (isset($task['center_command_id'])) $task['receipt'] = $receipt;
+        $step('receipt');
         $result = $ok ? $this->succeed($taskKey,$revision) : $this->fail($taskKey,$revision,$failure);
         $delivery->receipt($receipt);
         return $result;

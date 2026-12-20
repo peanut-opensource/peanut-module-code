@@ -45,6 +45,86 @@ final class ProductionDeliveryTest extends TestCase
 
     #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
     #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testCenterCommandsRequireLocalConsentAndExecuteOnlyOnce(): void
+    {
+        require_once dirname(__DIR__,2).'/Support/ProductionDeliveryTransport.php';
+        $app = new think\App();
+        $db = new PDO('sqlite::memory:');
+        $db->sqliteCreateFunction('UTC_TIMESTAMP', static fn(int $precision): string => '2026-12-20 00:00:00.000');
+        ThinkPhpTestConnection::fromPdo($db);
+        $db->exec("CREATE TABLE pa_ops_task (
+            id INTEGER PRIMARY KEY, task_key TEXT UNIQUE, task_type TEXT, handler_key TEXT, revision INTEGER,
+            status TEXT, payload_json TEXT, updated_at TEXT, completed_at TEXT, last_error_code TEXT,
+            center_command_id TEXT UNIQUE, attempt_count INTEGER, max_attempts INTEGER, available_at TEXT,
+            created_at TEXT, idempotency_digest TEXT, request_digest TEXT, concurrency_key TEXT);
+            CREATE TABLE pa_platform_audit_event (id INTEGER PRIMARY KEY, event_type TEXT, action TEXT,
+            outcome TEXT, reason_code TEXT, operator_id INTEGER, account_id INTEGER, target_type TEXT,
+            target_id TEXT, request_id TEXT, operation_id TEXT, ip_address TEXT, user_agent_hash TEXT,
+            before_json TEXT, after_json TEXT, metadata_json TEXT, created_at TEXT);
+            CREATE TABLE pa_module_installation (status TEXT, installed_version TEXT, module_key TEXT)");
+        $site = sys_get_temp_dir().'/ops-'.bin2hex(random_bytes(8));
+        $root = $site.'/releases/v2';
+        mkdir($root.'/server/private',0700,true);
+        symlink($root,$site.'/current');
+        file_put_contents($root.'/production.json','{"version":"v2"}');
+        file_put_contents($root.'/deploy.sh', 'echo \'{"version":"3.0.0"}\' > current/production.json');
+        $config = $root.'/server/private/delivery.json';
+        $base = ['url'=>'https://fixture.invalid','token'=>str_repeat('x',32)];
+        try {
+            $delivery = new ProductionDelivery($root);
+            $tasks = new \PeanutAdmin\Modules\Ops\Infrastructure\ThinkPhpOpsTaskDispatcher(
+                new \app\common\services\audit\AuditContractHost(null));
+            $command = ['id'=>'12345678-1234-4123-8123-123456789abc','version'=>'3.0.0'];
+            foreach ([[],['allow_center_upgrade_command'=>false],['allow_center_upgrade_command'=>'true']] as $flag) {
+                file_put_contents($config,json_encode($base+$flag));
+                $delivery->report();
+                self::assertFalse(DeliveryTransport::$receipt['accepts_center_commands']);
+                $delivery->receive($command,$tasks);
+                self::assertSame('OPS_CENTER_DISABLED',DeliveryTransport::$receipt['error_code']);
+                self::assertSame(0,$db->query('SELECT COUNT(*) FROM pa_ops_task')->fetchColumn());
+            }
+            DeliveryTransport::$download = true;
+            DeliveryTransport::$digest = hash('sha256','');
+            $enabled = json_encode($base+['allow_center_upgrade_command'=>true]);
+            file_put_contents($config,$enabled);
+            $delivery->report();
+            self::assertTrue(DeliveryTransport::$receipt['accepts_center_commands']);
+            $stub = new stdClass();
+            $worker = new ThinkPhpUpgradeTaskExecutionService($stub,$stub,$stub,$root,$stub,$stub,$stub);
+            $db->exec("INSERT INTO pa_ops_task (task_key,concurrency_key,status)
+                VALUES ('local','ops.upgrade.execute.production','queued')");
+            $delivery->receive($command,$tasks);
+            self::assertSame(1,$db->query('SELECT COUNT(*) FROM pa_ops_task')->fetchColumn());
+            $db->exec("UPDATE pa_ops_task SET status='dead' WHERE task_key='local'");
+            foreach ([false,true] as $allow) {
+                $command['id'] = $allow ? '12345678-1234-4123-8123-123456789abd' : $command['id'];
+                $delivery->receive($command,$tasks);
+                $delivery->receive($command,$tasks);
+                $job = $worker->claim();
+                self::assertSame('job_'.str_replace('-','',$command['id']),$job['task_key']);
+                if (!$allow) file_put_contents($config,json_encode($base));
+                $result = $worker->advance($job['task_key'],$job['execution_revision']);
+                self::assertSame($allow ? 'succeeded' : 'dead',$result['status']);
+                self::assertSame($allow ? null : 'OPS_CENTER_DISABLED',DeliveryTransport::$receipt['error_code']);
+                $receipt = DeliveryTransport::$receipt;
+                DeliveryTransport::$receipt = [];
+                $delivery->receive($command,$tasks);
+                self::assertSame($receipt,DeliveryTransport::$receipt);
+                self::assertNull($worker->claim());
+                file_put_contents($config,$enabled);
+            }
+            self::assertSame(2,$db->query('SELECT COUNT(*) FROM pa_platform_audit_event')->fetchColumn());
+        } finally {
+            unlink($site.'/current');
+            unlink($root.'/production.json');
+            unlink($root.'/deploy.sh');
+            if (is_file($config)) unlink($config);
+            foreach ([$root.'/server/private',$root.'/server',$root,$site.'/releases',$site] as $dir) rmdir($dir);
+        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
     public function testRejectedPackageUsesNativeTerminalState(): void
     {
         require_once dirname(__DIR__,2).'/Support/ProductionDeliveryTransport.php';

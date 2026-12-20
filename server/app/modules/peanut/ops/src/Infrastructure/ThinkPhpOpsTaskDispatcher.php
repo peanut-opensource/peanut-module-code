@@ -48,10 +48,13 @@ final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
      * @return array<string,mixed>
      */
     public function dispatchUpgrade(
-        PlatformContext|TenantContext $context,
+        PlatformContext|TenantContext|null $context,
         array $payload,
         string $idempotencyKey,
     ): array {
+        if ($context === null && (PHP_SAPI !== 'cli' || !isset($payload['center_command_id']))) {
+            throw OpsConsoleException::invalid();
+        }
         if (strlen($idempotencyKey) < 8 || strlen($idempotencyKey) > 200
             || preg_match('/^[\x21-\x7e]+$/D', $idempotencyKey) !== 1
         ) {
@@ -133,7 +136,7 @@ final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
      * @return array<string,mixed>
      */
     private function dispatchRow(
-        PlatformContext|TenantContext $context,
+        PlatformContext|TenantContext|null $context,
         string $taskType,
         string $handlerKey,
         array $payload,
@@ -158,9 +161,11 @@ final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
             $action,
             $auditMetadata
         ): array {
-            $actor = $context instanceof TenantContext
-                ? ['submitted_by_member_id' => $context->memberId]
-                : ['submitted_by_operator_id' => $context->operatorId];
+            $actor = match (true) {
+                $context instanceof TenantContext => ['submitted_by_member_id' => $context->memberId],
+                $context instanceof PlatformContext => ['submitted_by_operator_id' => $context->operatorId],
+                default => ['center_command_id' => $payload['center_command_id']],
+            };
             $existing = Db::name('ops_task')->where($actor)
                 ->where('idempotency_digest', $idempotencyDigest)->lock(true)->find();
             if ($existing !== null) {
@@ -176,7 +181,8 @@ final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
                 throw OpsConsoleException::operationInProgress();
             }
 
-            $taskKey = 'job_' . bin2hex(random_bytes(16));
+            $taskKey = 'job_' . ($context === null
+                ? str_replace('-', '', $payload['center_command_id']) : bin2hex(random_bytes(16)));
             if ($taskType === \PeanutAdmin\Modules\Ops\Domain\Package::RESTORE_TASK_TYPE) {
                 $backup = Db::name('ops_backup_evidence')
                     ->where('backup_reference_key', $payload['backup_reference_key'])
@@ -218,10 +224,10 @@ final readonly class ThinkPhpOpsTaskDispatcher implements OpsTaskDispatcher
                 $this->audit->recordPlatform(
                     $eventType,
                     $action,
-                    $context->requestId,
-                    $context->operatorId,
-                    $context->accountId,
-                    [...$auditMetadata, 'task_key' => $taskKey],
+                    $context?->requestId ?? $payload['center_command_id'],
+                    $context?->operatorId,
+                    $context?->accountId,
+                    [...$auditMetadata, ...($context === null ? $actor : []), 'task_key' => $taskKey],
                     AuditOutcome::Success,
                     null,
                 );

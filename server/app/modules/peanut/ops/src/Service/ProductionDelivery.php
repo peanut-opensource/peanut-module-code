@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace PeanutAdmin\Modules\Ops\Service;
 
+use PeanutAdmin\Modules\Ops\Domain\Application\OpsConsoleException;
+use PeanutAdmin\Modules\Ops\Infrastructure\ThinkPhpOpsTaskDispatcher;
 use RuntimeException;
 use think\facade\Db;
 
@@ -23,7 +25,45 @@ final readonly class ProductionDelivery
         $identity['modules'] = Db::name('module_installation')->where('status','active')
             ->column('installed_version', 'module_key');
         $identity['status'] = 'online';
+        $identity['accepts_center_commands'] = $this->acceptsCommands();
         return $this->request('report', $identity);
+    }
+
+    public function acceptsCommands(): bool
+    {
+        return ($this->config()['allow_center_upgrade_command'] ?? false) === true;
+    }
+
+    public function receive(array $command, ThinkPhpOpsTaskDispatcher $tasks): void
+    {
+        $id = $command['id'] ?? '';
+        if (PHP_SAPI !== 'cli' || !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/D',$id)) {
+            throw new RuntimeException('OPS_INVALID_COMMAND');
+        }
+        $existing = Db::name('ops_task')->where('center_command_id',$id)->find();
+        if ($existing) {
+            // A lost receipt must never cause a second deployment.
+            if (in_array($existing['status'],['succeeded','dead'],true)) {
+                $this->receipt(json_decode($existing['payload_json'],true,16,JSON_THROW_ON_ERROR)['receipt']);
+            }
+            return;
+        }
+        $source = $this->identity()['version'];
+        $allowed = $this->acceptsCommands();
+        $advice = $allowed ? $this->advice() : null;
+        if (!$advice || $advice['version'] !== ($command['version'] ?? null)) {
+            $this->receipt(['task_key'=>'job_'.str_replace('-','',$id),'version'=>$source,'result'=>'failed',
+                'duration_ms'=>0,'error_code'=>$allowed ? 'OPS_UPGRADE_CHANGED' : 'OPS_CENTER_DISABLED']);
+            return;
+        }
+        try {
+            $tasks->dispatchUpgrade(null, ['center_command_id'=>$id,'source_release_key'=>$source,
+                'target_release_key'=>$advice['version'],'sha256'=>$advice['sha256'],
+                'migrations'=>$advice['migrations'],'step'=>'queued'], 'center-upgrade-'.$id);
+        } catch (OpsConsoleException $e) {
+            // Let the worker drain the local queue. The center retries on the next report.
+            if ($e->problemCode !== 'OPS_OPERATION_IN_PROGRESS') throw $e;
+        }
     }
 
     public function advice(): ?array
@@ -51,11 +91,16 @@ final readonly class ProductionDelivery
         $this->request('upgrade-receipt', $payload);
     }
 
-    private function request(string $operation, ?array $payload = null): array
+    private function config(): array
     {
         $file = $this->root . '/server/private/delivery.json';
         if (!is_file($file)) throw new RuntimeException('OPS_DELIVERY_NOT_CONFIGURED');
-        $config = json_decode(file_get_contents($file), true, 8, JSON_THROW_ON_ERROR);
+        return json_decode(file_get_contents($file), true, 8, JSON_THROW_ON_ERROR);
+    }
+
+    private function request(string $operation, ?array $payload = null): array
+    {
+        $config = $this->config();
         $url = rtrim($config['url'], '/') . '/production/instances/' . $operation;
         if (!filter_var($url,FILTER_VALIDATE_URL) || parse_url($url,PHP_URL_SCHEME) !== 'https'
             || !preg_match('/^[A-Za-z0-9_-]{32,128}$/D', $config['token'])) {

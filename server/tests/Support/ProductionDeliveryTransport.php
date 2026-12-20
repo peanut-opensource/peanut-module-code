@@ -7,6 +7,7 @@ namespace PeanutAdmin\Modules\Ops\Service;
 final class DeliveryTransport
 {
     public static bool $download;
+    public static ?string $digest = null;
     public static array $receipt;
 }
 
@@ -18,7 +19,7 @@ function curl_setopt(\CurlHandle $curl, int $option, mixed $value): bool
 
 function curl_exec(\CurlHandle $curl): string
 {
-    return json_encode(['data'=>['version'=>'3.0.0','sha256'=>str_repeat('a',64),
+    return json_encode(['data'=>['version'=>'3.0.0','sha256'=>DeliveryTransport::$digest ?? str_repeat('a',64),
         'url'=>'https://fixture.invalid/package','migrations'=>1]], JSON_THROW_ON_ERROR);
 }
 
