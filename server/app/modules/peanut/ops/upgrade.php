@@ -26,6 +26,6 @@ try {
     }
     echo "idle\n";
 } catch (Throwable $e) {
-    fwrite(STDERR,"OPS_UPGRADE_WORKER_FAILED\n");
+    fwrite(STDERR, $e::class . ': ' . ProductionDelivery::diagnostic($e->getMessage()) . PHP_EOL);
     exit(1);
 }

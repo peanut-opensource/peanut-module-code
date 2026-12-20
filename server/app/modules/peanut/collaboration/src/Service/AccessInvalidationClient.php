@@ -30,7 +30,7 @@ final readonly class AccessInvalidationClient
         $ca = array_key_exists('ca_bundle_file', $c) ? $c['ca_bundle_file'] : '';
         $caHash = $c['ca_sha256'] ?? '';
         if (!$developmentHttp && ($ca === '' ? $caHash !== '' : (!is_string($ca)
-            || $ca !== dirname(__DIR__, 6) . '/private/collaboration/service/ca.pem'
+            || $ca !== rtrim(\think\App::getInstance()->getRootPath(), DIRECTORY_SEPARATOR) . '/private/collaboration/service/ca.pem'
             || !is_file($ca) || is_link($ca) || !is_string($caHash)
             || preg_match('/^[a-f0-9]{64}$/D', $caHash) !== 1
             || !hash_equals($caHash, hash_file('sha256', $ca))))) {

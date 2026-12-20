@@ -7,7 +7,7 @@
     <template v-if="readiness?.target">
       <h3>可升级至 {{ readiness.target.release_key }}</h3>
       <p>{{ readiness.target.notes }}</p>
-      <p>{{ readiness.target.migrations }} 条数据库迁移。{{ readiness.target.migrations ? '升级期间将短暂停止写入并备份数据库。' : '无需暂停服务。' }}</p>
+      <p>实例将自动检测迁移，有迁移时会短暂维护并备份数据库。</p>
       <el-button v-if="allowed" type="primary" :disabled="busy || active" @click="$emit('submit')">开始升级</el-button>
     </template>
     <p v-else-if="!busy">{{ readiness?.code === 'UPGRADE_CURRENT' ? '当前已是最新版本' : '暂时无法获取升级建议，请检查交付中心连接。' }}</p>

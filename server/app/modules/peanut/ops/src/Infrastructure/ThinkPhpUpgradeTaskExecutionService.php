@@ -55,6 +55,9 @@ final readonly class ThinkPhpUpgradeTaskExecutionService implements UpgradeTaskE
         $site = dirname($this->projectRoot,2);
         $archive = null;
         $ok = false;
+        $deployment = [];
+        $detail = null;
+        $task['step'] = 'preflight';
         try {
             if (isset($task['center_command_id']) && !$delivery->acceptsCommands()) {
                 throw new RuntimeException('OPS_CENTER_DISABLED');
@@ -62,8 +65,7 @@ final readonly class ThinkPhpUpgradeTaskExecutionService implements UpgradeTaskE
             $step('preflight');
             $advice = $delivery->advice();
             if (!$advice || $delivery->identity()['version'] !== $task['source_release_key']
-                || $advice['version'] !== $task['target_release_key'] || $advice['sha256'] !== $task['sha256']
-                || $advice['migrations'] !== $task['migrations']) throw new RuntimeException('OPS_UPGRADE_CHANGED');
+                || $advice['version'] !== $task['target_release_key'] || $advice['sha256'] !== $task['sha256']) throw new RuntimeException('OPS_UPGRADE_CHANGED');
             $step('download');
             $archive = tempnam($site, 'release-');
             $file = fopen($archive, 'wb');
@@ -71,19 +73,30 @@ final readonly class ThinkPhpUpgradeTaskExecutionService implements UpgradeTaskE
                 $curl = curl_init($advice['url']);
                 curl_setopt_array($curl,[CURLOPT_FILE=>$file, CURLOPT_CONNECTTIMEOUT=>10, CURLOPT_TIMEOUT=>600,
                     CURLOPT_FAILONERROR=>true, CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS]);
-                if (!curl_exec($curl) || curl_getinfo($curl,CURLINFO_RESPONSE_CODE)!==200) throw new RuntimeException('OPS_DOWNLOAD_FAILED');
+                $downloaded = curl_exec($curl);
+                $http = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+                if (!$downloaded || $http !== 200) {
+                    $detail = "HTTP $http " . curl_error($curl);
+                    throw new RuntimeException('OPS_DOWNLOAD_FAILED');
+                }
             } finally {
                 fclose($file);
             }
             $step('verify');
             if (!hash_equals($advice['sha256'],hash_file('sha256',$archive))) throw new RuntimeException('OPS_CHECKSUM_FAILED');
             $step('deploy');
-            $process = proc_open(['/bin/sh',$this->projectRoot.'/deploy.sh',$archive,$advice['version'],
-                '--sha256',$advice['sha256'],'--migrations',(string)$advice['migrations']],
-                [['file','/dev/null','r'],['file','/dev/null','w'],['file','/dev/null','w']],$pipes,$site);
-            if (!is_resource($process) || proc_close($process)!==0) throw new RuntimeException('OPS_DEPLOY_FAILED');
+            [$exit, $out, $err] = self::deploy(['/bin/sh',$this->projectRoot.'/deploy.sh',
+                $archive,$advice['version'],'--sha256',$advice['sha256']], $site);
+            $lines = explode("\n", trim($out));
+            $deployment = json_decode(end($lines), true, 8);
+            if (!is_array($deployment)) $deployment = [];
+            if ($exit !== 0) {
+                $detail = $deployment['error_detail'] ?? (trim($err) ?: (trim($out) ?: "deploy exit $exit"));
+                throw new RuntimeException('OPS_DEPLOY_FAILED');
+            }
             $ok = true;
         } catch (\Throwable $e) {
+            $detail ??= $e->getMessage();
             $failure = in_array($e->getMessage(),['OPS_CENTER_DISABLED','OPS_UPGRADE_CHANGED','OPS_DOWNLOAD_FAILED','OPS_CHECKSUM_FAILED','OPS_DEPLOY_FAILED'],true)
                 ? $e->getMessage() : 'OPS_UPGRADE_FAILED';
         } finally {
@@ -97,12 +110,44 @@ final readonly class ThinkPhpUpgradeTaskExecutionService implements UpgradeTaskE
         }
         $receipt = ['task_key'=>$taskKey,'version'=>$version,'result'=>$ok?'succeeded':'failed',
             'duration_ms'=>(int)((hrtime(true)-$start)/1000000),'error_code'=>$failure ?? null,
-            'backup_hint'=>$task['migrations'] > 0 && $ok ? 'single_database_sql' : null];
-        if (isset($task['center_command_id'])) $task['receipt'] = $receipt;
+            'failed_step'=>$ok ? null : ($deployment['failed_step'] ?? $task['step']),
+            'error_detail'=>$ok ? null : ProductionDelivery::diagnostic($detail ?? $failure),
+            'rollback_status'=>$deployment['rollback_status'] ?? null,
+            'backup_hint'=>($deployment['backup_created'] ?? false) ? 'single_database_sql' : null];
+        $task['receipt'] = $receipt;
         $step('receipt');
         $result = $ok ? $this->succeed($taskKey,$revision) : $this->fail($taskKey,$revision,$failure);
         $delivery->receipt($receipt);
         return $result;
+    }
+
+    /** Drain both streams concurrently, retaining only the last 8 KiB each. */
+    private static function deploy(array $command, string $site): array
+    {
+        $process = proc_open($command, [['file','/dev/null','r'],['pipe','w'],['pipe','w']], $pipes, $site);
+        if (!is_resource($process)) throw new RuntimeException('OPS_DEPLOY_FAILED');
+        $tail = [1=>'', 2=>''];
+        try {
+            foreach ($pipes as $pipe) stream_set_blocking($pipe, false);
+            while ($pipes) {
+                $read = $pipes;
+                $write = $except = null;
+                if (stream_select($read, $write, $except, null) === false) throw new RuntimeException('OPS_DEPLOY_FAILED');
+                foreach ($read as $index=>$pipe) {
+                    $chunk = fread($pipe, 8192);
+                    if ($chunk === false) throw new RuntimeException('OPS_DEPLOY_FAILED');
+                    $tail[$index] = substr($tail[$index].$chunk, -8192);
+                    if (feof($pipe)) {
+                        fclose($pipe);
+                        unset($pipes[$index]);
+                    }
+                }
+            }
+        } finally {
+            foreach ($pipes as $pipe) fclose($pipe);
+            $exit = proc_close($process);
+        }
+        return [$exit, $tail[1], $tail[2]];
     }
 
     public function heartbeat(string $taskKey, int $revision): array

@@ -2755,7 +2755,7 @@
       return;
     try {
       await ElMessageBox.confirm(
-        `将提交升级到 ${upgradeReadiness.value.target.release_key}。共 ${upgradeReadiness.value.target.migrations} 条数据库迁移，有迁移时会短暂维护并备份数据库。`,
+        `将提交升级到 ${upgradeReadiness.value.target.release_key}。实例将自动检测迁移，有迁移时会短暂维护并备份数据库。`,
         '确认执行固定升级',
         { type: 'warning' }
       );

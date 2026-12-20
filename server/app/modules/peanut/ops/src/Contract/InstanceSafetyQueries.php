@@ -76,6 +76,6 @@ final readonly class InstanceSafetyQueries
         if ($this->serverRoot !== null) {
             return rtrim($this->serverRoot, '/');
         }
-        return dirname(__DIR__, 6);
+        return rtrim(\think\App::getInstance()->getRootPath(), DIRECTORY_SEPARATOR);
     }
 }
