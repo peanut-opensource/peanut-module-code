@@ -26,7 +26,7 @@ async function load() {
 async function submit() {
   const target = state.value?.readiness?.target;
   if (!target || busy.value || active.value) return;
-  await ElMessageBox.confirm('确认升级至 ' + target.release_key + '？共 ' + target.migrations + ' 条迁移。');
+  await ElMessageBox.confirm('确认升级至 ' + target.release_key + '？实例将自动检测迁移，有迁移时会短暂维护并备份数据库。');
   busy.value = true;
   try {
     await axios.post(path, {}, {headers:{'Idempotency-Key':'platform-upgrade-'+target.sha256+'-'+crypto.randomUUID()}});

@@ -13,10 +13,11 @@ require_once dirname(__DIR__,3).'/app/modules/peanut/ops/src/Infrastructure/Thin
 
 final class ProductionDeliveryTest extends TestCase
 {
-    public function testAdviceRequiresHttpsDigestAndMigrationCount(): void
+    public function testAdviceRequiresHttpsDigestAndDefaultsMigrationCount(): void
     {
         $advice = ['version'=>'v2','sha256'=>str_repeat('a',64),'url'=>'https://example.org/server-v2.zip','migrations'=>1];
         self::assertSame($advice, ProductionDelivery::validate($advice+['command'=>'ignored']));
+        self::assertSame(0, ProductionDelivery::validate(array_diff_key($advice,['migrations'=>1]))['migrations']);
         foreach ([['version'=>'../tmp'],['url'=>'http://example.org'],['sha256'=>'bad'],['migrations'=>-1]] as $invalid) {
             try {
                 ProductionDelivery::validate($invalid+$advice);
@@ -24,6 +25,47 @@ final class ProductionDeliveryTest extends TestCase
             } catch (RuntimeException $e) {
                 self::assertSame('OPS_INVALID_ADVICE',$e->getMessage());
             }
+        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testOptimizedModulePaths(): void
+    {
+        $root = sys_get_temp_dir().'/paths-'.bin2hex(random_bytes(8));
+        $modules = dirname(__DIR__,3).'/app/modules/peanut';
+        $vendor = $root.'/vendor/peanut-business';
+        mkdir($vendor,0700,true);
+        mkdir($root.'/config');
+        mkdir($root.'/runtime/upgrade',0700,true);
+        $loader = new \Composer\Autoload\ClassLoader();
+        $files = [
+            \PeanutAdmin\Modules\Settings\Infrastructure\BrandDefaults::class=>'settings/src/Infrastructure/BrandDefaults.php',
+            \PeanutAdmin\Modules\Ops\Contract\InstanceSafetyQueries::class=>'ops/src/Contract/InstanceSafetyQueries.php',
+        ];
+        try {
+            new think\App($root);
+            foreach ($files as $class=>$source) {
+                $path = $vendor.'/peanut-'.$source;
+                mkdir(dirname($path),0700,true);
+                copy($modules.'/'.$source,$path);
+                $loader->addClassMap([$class=>$path]);
+            }
+            $loader->register(true);
+            file_put_contents($root.'/config/brand.json','{"schema_version":1,"website":{"name":"fixture"}}');
+            $marker = ['maintenance_key'=>'maintenance_'.str_repeat('a',32),'reason_key'=>'upgrade'];
+            file_put_contents($root.'/runtime/upgrade/maintenance.json',json_encode($marker+[
+                'schema_version'=>1,'protocol'=>'peanut.server-update-maintenance.v1','status'=>'active']));
+            self::assertSame(['name'=>'fixture'],\PeanutAdmin\Modules\Settings\Infrastructure\BrandDefaults::website());
+            self::assertSame($marker,(new \PeanutAdmin\Modules\Ops\Contract\InstanceSafetyQueries())->blockingMaintenanceWindow());
+            foreach ($files as $class=>$source) self::assertSame(realpath($vendor.'/peanut-'.$source),(new ReflectionClass($class))->getFileName());
+        } finally {
+            $loader->unregister();
+            foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::CHILD_FIRST) as $entry) {
+                $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+            }
+            rmdir($root);
         }
     }
 
@@ -66,7 +108,11 @@ final class ProductionDeliveryTest extends TestCase
         mkdir($root.'/server/private',0700,true);
         symlink($root,$site.'/current');
         file_put_contents($root.'/production.json','{"version":"v2"}');
-        file_put_contents($root.'/deploy.sh', 'echo \'{"version":"3.0.0"}\' > current/production.json');
+        file_put_contents($root.'/deploy.sh', 'echo \'{"version":"3.0.0"}\' > current/production.json'.PHP_EOL);
+        file_put_contents($root.'/deploy.sh', <<<'SH'
+head -c 131072 /dev/zero >&2
+echo '{"backup_created":true,"rollback_status":"not_needed"}'
+SH, FILE_APPEND);
         $config = $root.'/server/private/delivery.json';
         $base = ['url'=>'https://fixture.invalid','token'=>str_repeat('x',32)];
         try {
@@ -106,6 +152,7 @@ final class ProductionDeliveryTest extends TestCase
                 $result = $worker->advance($job['task_key'],$job['execution_revision']);
                 self::assertSame($allow ? 'succeeded' : 'dead',$result['status']);
                 self::assertSame($allow ? null : 'OPS_CENTER_DISABLED',DeliveryTransport::$receipt['error_code']);
+                if ($allow) self::assertSame('single_database_sql', DeliveryTransport::$receipt['backup_hint']);
                 $receipt = DeliveryTransport::$receipt;
                 DeliveryTransport::$receipt = [];
                 $delivery->receive($command,$tasks);
@@ -145,12 +192,19 @@ final class ProductionDeliveryTest extends TestCase
         $stub = new stdClass();
         $worker = new ThinkPhpUpgradeTaskExecutionService($stub,$stub,$stub,$root,$stub,$stub,$stub);
         try {
-            foreach (['OPS_DOWNLOAD_FAILED','OPS_CHECKSUM_FAILED'] as $index => $code) {
+            foreach (['OPS_DOWNLOAD_FAILED','OPS_CHECKSUM_FAILED','OPS_DEPLOY_FAILED'] as $index => $code) {
+                if ($index===2) {
+                    DeliveryTransport::$digest = hash('sha256','');
+                    file_put_contents($root.'/deploy.sh', <<<'SH'
+echo '{"failed_step":"health","backup_created":true,"rollback_status":"rolled_back","error_detail":"brand failure password=hidden"}'
+exit 1
+SH);
+                }
                 DeliveryTransport::$download = (bool)$index;
                 DeliveryTransport::$receipt = [];
                 $key = 'job_'.str_repeat((string)$index,32);
                 $payload = ['source_release_key'=>'v2','target_release_key'=>'3.0.0',
-                    'sha256'=>str_repeat('a',64),'migrations'=>1];
+                    'sha256'=>DeliveryTransport::$digest ?? str_repeat('a',64),'migrations'=>1];
                 $db->prepare("INSERT INTO pa_ops_task (task_key,task_type,revision,status,payload_json)
                     VALUES (?,'ops.upgrade.execute',2,'running',?)")->execute([$key,json_encode($payload)]);
                 self::assertSame('dead',$worker->advance($key,2)['status']);
@@ -158,12 +212,21 @@ final class ProductionDeliveryTest extends TestCase
                     WHERE task_key='$key' AND status='dead' AND completed_at IS NOT NULL")->fetchColumn());
                 self::assertSame('failed',DeliveryTransport::$receipt['result']);
                 self::assertSame($code,DeliveryTransport::$receipt['error_code']);
+                if ($index===2) {
+                    self::assertSame('health',DeliveryTransport::$receipt['failed_step']);
+                    self::assertSame('rolled_back',DeliveryTransport::$receipt['rollback_status']);
+                    self::assertSame('brand failure [redacted]',DeliveryTransport::$receipt['error_detail']);
+                    self::assertSame('single_database_sql',DeliveryTransport::$receipt['backup_hint']);
+                } elseif (!$index) {
+                    self::assertStringStartsWith('HTTP ',DeliveryTransport::$receipt['error_detail']);
+                }
                 self::assertSame('v2',DeliveryTransport::$receipt['version']);
                 self::assertSame([],glob($site.'/release-*'));
             }
         } finally {
             unlink($site.'/current');
             unlink($root.'/production.json');
+            if (is_file($root.'/deploy.sh')) unlink($root.'/deploy.sh');
             unlink($root.'/server/private/delivery.json');
             foreach ([$root.'/server/private',$root.'/server',$root,$site.'/releases',$site] as $dir) rmdir($dir);
         }

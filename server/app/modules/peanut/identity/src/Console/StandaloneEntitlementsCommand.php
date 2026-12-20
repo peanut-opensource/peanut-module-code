@@ -43,7 +43,7 @@ final class StandaloneEntitlementsCommand extends ContextualCommand
         if (PHP_SAPI !== 'cli' || !$this->establishedInstanceContext()) {
             throw new \DomainException('STANDALONE_ENTITLEMENTS_ROOT_REQUIRED');
         }
-        $serverRoot = dirname(__DIR__,6);
+        $serverRoot = rtrim(\think\App::getInstance()->getRootPath(), DIRECTORY_SEPARATOR);
         $owner = fileowner($serverRoot);
         if (!is_int($owner) || !function_exists('posix_geteuid') || !function_exists('posix_getpwuid')
             || !in_array(posix_geteuid(),[0,$owner],true) || !is_array(posix_getpwuid(posix_geteuid()))) {

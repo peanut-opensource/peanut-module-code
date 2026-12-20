@@ -68,7 +68,7 @@ final readonly class BusinessControlClient
         $caBundleFile = array_key_exists('ca_bundle_file', $c) ? $c['ca_bundle_file'] : '';
         $caHash = $c['ca_sha256'] ?? '';
         if (!$developmentHttp && ($caBundleFile === '' ? $caHash !== '' : (!is_string($caBundleFile)
-            || $caBundleFile !== dirname(__DIR__, 6) . '/private/collaboration/service/ca.pem'))) {
+            || $caBundleFile !== rtrim(\think\App::getInstance()->getRootPath(), DIRECTORY_SEPARATOR) . '/private/collaboration/service/ca.pem'))) {
             throw new \DomainException('COLLABORATION_CA_REFERENCE_INVALID');
         }
         if (!$developmentHttp && $caBundleFile !== '' && (!is_file($caBundleFile) || is_link($caBundleFile)

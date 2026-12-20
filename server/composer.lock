@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d7ef000c0ead2cdf41cf08fa3957a1ea",
+    "content-hash": "bfc4d434ce6cc2bd18a78a6e36b47adb",
     "packages": [
         {
             "name": "aliyuncs/oss-sdk-php",
@@ -2520,11 +2520,11 @@
         },
         {
             "name": "peanut-business/peanut-collaboration",
-            "version": "1.0.21",
+            "version": "1.0.22",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/collaboration",
-                "reference": "13262377dc2328a6e29e3e4d6ce5e5299c99245d"
+                "reference": "75c80b188e8d815100db25b9ca43854e65a7d3e5"
             },
             "require": {
                 "peanut-business/peanut-document": "^1.0.26"
@@ -2662,11 +2662,11 @@
         },
         {
             "name": "peanut-business/peanut-identity",
-            "version": "4.0.12",
+            "version": "4.0.13",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/identity",
-                "reference": "682d0f65460072728f3c200781e9aba7cb03f755"
+                "reference": "807ab8858fadef183b3adbad4845949f6184f086"
             },
             "require": {
                 "ext-bcmath": "*",
@@ -2890,11 +2890,11 @@
         },
         {
             "name": "peanut-business/peanut-ops",
-            "version": "1.0.42",
+            "version": "1.0.43",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/ops",
-                "reference": "d8f40adf03e99be0d6de75fcfb09e74c773e5654"
+                "reference": "e586841c29568f67f79ba4961ee9a11164ce6a4c"
             },
             "require": {
                 "peanut-admin/core": "^5.0.2",
@@ -3039,11 +3039,11 @@
         },
         {
             "name": "peanut-business/peanut-settings",
-            "version": "1.0.31",
+            "version": "1.0.32",
             "dist": {
                 "type": "path",
                 "url": "app/modules/peanut/settings",
-                "reference": "4891825cb7903a679221fd5474de5766d85a8389"
+                "reference": "4cc9c6029a48e43059e4b8e49c2542e45979744c"
             },
             "require": {
                 "peanut-admin/core": "^5.1.6",

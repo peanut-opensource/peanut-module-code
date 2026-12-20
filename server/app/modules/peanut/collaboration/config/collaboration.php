@@ -22,7 +22,7 @@ return [
     // The historical key also carries an explicit ws:// URL in development.
     'public_wss_url' => env('COLLABORATION_PUBLIC_WSS_URL', ''),
     'ca_bundle_file' => $caFile === 'private/collaboration/service/ca.pem'
-        ? dirname(__DIR__, 5) . '/private/collaboration/service/ca.pem' : $caFile,
+        ? rtrim(\think\App::getInstance()->getRootPath(), DIRECTORY_SEPARATOR) . '/private/collaboration/service/ca.pem' : $caFile,
     'ca_sha256' => env('COLLABORATION_CA_SHA256', ''),
     'clock_window_seconds' => 30,
     'connection_lease_seconds' => 15,

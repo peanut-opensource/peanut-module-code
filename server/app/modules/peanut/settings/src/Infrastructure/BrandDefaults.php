@@ -49,7 +49,7 @@ final class BrandDefaults
     /** @return array<string, mixed> */
     private static function manifest(): array
     {
-        $path = dirname(__DIR__, 6) . '/config/brand.json';
+        $path = rtrim(\think\App::getInstance()->getRootPath(), DIRECTORY_SEPARATOR) . '/config/brand.json';
         $json = file_get_contents($path);
         if ($json === false) {
             throw new RuntimeException('无法读取品牌默认配置');

@@ -59,7 +59,7 @@ final readonly class ProductionDelivery
         try {
             $tasks->dispatchUpgrade(null, ['center_command_id'=>$id,'source_release_key'=>$source,
                 'target_release_key'=>$advice['version'],'sha256'=>$advice['sha256'],
-                'migrations'=>$advice['migrations'],'step'=>'queued'], 'center-upgrade-'.$id);
+                'step'=>'queued'], 'center-upgrade-'.$id);
         } catch (OpsConsoleException $e) {
             // Let the worker drain the local queue. The center retries on the next report.
             if ($e->problemCode !== 'OPS_OPERATION_IN_PROGRESS') throw $e;
@@ -75,6 +75,7 @@ final readonly class ProductionDelivery
 
     public static function validate(array $data): array
     {
+        $data += ['migrations'=>0];
         if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9_.+-]{0,79}$/D', $data['version'] ?? '')
             || !preg_match('/^[a-f0-9]{64}$/D', $data['sha256'] ?? '')
             || !is_int($data['migrations'] ?? null) || $data['migrations'] < 0
@@ -84,6 +85,14 @@ final readonly class ProductionDelivery
             throw new RuntimeException('OPS_INVALID_ADVICE');
         }
         return array_intersect_key($data, array_flip(['version','sha256','migrations','url','notes']));
+    }
+
+    public static function diagnostic(string $text): string
+    {
+        $text = preg_replace('/[\x00-\x1f\x7f]+/u', ' ', $text) ?? '';
+        // Discard the remainder once a credential, assignment or signed URL starts.
+        $text = preg_replace('~(?:\b[a-z][\w+.-]*://|[\w.-]+\s*["\x27]?\s*=|password|passwd|secret|token|authorization|bearer|cookie|api[_-]?key|private[_-]?key|db_pass|mysql_pwd|access[_-]?key|credential|(?:DB|MYSQL|REDIS|AWS|APP)_[A-Z_]+["\x27]?\s*:|--?p\S+|\b[A-Za-z0-9_/-]{32,}).*~iu', '[redacted]', $text) ?? '';
+        return mb_substr(trim($text), 0, 500);
     }
 
     public function receipt(array $payload): void

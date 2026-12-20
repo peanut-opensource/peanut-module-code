@@ -47,7 +47,7 @@ final readonly class PlatformUpgradeExecutionService
         if (!str_starts_with($key, 'platform-upgrade-'.$target['sha256'].'-')) throw OpsConsoleException::invalid();
         $payload = ['source_release_key'=>$readiness['source']['runtime']['release_key'],
             'target_release_key'=>$target['release_key'], 'sha256'=>$target['sha256'],
-            'migrations'=>$target['migrations'], 'step'=>'queued'];
+            'step'=>'queued'];
         return $this->taskProjection($this->tasks->dispatchUpgrade($context, $payload, $key));
     }
 
